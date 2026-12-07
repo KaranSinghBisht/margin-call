@@ -21,14 +21,39 @@ export function usePriceTest({ view, apply }: Desk): PriceTest {
   const [dragged, setDragged] = useState<number | null>(null);
   const { problem, run } = useTask();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wanted = useRef<number | null>(null);
+  const saving = useRef(false);
   useEffect(() => () => clearTimeout(timer.current), []);
   const pct = dragged ?? view.pretendPct;
   const facts = useMemo(() => imagine(view, pct), [view, pct]);
+
+  /** One at a time, and always the newest. Two at once could arrive in the wrong order, and the older one would stay. */
+  async function save(): Promise<void> {
+    saving.current = true;
+    try {
+      for (let next = wanted.current; next !== null; next = wanted.current) {
+        wanted.current = null;
+        const saved = next;
+        await apply(movePrices(saved));
+        // They may have moved on meanwhile.
+        setDragged((shown) => (shown === saved ? null : shown));
+      }
+    } catch (error) {
+      setDragged(null);
+      throw error;
+    } finally {
+      saving.current = false;
+    }
+  }
+
   const move = (next: number, now = false) => {
     setDragged(next);
     clearTimeout(timer.current);
-    const save = () => void run(async () => void (await apply(movePrices(next)))).finally(() => setDragged(null));
-    timer.current = setTimeout(save, now ? 0 : SETTLE_MS);
+    const settle = () => {
+      wanted.current = next;
+      if (!saving.current) void run(save);
+    };
+    timer.current = setTimeout(settle, now ? 0 : SETTLE_MS);
   };
   return { pct, facts, problem, move };
 }
