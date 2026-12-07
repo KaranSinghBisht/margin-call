@@ -1,6 +1,6 @@
 /** Someone picked up: the first thing they hear. */
 
-import { openCall } from "@/core";
+import { openCall, PRACTICE } from "@/core";
 import { getLine } from "../line/lines";
 import { reportError } from "../log";
 import { sayAndHangUp, sayThenGo } from "../phone/twiml";
@@ -12,7 +12,7 @@ import { reportAnswered } from "./reports";
 import { reply, see } from "./scene";
 import { link } from "./tickets";
 import { onThePhone, type Webhook } from "./webhook";
-import { CANT_LOAD, CANT_LOAD_DANGER, DISCONNECTED, NO_ACCOUNT, ONE_MOMENT, PRACTICE } from "./words";
+import { CANT_LOAD, CANT_LOAD_DANGER, DISCONNECTED, NO_ACCOUNT, ONE_MOMENT } from "./words";
 
 const TRIES = 3;
 

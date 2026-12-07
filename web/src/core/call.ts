@@ -23,9 +23,9 @@ export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: s
   const nearest = facts.positions[0]?.symbol ?? null;
   const state: CallState = { mode, focus: focus ?? nearest, pending: null, turns: 0, misses: 0 };
   if (mode === "ask") return reply(state, { say: say.askOpening(facts), end: facts.positions.length === 0 });
+  state.warning = state.focus ?? undefined;
   const position = held(facts, state.focus);
   if (!position) return reply(state, { say: say.ringWithoutPosition(facts), state: { mode: "ask", focus: nearest }, end: nearest === null });
-  state.warning = position.symbol;
   if (scope === "danger" && callLinePct !== undefined && !inside(position, callLinePct)) {
     return reply(state, { say: say.earlyOpening(position, callLinePct), state: { mode: "ask" } });
   }
@@ -39,7 +39,8 @@ function startOver(turn: TurnInput, misses = 0): TurnOutput {
   const { warning } = state;
   const { scope, callLinePct } = (warning && scopes?.[warning]) || turn;
   const opening = warning ? openCall(facts, "ring", warning, scope, callLinePct) : openCall(facts, "ask");
-  return { ...opening, state: { ...state, ...opening.state, turns: state.turns, misses } };
+  const words = state.practice ? `${say.PRACTICE} ${opening.say}` : opening.say;
+  return { ...opening, say: words, state: { ...state, ...opening.state, turns: state.turns, misses } };
 }
 
 /** Handles one key press, sentence or silence. */
@@ -223,7 +224,7 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   const answer = answerQuestion(intent, { facts, scope, position, named: named !== null });
   if (answer) return tell(answer);
   // While we wait to be put through, this is either the machine again or someone who hasn't heard what it's about.
-  if (state.misses < 0 && (intent.kind === "unknown" || intent.kind === "thanks")) return startOver(turn, state.misses);
+  if (state.screened && state.misses < 0 && (intent.kind === "unknown" || intent.kind === "thanks")) return startOver(turn, state.misses);
   if (intent.kind === "unknown") return { ...tell(say.DIDNT_CATCH), needsModel: true };
   const manners = mind({ ...turn, state }, intent.kind);
   if (manners) return manners;
@@ -242,7 +243,7 @@ const justArrived = ({ heard }: TurnInput) => /\b(hello|hi|hey|who|whos)\b/.test
 function mind(turn: TurnInput, kind: Intent["kind"]): TurnOutput | null {
   const { state, facts, scope } = turn;
   const ringing = state.mode === "ring" ? held(facts, state.focus) : null;
-  const warned = state.practice ? null : held(facts, state.warning ?? null);
+  const warned = state.practice || !state.warning ? null : (held(facts, state.warning) ?? "gone");
   switch (kind) {
     case "goodbye":
     case "leave":
@@ -250,15 +251,17 @@ function mind(turn: TurnInput, kind: Intent["kind"]): TurnOutput | null {
     case "thanks":
       return ringing ? reply(state, { say: say.CHOICES }) : reply(state, { say: `Okay. ${say.BYE}`, end: true });
     case "pause":
-      return reply(state, { say: say.PAUSED, state: { misses: Math.min(-1, state.misses) } });
+      // "Hold, please" could be meant for the position.
+      return reply(state, { say: ringing && !state.screened ? `${say.PAUSED} ${trade.OFFER_HOLD}` : say.PAUSED, state: { misses: -1 } });
     case "present":
-      return ringing || state.turns <= 1 || state.misses < 0 || (state.warning && justArrived(turn)) ? startOver(turn) : reply(state, { say: say.GO_AHEAD });
+      if (!ringing && state.turns > 1 && !state.screened && !(state.warning && justArrived(turn))) return reply(state, { say: say.GO_AHEAD });
+      return startOver({ ...turn, state: { ...state, screened: false } });
     case "screener":
-      return reply(state, { say: say.putMeThrough(warned), state: { misses: -2 } });
+      return reply(state, { say: say.putMeThrough(warned), state: { misses: -1, screened: true } });
     case "repeat":
       return reply(state, { say: ringing ? say.ringOpening(ringing, scope) : `${say.summary(facts)} ${say.ANYTHING_ELSE}` });
     case "voicemail":
-      if (state.turns > 1 && state.misses >= 0) return { ...reply(state, { say: `${say.DIDNT_CATCH} ${nextPrompt(state, facts)}` }), needsModel: true };
+      if (state.turns > 1 && !state.screened) return { ...reply(state, { say: `${say.DIDNT_CATCH} ${nextPrompt(state, facts)}` }), needsModel: true };
       return reply(state, { say: say.voicemail(warned), end: true });
     default:
       return null;

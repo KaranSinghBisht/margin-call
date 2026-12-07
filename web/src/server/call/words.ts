@@ -1,6 +1,5 @@
 /** Sentences only a real phone needs. Everything about an account comes from `core`. */
 
-export const PRACTICE = "This is a practice call.";
 export const ONE_MOMENT = "One moment.";
 export const STILL_WAITING = "Still waiting for the network.";
 export const NO_ACCOUNT = "It's Margin Call. I can't find a Phoenix account for your wallet yet. Once you have one, I'll watch it. Bye.";

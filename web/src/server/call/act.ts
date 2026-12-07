@@ -19,6 +19,9 @@ type Decided = TurnOutput & { action: Action };
 /** Either on its way to the network, or settled already: with a problem, or because nothing had to be sent. */
 type Started = { signature: string; account: number } | { problem: ActionProblem | undefined };
 
+/** The cut certainly didn't happen, so there is nothing to look at again. After a "stale", the guard may have done something else. */
+export const CERTAIN = new Set<ActionProblem>(["failed", "moved", "closed"]);
+
 const SLOTS_PER_MINUTE = 150;
 /** Don't start a transaction that couldn't be reported in time. */
 const LEAST_MS = 700;
@@ -48,17 +51,19 @@ async function start(services: Services, { ticket, deadline }: Webhook<"turn">, 
   const account = accountOf(live, symbol);
   if (action.kind === "hold") {
     // The watcher keeps quiet whatever happens to the transaction, because the voice is about to promise it.
-    await reportOutcome(store, ticket.callId, { outcome: "held", holdMinutes: action.minutes, account });
+    await reportOutcome(store, ticket.callId, account, { holdMinutes: action.minutes });
     if (!guarded) return { problem: undefined };
   }
   const expected = guarded && ticket.counts[guarded.status.subaccount];
   if (!guarded || !expected || deadline - now() < LEAST_MS) return { problem: "failed" };
   // Written before sending, so that a crash in between leaves the watcher looking again instead of going quiet.
-  if (action.kind === "cut") await reportOutcome(store, ticket.callId, { outcome: "unsure", account });
+  if (action.kind === "cut") await reportOutcome(store, ticket.callId, account, { cut: "unsure" });
   try {
     const result = await send(services, guarded, action, BigInt(expected), () => deadline - now());
     if (result.sent) return { signature: result.signature, account: guarded.status.subaccount };
-    return { problem: problemOf(result.outcome) };
+    const problem = problemOf(result.outcome);
+    if (action.kind === "cut" && problem && CERTAIN.has(problem)) await reportOutcome(store, ticket.callId, account, { cut: null });
+    return { problem };
   } catch (error) {
     reportError(`sending a ${action.kind}`, error);
     return { problem: "failed" };

@@ -6,3 +6,4 @@ export { checkNumbers } from "./maths/numberCheck";
 export * from "./signing";
 export * from "./types";
 export * from "./watch";
+export { PRACTICE } from "./speak/sentences";

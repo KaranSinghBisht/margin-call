@@ -20,9 +20,12 @@ const redirect = (url: string) => `<Redirect method="POST">${escapeXml(url)}</Re
 /** Phrases to expect. Short, because Twilio caps the list. */
 const HINTS = "cut it in half, close it, hold, yes, no, how am I doing, what's my profit, liquidation, funding, what if it goes to, percent, dollars, SOL, bitcoin";
 
-/** How many seconds of silence count as no answer, and how many while someone is being fetched to the phone. */
+/**
+ * How many seconds of silence count as no answer, and how many while someone is being fetched to the phone. That is one long wait,
+ * because every wait uses up a webhook. Any sound ends it.
+ */
 const SILENCE = 6;
-const FETCHING = 20;
+const FETCHING = 45;
 
 /** Speaks, then listens for one key or one sentence. Silence is also sent to `next`. Either can interrupt the speech. */
 export function listen(text: string, voice: Voice, next: string, patient = false): string {

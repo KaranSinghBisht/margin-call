@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { menu, openCall, outOfTime, takeTurn, tookPart } from "./call";
-import { oneLong } from "./testFacts";
+import { empty, oneLong } from "./testFacts";
 import type { AccountFacts, CallState, Scope, TurnOutput } from "./types";
 
 const ring = (facts: AccountFacts = oneLong) => openCall(facts, "ring", "SOL").state;
@@ -41,6 +41,26 @@ describe("silence, voicemail and endings", () => {
     const says = (heard: string) => takeTurn({ facts: oneLong, state: chat, heard, digits: null, scope: "none" }).say;
     expect(says("Hello?")).toBe(warned.say);
     expect(says("yeah")).not.toContain("liquidation");
+  });
+
+  it("never takes someone who wants a cut for a machine, not even after a pause", () => {
+    for (const state of [ring(), turn(ring(), { heard: "hang on" }).state]) {
+      for (const heard of ["I can't get to my laptop, close it", "Phoenix is not available, close it"]) expect(turn(state, { heard }).state.pending).toMatchObject({ kind: "cut", bps: 10_000 });
+      for (const heard of ["Is the guard switched off?", "Phoenix is unavailable", "I can't get to my laptop"]) expect([heard, turn(state, { heard }).end]).toEqual([heard, false]);
+    }
+  });
+
+  it("still answers questions after someone asks for a moment", () => {
+    const waiting = turn(ring(), { heard: "hang on" }).state;
+    expect(turn(waiting, { heard: "tell me a story" }).needsModel).toBe(true);
+    expect(turn(waiting, {}).say).toBe(openCall(oneLong, "ring", "SOL").say);
+  });
+
+  it("only tells a machine what is true when the position has closed since", () => {
+    const state = openCall(empty, "ring", "SOL").state;
+    const says = (heard: string) => takeTurn({ facts: empty, state, heard, digits: null, scope: "none" }).say;
+    expect(says("Please say your name")).toBe("It's Margin Call. The position I was calling about is closed. Please put me through.");
+    expect(says("Please leave a message")).toBe("It's Margin Call. The position I was calling about is closed.");
   });
 
   it("leaves a message on voicemail and hangs up", () => {
@@ -84,7 +104,7 @@ describe("silence, voicemail and endings", () => {
   });
 
   it("takes please hold for a request to wait", () => {
-    expect(turn(ring(), { heard: "Please hold" })).toMatchObject({ say: "Take your time.", state: { pending: null, misses: -1 } });
+    expect(turn(ring(), { heard: "Please hold" })).toMatchObject({ say: "Take your time. Press 3 if you want it to hold.", state: { pending: null, misses: -1 } });
     expect(turn(ring(), { heard: "please hold it" }).state.pending).toEqual({ kind: "hold", minutes: 60 });
     expect(turn(ring(), { heard: "please hold for 20 minutes" }).state.pending).toEqual({ kind: "hold", minutes: 20 });
   });

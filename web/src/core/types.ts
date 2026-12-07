@@ -52,6 +52,8 @@ export interface CallState {
   warning?: string;
   /** A practice warning isn't real, so voicemail and call screeners mustn't hear it as one. */
   practice?: boolean;
+  /** A machine is deciding whether to put us through. */
+  screened?: boolean;
 }
 
 /**

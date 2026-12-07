@@ -6,7 +6,7 @@ import { reportError } from "../log";
 import { sayThenGo } from "../phone/twiml";
 import { voiceIn } from "../phone/voice";
 import type { Services } from "../services";
-import { problemOf } from "./act";
+import { CERTAIN, problemOf } from "./act";
 import { reportOutcome } from "./reports";
 import { LAST_HOP, reply, see, type Scene } from "./scene";
 import { link, type ResultTicket } from "./tickets";
@@ -26,8 +26,10 @@ async function tell(services: Services, { ticket, desk, deadline }: Webhook<"res
     return sayThenGo(STILL_WAITING, voiceIn(ticket.language, desk.voice), link(desk, "result", { ...ticket, hop: ticket.hop + 1 }, now()));
   }
   const problem = outcome ? problemOf(outcome) : "unsure";
-  // After a "stale" the watcher looks again: what the guard did before could have been a hold.
-  if (ticket.action.kind === "cut" && !problem) await reportOutcome(store, ticket.callId, { outcome: "acted", account: ticket.account });
+  // Anything else stays "unsure", so the watcher looks again.
+  if (ticket.action.kind === "cut" && (!problem || CERTAIN.has(problem))) {
+    await reportOutcome(store, ticket.callId, ticket.account, { cut: problem ? null : "done" });
+  }
   const scene = await fresh(services, ticket, problem, deadline);
   const before = { positions: ticket.before ? [ticket.before] : [] };
   const shown = !problem && ticket.action.kind === "cut" && !(scene && changed(ticket, scene)) ? "lagging" : problem;

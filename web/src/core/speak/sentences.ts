@@ -5,6 +5,7 @@ import type { AccountFacts, PositionFacts, Scope } from "../types";
 import { amount, money, percent, price, trim } from "./numbers";
 
 export const NAME = "It's Margin Call.";
+export const PRACTICE = "This is a practice call.";
 export const CHOICES = "Press 1 to cut it in half, 2 to close it, or 3 to hold.";
 export const NOTHING_CHANGED = "Nothing was changed.";
 export const ANYTHING_ELSE = "Anything else?";
@@ -47,9 +48,11 @@ export function ringOpening(position: PositionFacts, scope: Scope): string {
 export const earlyOpening = (position: PositionFacts, callLinePct: number) =>
   `${NAME} ${Its(position)} is ${fromLiquidation(position)}. I can cut it once it's within ${percent(callLinePct)}. Ask me anything.`;
 
+const GONE = "The position I was calling about is closed.";
+
 export function ringWithoutPosition(facts: AccountFacts): string {
   const rest = facts.positions.length ? `You still have ${positionCount(facts)} open. Ask me anything.` : "You have no open positions now. Bye.";
-  return `${NAME} The position I was calling about is closed. ${rest}`;
+  return `${NAME} ${GONE} ${rest}`;
 }
 
 const NEAR_PCT = 5;
@@ -69,12 +72,14 @@ export function askOpening(facts: AccountFacts): string {
 /** Takes the keys and invitations out of an answer that can't be answered any more. */
 export const withoutPrompts = (text: string) => text.replace(ANYTHING_ELSE, "").replace(/Press 1 to cut [^.]* or 3 to hold\./, "").trim();
 
-/** For whoever decides whether the phone rings. Some show these words on the person's screen. */
-export function putMeThrough(position: PositionFacts | null): string {
-  return `${NAME} ${position ? `${Its(position)} is ${fromLiquidation(position)}.` : "You asked for this call."} Please put me through.`;
+/** For whoever decides whether the phone rings. Some show these words on the person's screen. `gone`: the position has closed since we dialled. */
+export function putMeThrough(about: PositionFacts | "gone" | null): string {
+  const reason = about === "gone" ? GONE : about ? `${Its(about)} is ${fromLiquidation(about)}.` : "You asked for this call.";
+  return `${NAME} ${reason} Please put me through.`;
 }
 
-export function voicemail(position: PositionFacts | null): string {
+export function voicemail(position: PositionFacts | "gone" | null): string {
+  if (position === "gone") return `${NAME} ${GONE}`;
   return position ? `${NAME} ${Its(position)} is ${fromLiquidation(position)}. I'll try you again.` : `${NAME} I called you back. Call me again any time.`;
 }
 

@@ -60,6 +60,18 @@ describe("a warning call", () => {
     expect(heard).not.toMatch(/\bdone\b/i);
   });
 
+  it("doesn't ring again at once about a cut that was clearly refused", async () => {
+    const refusals = [{ send: () => ({ sent: false as const, outcome: { kind: "moved" as const } }) }, { outcome: { kind: "failed" as const } }];
+    for (const change of refusals) {
+      const { services, dialled, someone } = await ringing(change);
+      await someone.pickUp();
+      expect(await someone.press("1")).toContain("Nothing was changed.");
+      await someone.hangUp();
+      await watchPass(services);
+      expect(dialled).toHaveLength(1);
+    }
+  });
+
   it("only promises to hold when the guard is really paused", async () => {
     const { world, someone } = await ringing();
     await someone.pickUp();
@@ -215,6 +227,16 @@ describe("the watcher", () => {
     }
   });
 
+  it("has time left for a key after a call screener that talks a lot", async () => {
+    const { guard, someone } = await ringing();
+    await someone.pickUp();
+    for (const heard of ["Hi", "If you record your name and reason for calling, I'll see if this person is available", "Thank you", "Please stay on the line"]) await someone.say(heard);
+    await someone.silence();
+    expect(await someone.say("Hello?")).toContain("Press 1 to cut it in half");
+    await someone.press("1");
+    expect(guard.cut).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves the warning itself on voicemail, also without a guard", async () => {
     const { someone } = await ringing({ guard: null });
     await someone.pickUp();
@@ -288,6 +310,14 @@ describe("the watcher", () => {
 });
 
 describe("other calls", () => {
+  it("says that it's a practice call again to someone who missed it", async () => {
+    const { services, dialled, connect } = testServices({ positions: null });
+    await ringPractice(services, WALLET, await connect());
+    const someone = person(services, dialled[0]);
+    await someone.pickUp();
+    expect(await someone.say("Hello?")).toMatch(/^This is a practice call\. It's Margin Call\./);
+  });
+
   it("never leaves a practice warning on a machine", async () => {
     const { services, dialled, connect } = testServices({ positions: null });
     await ringPractice(services, WALLET, await connect());

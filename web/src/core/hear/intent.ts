@@ -44,12 +44,17 @@ const QUESTION = /^((so|and|ok|okay|but|well|hey) )*(what|whats|where|wheres|whe
 const IF = /\b(if|suppose|imagine|what happens|lets say|say it)\b/;
 const HAS_NUMBER = /\d|\b(ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b/;
 
+/** "I can't get to my laptop, close it": no machine asks for that, whatever else is in the sentence. */
+const ORDER = /\b(close|sell|cut|trim|reduce|exit|hold) (it|them|that|my|half|everything)\b/;
+const machine = (pattern: RegExp, kind: "voicemail" | "screener"): Rule => (text) => (pattern.test(text) && !ORDER.test(text) ? { kind } : null);
+
 /** Who or what is on the line, and requests to wait, repeat or stop. */
 const MANNERS: Rule[] = [
-  when(/\b(leave (a|your|me a|us a) (message|name|number)|voice ?mail|mailbox|record your message)\b/, "voicemail"),
+  machine(/\b(leave (a|your|me a|us a) (message|name|number)|voice ?mail|mailbox|record your message)\b/, "voicemail"),
   // Before the other signs of voicemail: hanging up on a screener means the person's phone never rings.
-  when(/\b((record|say|state|give|tell me) your (full )?name|reason for (calling|(your|the|this) call)|why (youre|you are) calling|screening|connect(ing)? you|put(ting)? you through|see if (this person|the person|they|theyre|he|hes|she|shes)( are| is)? (available|free))\b/, "screener"),
-  when(/\b((after|at) the (tone|beep)|youve reached|you have reached|cant (come to|take your|get to)|(not |un)available|(person|customer|subscriber) (you are|youre|you have) (calling|trying|speaking|dial\w*)|number you (have|are)|switched off|not reachable|finished recording|been forwarded|you may hang up)\b/, "voicemail"),
+  machine(/\b((record|say|state|give|tell me) your (full )?name|reason for (calling|(your|the|this) call)|why (youre|you are) calling|screening|connect(ing)? you|put(ting)? you through|see if (this person|the person|they|theyre|he|hes|she|shes)( are| is)? (available|free))\b/, "screener"),
+  // Only what people never say about a position or an app, because this ends the call.
+  machine(/\b((after|at) the (tone|beep)|youve reached|you have reached|cant (come to the phone|take your call|get to the phone)|(person|customer|subscriber|number|party)\b.*\b(not available|unavailable|switched off|not reachable)|(person|customer|subscriber) (you are|youre|you have) (calling|trying|speaking|dial\w*)|number you (have|are)|finished recording|been forwarded|you may hang up)\b/, "voicemail"),
   when(/^((hi|hello|hey|yo|yes|yeah|yep|yup|yea|who is this|whos this|who is it|whos calling|speaking|im here|i am here|here|good (morning|evening|afternoon)|there|margin call)\s?)+$/, "present"),
   when(/^(what|sorry|pardon|huh|excuse me|come again|again|one more time|repeat)( (me|please|sorry))*$/, "repeat"),
   when(/\b(repeat (that|it)|say (that|it) again|what (did you|was that|were you)( just)?( say(ing)?)?$|didnt (hear|catch|get) (that|you|it))/, "repeat"),

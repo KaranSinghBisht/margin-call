@@ -58,11 +58,15 @@ async function respond(services: Services, webhook: Webhook<"turn">): Promise<st
   if (!scene) return sayAndHangUp(NO_ACCOUNT, voice);
   const focus = (state.focus && scene.scopes[state.focus]) || { scope: "none" as const };
   const turn = takeTurn({ facts: scene.facts, state, heard, digits, ...focus, scopes: scene.scopes });
-  if (turn.action) return act(services, webhook, scene, { ...turn, action: turn.action });
+  if (turn.action) {
+    // A key or a clear yes. Not every yes sounds like a person by itself.
+    await reportEngaged(store, ticket.callId);
+    return act(services, webhook, scene, { ...turn, action: turn.action });
+  }
   // They wanted something, but the call is over before they can confirm it. The watcher should look again at once.
   const { pending } = turn.state;
   if (pending && scene.live && outOfHops(ticket)) {
-    await reportOutcome(store, ticket.callId, { outcome: "unsure", account: accountOf(scene.live, pending.kind === "cut" ? pending.symbol : state.focus) });
+    await reportOutcome(store, ticket.callId, accountOf(scene.live, pending.kind === "cut" ? pending.symbol : state.focus), { cut: "unsure" });
   }
   const spoken = turn.needsModel && heard ? await think(services, heard, scene.facts, turn, deadline) : turn;
   return reply(desk, now(), ticket, spoken, scene.counts);
