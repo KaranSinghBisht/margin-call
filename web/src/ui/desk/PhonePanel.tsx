@@ -11,6 +11,7 @@ import { ringMe } from "../phone/api";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
 import { CALL_LINE_PCT, ringsByPhone } from "./ringer";
+import { Talking } from "./Talking";
 import type { BrowserLine } from "./useLine";
 import styles from "./stage.module.css";
 
@@ -65,11 +66,18 @@ function Phone({ view, line }: { view: DeskView; line: BrowserLine }) {
       </div>
     );
   }
+  if (view.talk && view.line) {
+    return (
+      <div className={`notched ${styles.phone}`}>
+        <Talking lines={view.talk} over={!view.onThePhone} />
+      </div>
+    );
+  }
   if (view.onThePhone && view.line) {
     return (
       <div className={`notched ${styles.phone}`} data-ringing>
         <h2 className="voice">It’s calling {view.line.phone}.</h2>
-        <p className={styles.note}>Pick up. What you say there shows up here.</p>
+        <p className={styles.note}>Pick up. The call shows up here while you talk.</p>
       </div>
     );
   }

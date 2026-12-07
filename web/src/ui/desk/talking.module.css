@@ -1,0 +1,78 @@
+.title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* A light that says the line is open. */
+.title::before {
+  width: 12px;
+  height: 12px;
+  background: #3ddc84;
+  content: "";
+  animation: open-line 1.2s steps(2, jump-none) infinite;
+}
+
+.title[data-over="true"]::before {
+  background: #7d8be0;
+  animation: none;
+}
+
+@keyframes open-line {
+  to {
+    opacity: 0.35;
+  }
+}
+
+.lines {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  max-height: 62svh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.lines li {
+  justify-self: start;
+  max-width: 94%;
+  padding: 11px 15px 12px;
+  background: #1b2a6b;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  animation: said 220ms var(--ease);
+}
+
+.lines li[data-from="you"] {
+  justify-self: end;
+  background: var(--window);
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.lines kbd {
+  display: block;
+  min-width: 1.2em;
+  font: inherit;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+@keyframes said {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title::before,
+  .lines li {
+    animation: none;
+  }
+}

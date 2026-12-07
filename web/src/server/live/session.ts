@@ -5,6 +5,7 @@ import { decide, type Said } from "../call/decide";
 import { resultOf } from "../call/result";
 import { see } from "../call/scene";
 import type { Step } from "../call/step";
+import { TalkNotes } from "../call/talk";
 import type { Waiting } from "../call/tickets";
 import { WENT_WRONG } from "../call/words";
 import { KnownError, reportError } from "../log";
@@ -49,6 +50,7 @@ export class LiveCall {
   private id = "";
   private saved: SavedCall | null = null;
   private keeper: Keeper | null = null;
+  private notes: TalkNotes | null = null;
   private refreshing?: NodeJS.Timeout;
   private quiet?: NodeJS.Timeout;
   private ending?: NodeJS.Timeout;
@@ -109,6 +111,9 @@ export class LiveCall {
     this.askedAt = now();
     this.talkingUntil = now() + (again ? 0 : speakingMs(saved.said));
     await saveCall(store, id, this.saved);
+    this.notes = new TalkNotes(this.services, saved.call.user, saved.call.callId);
+    if (again) await this.notes.resume();
+    else this.notes.add("it", saved.said);
     if (saved.waiting) return this.work(() => this.tellResult(saved.waiting!));
     this.waitForAnswer((again ? 0 : speakingMs(saved.said)) + this.patience());
   }
@@ -147,6 +152,7 @@ export class LiveCall {
   private answer(said: Said): Promise<void> {
     const { saved, keeper } = this;
     if (!saved || !keeper || this.busy) return Promise.resolve();
+    this.notes?.add("you", said.digits ?? said.heard ?? "");
     const { now } = this.services;
     // Real money has its own key, which can't be meant for anything else.
     const real = saved.call.account === "phoenix" && !saved.call.practice;
@@ -219,6 +225,7 @@ export class LiveCall {
   private say(words: string, end: boolean): void {
     if (!this.saved) return;
     const token = inWords(forTheEar(words));
+    this.notes?.add("it", words);
     this.wire.send({ type: "text", token, last: true });
     this.askedAt = this.services.now();
     const ms = speakingMs(token);

@@ -3,6 +3,8 @@ import type { DeskView } from "@/server/app/desk";
 import { type Changed, readDesk } from "./api";
 
 const EVERY_MS = 3_000;
+/** While they're on the phone, so that the words keep up. */
+const EVERY_TALKING_MS = 1_000;
 /** Browsers slow down hidden pages anyway. Still often enough for the page to ring. */
 const EVERY_HIDDEN_MS = 15_000;
 /** After this long without a touch, a forgotten tab looks far less often, because every look costs us. */
@@ -10,7 +12,11 @@ const FORGOTTEN_AFTER_MS = 20 * 60_000;
 const EVERY_FORGOTTEN_MS = 60_000;
 const TOUCHES = ["pointerdown", "pointermove", "keydown", "scroll"] as const;
 
-const pause = (touchedAt: number) => (Date.now() - touchedAt > FORGOTTEN_AFTER_MS ? EVERY_FORGOTTEN_MS : document.hidden ? EVERY_HIDDEN_MS : EVERY_MS);
+function pause(touchedAt: number, talking: boolean): number {
+  if (talking && !document.hidden) return EVERY_TALKING_MS;
+  if (Date.now() - touchedAt > FORGOTTEN_AFTER_MS) return EVERY_FORGOTTEN_MS;
+  return document.hidden ? EVERY_HIDDEN_MS : EVERY_MS;
+}
 
 export interface Desk {
   view: DeskView;
@@ -45,7 +51,7 @@ export function useDesk(first: DeskView): Desk {
       if (gone) return;
       if (!next) setStale(true);
       else if (changes.current === before) show(next);
-      timer = setTimeout(look, pause(touchedAt));
+      timer = setTimeout(look, pause(touchedAt, newest.current.onThePhone));
     };
     timer = setTimeout(look, EVERY_MS);
     const lookNow = () => {
@@ -55,7 +61,7 @@ export function useDesk(first: DeskView): Desk {
     };
     const onShow = () => !document.hidden && lookNow();
     const onTouch = () => {
-      if (pause(touchedAt) === EVERY_FORGOTTEN_MS) lookNow();
+      if (pause(touchedAt, false) === EVERY_FORGOTTEN_MS) lookNow();
       else touchedAt = Date.now();
     };
     document.addEventListener("visibilitychange", onShow);

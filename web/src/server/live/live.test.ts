@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { solLong } from "@/core/testFacts";
 import { actOnPlay } from "../play/play";
-import { SOL, send, testServices, WALLET } from "../testServices";
+import { deskOf } from "../app/desk";
+import { person, SOL, send, testServices, WALLET } from "../testServices";
 import { twilioSignature } from "../phone/signature";
 import { watchPass } from "../watch/pass";
 import { ringBack } from "../call/place";
@@ -62,6 +63,30 @@ async function playing() {
 }
 
 describe("a warning on the live voice", () => {
+  it("shows the call on the person's own dashboard while it happens, and for a moment after", async () => {
+    const test = testServices({ quotes: [SOL] });
+    test.services.desk.liveVoice = "on";
+    await test.connect({ account: "play" });
+    await actOnPlay(test.services, WALLET, { kind: "add", symbol: "SOL", side: "long", size: 400, price: SOL.price }, "site");
+    const talk = async () => (await deskOf(test.services, WALLET)).talk;
+    await watchPass(test.services);
+    expect(await deskOf(test.services, WALLET)).toMatchObject({ onThePhone: true, talk: null });
+    const { pass, press, say } = await connect(test);
+    expect(await talk()).toEqual([{ from: "it", text: expect.stringMatching(/^It's Margin Call\. Your SOL long is .* Press 1 to cut/) }]);
+    await pass(12_000);
+    await press("1");
+    await pass(8_000);
+    await say("No, thank you");
+    expect((await talk())!.slice(1)).toEqual([
+      { from: "you", text: "1" }, { from: "it", text: expect.stringMatching(/Cutting your SOL long in half now\. Done\./) }, { from: "you", text: "No, thank you" }, { from: "it", text: expect.stringMatching(/Bye\.$/) },
+    ]);
+    await person(test.services, test.dialled[0]).hangUp("completed", 40);
+    await watchPass(test.services);
+    expect(await deskOf(test.services, WALLET)).toMatchObject({ onThePhone: false, talk: { length: 5 } });
+    test.advance(30_000);
+    expect(await talk()).toBeNull();
+  });
+
   it("starts with the same words, spelled out for the voice", async () => {
     const { twiml, greeting } = await warning();
     expect(greeting).toContain("Press one to cut it in half, two to close it, or three to hold.");

@@ -10,7 +10,9 @@ interface Props {
 
 export function Ringing({ onAnswer, onIgnore, tone = "night" }: Props) {
   const answer = useRef<HTMLButtonElement>(null);
-  useEffect(() => answer.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    answer.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <div className={styles.panel} data-tone={tone} role="group" aria-label="Incoming call">
       <p className={`voice ${styles.caption}`} role="status">
