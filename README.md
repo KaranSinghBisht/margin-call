@@ -25,6 +25,7 @@ Then ask it something: "Why could I get liquidated?"
 | We say | Check it here |
 |---|---|
 | The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
+| The guard is on Solana mainnet | [`RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4`](https://solscan.io/account/RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4), since December 7, 2026. It's the file that [our checks](.github/workflows/check.yml) build and test: [compare them](program/README.md#on-mainnet) |
 | A thief with our key can't rob you | [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. The site's break-in names the test behind each refusal |
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
 | The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and it can't answer for you: [`reword.ts`](web/src/core/reword.ts) |
@@ -32,8 +33,7 @@ Then ask it something: "Why could I get liquidated?"
 | Bets and odds are live | Read from Jupiter's prediction API: [`jupiter.ts`](web/src/server/bets/jupiter.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
 | That night really happened | Phoenix's recorded prices and 332 liquidated wallets: [`count-liquidations.py`](data/count-liquidations.py) |
 
-What isn't there yet: the guard isn't on mainnet and hasn't been audited, so today a call can warn you about a real Phoenix account but only cut
-a play one. Cover and bets on the site are play money.
+What isn't there yet: the guard hasn't been audited, and it hasn't cut a real position so far. Cover and bets on the site are play money.
 
 ## The night it's for
 

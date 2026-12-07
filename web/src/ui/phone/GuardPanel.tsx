@@ -6,7 +6,7 @@ import styles from "./phone.module.css";
 type Reading = { state: "loading" } | { state: "ready"; accounts: GuardedAccount[] } | { state: "missing"; code: string };
 
 const MISSING: Record<string, string> = {
-  "not-set-up": "The guard program isn’t on mainnet yet. For now Margin Call can warn you and answer questions, but it can’t trade.",
+  "not-set-up": "This site isn’t connected to the guard yet. For now Margin Call can warn you and answer questions, but it can’t trade.",
   "no-account": "This wallet has no Phoenix account yet, so there’s nothing to guard.",
 };
 

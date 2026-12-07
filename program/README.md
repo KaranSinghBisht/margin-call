@@ -37,17 +37,18 @@ The order book is simulated: one market maker, quotes one tick from the middle, 
 five snapshots of Phoenix's live SOL book on December 7, 2026. A book in a crash would be thinner. `dec3.json` records the hashes of the
 three programs that produced it.
 
-## Putting it on mainnet
+## On mainnet
 
-Not done yet. The program is 31,200 bytes, so rent is about 0.16 SOL, which comes back if the program is closed. Closing is final: the same
-program ID can't be used again.
+`RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4`, deployed on December 7, 2026 in
+[this transaction](https://solscan.io/tx/4SpdLWFhFALxSDrNuuoYJpQhc1k3cBhvpvza7ke6wfkpvnS1wGWuJLVuEaXdG8JJkBFbLy67SUBGgC38htqbe2UZ).
+To check that it's this code, compare it with the hash that the program job in GitHub Actions prints after its build:
 
 ```sh
-solana program deploy target/deploy/margin_call_guard.so --program-id keys/<program keypair>.json --url mainnet-beta
 solana program dump RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4 onchain.so --url mainnet-beta
-shasum -a 256 onchain.so target/deploy/margin_call_guard.so      # compare; a dump can end in extra zero bytes
-solana program close RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4 --url mainnet-beta
+shasum -a 256 onchain.so      # 40bc56f321157724c146c9c71be45ecbaf8b05f14bac45d3c3e3c83da05239ea
 ```
+
+It's 31,352 bytes, and its rent of 0.16 SOL comes back if the program is closed. Closing is final: the same program ID can't be used again.
 
 If the operator key is ever replaced, owners should disarm and arm again. Update changes the key but keeps a running hold, which can last up to
 an hour.
