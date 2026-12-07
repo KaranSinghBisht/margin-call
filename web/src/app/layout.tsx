@@ -11,7 +11,10 @@ const commissioner = Commissioner({
 
 const description = "It calls you before Phoenix liquidates your position. Press 1 and it cuts the position for you.";
 
+const address = process.env.PUBLIC_BASE_URL;
+
 export const metadata: Metadata = {
+  ...(address && { metadataBase: new URL(address) }),
   title: "Margin Call",
   description,
   openGraph: { title: "Margin Call", description, type: "website" },
