@@ -1,4 +1,3 @@
-import { FREE_MINUTES } from "@/core/plans";
 import { Plans } from "./Plans";
 import styles from "./plans.module.css";
 
@@ -8,7 +7,7 @@ export function Pricing() {
     <section id="pricing" className={styles.pricing}>
       <h2 className={`voice ${styles.title}`}>The call that saves you is free.</h2>
       <p className={styles.text}>
-        Warnings about your real positions never use up minutes. You only pay to talk, and every lit window is a minute. Until the paid plans open, everyone gets all that’s built, for {FREE_MINUTES} minutes.
+        Warnings about your real positions never use up your minutes. You only pay for more time to talk: every lit window is one minute.
       </p>
       <Plans />
     </section>

@@ -76,23 +76,19 @@ Whoever holds the program's upgrade key can replace these rules, until that key 
 
 ## How it would make money
 
-The call that saves you is free: warnings about a real position never use up minutes. People pay to talk.
+The call that saves you is free: warnings about a real position never use up minutes. People pay for more time to talk.
 
-| Plan | Price | Minutes to talk | What those minutes cost us: US, India, Australia |
+| Plan | Price | Minutes to talk | For |
 |---|---|---|---|
-| Free | $0 | 20, once | $1.68, $2.39, $2.90 |
-| Night shift | $9 a month | 60 | $5.04, $7.18, $8.70 |
-| Trading desk | $29 a month | 180 | $15.12, $21.53, $26.10 |
-
-Those are Twilio's list prices from December 7, 2026: $0.07 a minute for the live voice, plus $0.014, $0.0496 or $0.075 for the call. So a paid plan
-doesn't lose money on calls even when every minute is used, and a test keeps it that way: [`plans.test.ts`](web/src/core/plans.test.ts). Calls to
-Germany or Japan cost two to four times as much, so the paid plans would start with the US, the UK, India, Brazil and Australia.
+| Free | $0 | 20, once | Anyone with a position on Phoenix |
+| Night shift | $9 a month | 60 a month | People who always have something open: updates every few hours, a daily briefing |
+| Trading desk | $29 a month | 180 a month | Several wallets or several people on one line |
 
 The other customer is an exchange or a wallet that wants its traders to survive the night. In our replay, the trader who picks up has $299 and an
 open position at noon. The one nobody called has $59.
 
-We take no fee on cuts, so nobody has to wonder why the phone rang. Today only the free plan exists: nothing is on sale, and the site marks what
-isn't built yet as planned.
+We take no fee on cuts, so nobody has to wonder why the phone rang. Today only the free plan exists. Nothing is on sale yet, and the site marks what
+isn't built as planned.
 
 ## What's real and what's simulated
 

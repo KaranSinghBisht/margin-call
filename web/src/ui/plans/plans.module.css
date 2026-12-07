@@ -1,33 +1,47 @@
 .plans {
-  --wall: #26378a;
-  --street: #142052;
+  --card: #101b4a;
+  --sky: #0a1238;
+  --wall: #2f43a3;
   --soft: #c9d4ff;
+  --tick: var(--window);
+  --edge: #3a4ea8;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto auto 1fr auto;
-  row-gap: 0;
+  gap: 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .plans[data-inside="true"] {
+  --card: var(--morning);
+  --sky: var(--morning-deep);
   --wall: var(--ink);
-  --street: var(--morning-deep);
   --soft: var(--ink-soft);
+  --tick: var(--answer);
+  --edge: #a9bedb;
+  gap: 12px;
 }
 
-.plan {
+.card {
   display: grid;
-  grid-row: span 5;
+  grid-row: span 4;
   grid-template-rows: subgrid;
-  padding: 0;
+  row-gap: 0;
+  background: var(--card);
+}
+
+/* All three stand on the same street. */
+.street {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  height: 244px;
+  background: var(--sky);
 }
 
 .building {
-  align-self: end;
-  max-width: 100%;
-  height: auto;
+  display: block;
 }
 
 .wall {
@@ -42,57 +56,52 @@
   fill: #e09a3e;
 }
 
-/* The street runs on under all three. */
 .head {
-  padding: 22px 32px 0 0;
-  border-top: 8px solid var(--street);
+  padding: 24px 24px 0;
 }
 
 .head h3 {
-  font-size: var(--size-title);
+  font-size: 1.625rem;
   font-weight: 640;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.for {
+  margin-top: 4px;
+  color: var(--soft);
 }
 
 .price {
-  margin-top: 4px;
-  font-size: var(--size-lead);
-}
-
-.talk {
-  padding: 18px 32px 0 0;
-  font-weight: 620;
-}
-
-.plans small {
-  display: block;
+  margin-top: 18px;
   color: var(--soft);
-  font-size: var(--size-small);
-  font-weight: 400;
 }
 
-.has {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  margin: 0;
-  padding: 16px 32px 0 0;
-  list-style: none;
-  line-height: 1.35;
+.price b {
+  margin-right: 4px;
+  color: var(--price, #fff);
+  font-size: 3.25rem;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.plans[data-inside="true"] .price b {
+  --price: var(--ink);
 }
 
 .start,
 .soon,
 .yours {
-  justify-self: start;
-  margin-top: 26px;
-  padding: 12px 20px 13px;
+  margin: 20px 24px 0;
+  padding: 13px 16px 14px;
   font-weight: 620;
   line-height: 1.2;
+  text-align: center;
 }
 
-.start {
+.start,
+.yours {
   background: var(--window);
   color: var(--ink);
   text-decoration: none;
@@ -104,18 +113,64 @@
 
 .start:focus-visible {
   outline: 3px solid #fff;
-  outline-offset: 4px;
-}
-
-.yours {
-  background: var(--window);
-  color: var(--ink);
+  outline-offset: 3px;
 }
 
 .soon {
-  padding-inline: 0;
+  box-shadow: inset 0 0 0 2px var(--edge);
   color: var(--soft);
-  font-weight: 400;
+}
+
+.has {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  margin: 0;
+  padding: 24px 24px 30px;
+  list-style: none;
+  line-height: 1.35;
+}
+
+.has li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.talk {
+  font-weight: 640;
+}
+
+.tick {
+  margin-top: 0.36em;
+  fill: var(--tick);
+}
+
+.has li[data-planned="true"] {
+  color: var(--soft);
+}
+
+.has li[data-planned="true"] .tick {
+  fill: var(--edge);
+}
+
+.has small {
+  display: inline-block;
+  padding: 0 7px 1px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-size: var(--size-small);
+}
+
+@media (max-width: 719px) {
+  .plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One below the other, so nothing has to line up. */
+  .street {
+    height: auto;
+    padding-top: 24px;
+  }
 }
 
 /* The front page's section around them. */
@@ -126,56 +181,15 @@
 }
 
 .title {
-  max-width: 15ch;
   font-size: clamp(2.25rem, 1.4rem + 3.2vw, 4.25rem);
   line-height: 1.02;
   letter-spacing: -0.025em;
 }
 
 .text {
-  max-width: 52ch;
-  margin-top: 22px;
+  max-width: 56ch;
+  margin: 18px 0 40px;
   color: #d5dcff;
   font-size: var(--size-lead);
   line-height: 1.4;
-}
-
-/* Beside the words, the tall house reaches up into the empty half. */
-@media (min-width: 1000px) {
-  .pricing .plans {
-    margin-top: -72px;
-  }
-}
-
-@media (max-width: 999px) {
-  .pricing .plans {
-    margin-top: 48px;
-  }
-}
-
-@media (max-width: 719px) {
-  .plans {
-    display: block;
-  }
-
-  .plan {
-    display: block;
-  }
-
-  .plan + .plan {
-    margin-top: 56px;
-  }
-
-  .building {
-    display: block;
-  }
-
-  .start,
-  .yours {
-    display: inline-block;
-  }
-
-  .soon {
-    margin-top: 16px;
-  }
 }

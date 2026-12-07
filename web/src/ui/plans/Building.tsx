@@ -1,7 +1,7 @@
 import styles from "./plans.module.css";
 
 /** One big pixel. A window is one of them, with one of wall on every side. */
-const PIXEL = 8;
+const PIXEL = 6;
 
 interface Props {
   /** One lit window each. */

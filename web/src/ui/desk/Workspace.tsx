@@ -144,7 +144,7 @@ function AccountView({ desk, session, refresh }: PartProps) {
       </section>
       <section className={`notched ${styles.sheet} ${styles.wide}`}>
         <h2>Plans</h2>
-        <p className={deskStyles.prose}>Warnings about your real positions never use up minutes. You only pay to talk: every lit window is a minute.</p>
+        <p className={deskStyles.prose}>Warnings about your real positions never use up your minutes. Every lit window is one minute to talk.</p>
         <Plans inside />
       </section>
     </>
