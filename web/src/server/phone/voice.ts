@@ -12,8 +12,8 @@ export const languageOf = (phone: string): Voice["language"] => (phone.startsWit
 
 export const voiceIn = (language: Voice["language"], preferred: string | null): Voice => ({ language, name: preferred ?? ORDINARY_VOICE });
 
-/** "James - English Butler" from the ElevenLabs voices that Twilio offers, with the model it recommends. */
-const LIVE_VOICE = "xru6qZB94sJdkyqP12qN-v4";
+/** "Archer", a calm British voice from the ElevenLabs voices that Twilio offers, with the model it recommends. */
+const LIVE_VOICE = "L0Dsvb3SLTyegXwtm47J-v4";
 
 /** `preferred` is "on", or the id of another ElevenLabs voice. */
 export const liveVoiceIn = (language: Voice["language"], preferred: string): Voice => ({ language, name: preferred === "on" ? LIVE_VOICE : preferred });
