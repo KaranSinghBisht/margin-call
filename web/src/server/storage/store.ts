@@ -20,6 +20,8 @@ export interface Change {
 
 export interface Store {
   get<T>(key: string): Promise<T | null>;
+  /** Several values at once, in the order of their keys. */
+  getMany(keys: readonly string[]): Promise<unknown[]>;
   /** Returns false only when `onlyIfNew` kept it from writing. */
   set(key: string, value: unknown, options?: SetOptions): Promise<boolean>;
   delete(...keys: string[]): Promise<void>;

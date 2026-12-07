@@ -8,7 +8,7 @@ type Needed = Pick<Services, "store" | "phoenix" | "now">;
 
 const KEEP_SECONDS = 90 * 24 * 3600;
 const ROUNDS = 8;
-const playKey = (user: string) => `play:${user}`;
+export const playKey = (user: string) => `play:${user}`;
 
 export interface SeenPlay {
   account: PlayAccount;

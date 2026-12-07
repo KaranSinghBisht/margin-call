@@ -12,7 +12,7 @@ import { noteCall } from "../watch/memory";
 import { withBets } from "./read";
 
 const KEEP = { ttlSeconds: 30 * 24 * 3600 };
-const key = (user: string) => `bet-notes:${user}`;
+export const betNotesKey = (user: string) => `bet-notes:${user}`;
 /** The watcher looks every 15 seconds. Jupiter only needs to be asked this often. */
 const WAIT_MS = 1_500;
 
@@ -22,20 +22,20 @@ export async function ringAboutBets(services: Services, user: string, line: Line
   if (line.settings.paused) return false;
   const { bets } = await withBets(services, user, seen.facts, seen.play, WAIT_MS, true);
   if (!bets) return false;
-  const before = (await store.get<BetNotes>(key(user))) ?? NO_NOTES;
+  const before = (await store.get<BetNotes>(betNotesKey(user))) ?? NO_NOTES;
   const { said, notes } = betNews(bets, before);
   if (!said) {
-    if (JSON.stringify(notes) !== JSON.stringify(before)) await store.set(key(user), notes, KEEP);
+    if (JSON.stringify(notes) !== JSON.stringify(before)) await store.set(betNotesKey(user), notes, KEEP);
     return false;
   }
   const allowed = (await mayCall(services, line)) && (await takeWarning(store, line, false));
   if (!allowed) return false;
   // Saved before dialling, so a crash can't make it ring twice about the same thing.
-  await store.set(key(user), notes, KEEP);
+  await store.set(betNotesKey(user), notes, KEEP);
   const callId = newId();
   await noteCall(store, user, { callId, placedAt: now(), symbol: "", chat: true });
   await ring(services, user, line, { callId, symbol: null, practice: null, because: { kind: "news", said } });
   return true;
 }
 
-export const forgetBetNotes = (store: Services["store"], user: string) => store.delete(key(user));
+export const forgetBetNotes = (store: Services["store"], user: string) => store.delete(betNotesKey(user));

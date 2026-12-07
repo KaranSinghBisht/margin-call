@@ -23,18 +23,18 @@ const MAX_TRIES = 3;
 const AGAIN_AFTER_MS = 90_000;
 const KEEP_SECONDS = 90 * 24 * 3600;
 const ROUNDS = 8;
-const key = (user: string) => `alerts:${user}`;
+export const alertsKey = (user: string) => `alerts:${user}`;
 
-export const readAlerts = async (store: Store, user: string): Promise<Alert[]> => (await store.get<Alert[]>(key(user))) ?? [];
+export const readAlerts = async (store: Store, user: string): Promise<Alert[]> => (await store.get<Alert[]>(alertsKey(user))) ?? [];
 
-export const forgetAlerts = (store: Store, user: string) => store.delete(key(user));
+export const forgetAlerts = (store: Store, user: string) => store.delete(alertsKey(user));
 
 async function change(store: Store, user: string, edit: (alerts: Alert[]) => Alert[] | null): Promise<boolean> {
   for (let round = 0; round < ROUNDS; round++) {
-    const saved = await store.get<Alert[]>(key(user));
+    const saved = await store.get<Alert[]>(alertsKey(user));
     const next = edit(saved ?? []);
     if (!next) return false;
-    if (await store.commit({ expect: [[key(user), saved]], set: [[key(user), next, KEEP_SECONDS]] })) return true;
+    if (await store.commit({ expect: [[alertsKey(user), saved]], set: [[alertsKey(user), next, KEEP_SECONDS]] })) return true;
   }
   throw new KnownError("alerts kept changing while they were being saved");
 }

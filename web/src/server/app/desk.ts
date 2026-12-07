@@ -5,16 +5,17 @@ import type { BetFacts, Cover } from "@/core/bets/types";
 import { betCash } from "@/core/bets/wallet";
 import type { LadderMarket } from "../bets/ladder";
 import { walletBets, withBets } from "../bets/read";
-import { readAlerts } from "../alerts";
+import { alertsKey, readAlerts } from "../alerts";
 import { HttpError, json } from "../http/http";
 import { within } from "../limits";
-import { getLine, type AccountKind } from "../line/lines";
+import { getLine, lineKey, type AccountKind } from "../line/lines";
 import { viewOf, type LineView } from "../line/view";
 import { reportError } from "../log";
-import { seePlay, type SeenPlay } from "../play/play";
+import { playKey, seePlay, type SeenPlay } from "../play/play";
 import type { Services } from "../services";
 import { kindOf, needSession, sessionOf, type UserKind } from "../user/session";
-import { lastPass, readWatch } from "../watch/memory";
+import { preload } from "../storage/preload";
+import { LAST_PASS, lastPass, readWatch, stateKey } from "../watch/memory";
 import { watchLine } from "../watch/pass";
 
 export interface AlertView {
@@ -62,8 +63,10 @@ export async function showSession(request: Request, services: Services): Promise
   return json({ ready: services.tokens !== null, phones: services.desk !== null, google: services.google?.clientId ?? null, kind, wallet: kind === "wallet" ? session!.user : null });
 }
 
-export async function deskOf(services: Services, user: string, seen?: SeenPlay): Promise<DeskView> {
-  const { store, desk } = services;
+export async function deskOf(all: Services, user: string, seen?: SeenPlay): Promise<DeskView> {
+  const store = await preload(all.store, [playKey(user), alertsKey(user), lineKey(user), stateKey(user), LAST_PASS]);
+  const services = { ...all, store };
+  const { desk } = services;
   const [{ account, facts }, alerts, line, watcherAt, watch] = await Promise.all([
     seen ?? seePlay(services, user), readAlerts(store, user), getLine(store, user), lastPass(store), readWatch(store, user),
   ]);

@@ -2,7 +2,7 @@
 
 import { PLAY_ACT_LINE_PCT, joinCall, noCallsLeft, notPlaced, stepWatch, type WatchInput, type WatchState } from "@/core";
 import type { Guard } from "@/core/guard";
-import { markRung, nextAlert } from "../alerts";
+import { alertsKey, markRung, nextAlert } from "../alerts";
 import { neverRang, takeWarning } from "../call/budget";
 import { mayCall } from "../call/credits";
 import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look } from "../call/look";
@@ -11,14 +11,15 @@ import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
 import { warmCover } from "../bets/cover";
-import { ringAboutBets } from "../bets/watch";
-import { ringBriefing } from "./briefing";
-import { allUsers, getLine, type Line } from "../line/lines";
+import { betNotesKey, ringAboutBets } from "../bets/watch";
+import { briefedKey, ringBriefing } from "./briefing";
+import { allUsers, getLine, lineKey, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
 import { isRefused } from "../phone/twilio";
 import type { Services } from "../services";
-import { actOnPlay } from "../play/play";
-import { noteCall, notePass, readWatch, saveWatch, takeNote } from "./memory";
+import { actOnPlay, playKey } from "../play/play";
+import { preload } from "../storage/preload";
+import { noteCall, noteKey, notePass, readWatch, saveWatch, stateKey, takeNote } from "./memory";
 
 export interface PassSummary {
   lines: number;
@@ -66,8 +67,9 @@ export async function watchLine(services: Services, user: string): Promise<Did> 
   const mine = newId();
   if (!(await store.set(lock, mine, { onlyIfNew: true, ttlSeconds: LOCK_SECONDS }))) return null;
   try {
-    const line = await getLine(store, user);
-    return line ? await step(services, user, line) : null;
+    const read = await preload(store, [lineKey(user), playKey(user), noteKey(user), stateKey(user), alertsKey(user), betNotesKey(user), briefedKey(user)]);
+    const line = await getLine(read, user);
+    return line ? await step({ ...services, store: read }, user, line) : null;
   } finally {
     // If this pass took too long, the lock may belong to the next one by now.
     await store.commit({ expect: [[lock, mine]], remove: [lock] });
@@ -78,7 +80,7 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
   const { store } = services;
   const { account } = line.settings;
   const seen = await lookAt(services, user, account);
-  const state = await stateOf(services, user);
+  const { state, saved } = await stateOf(services, user);
   // A call may be next. Its cover should be ready by then.
   if (seen) warmCover(services.jupiter, seen.facts);
   const input = { ...(await readings(services, line, seen, state)), state, backstop: seen && dueBackstop(seen) };
@@ -96,7 +98,8 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
     next = stepWatch({ ...(await readings(services, line, now, state)), state, backstop: null });
   }
   if (next.decision.kind !== "ring" || next.state.phase !== "ringing") {
-    await saveWatch(store, user, next.state);
+    // Most rounds change nothing.
+    if (JSON.stringify(next.state) !== JSON.stringify(saved)) await saveWatch(store, user, next.state);
     if (next.state.phase === "ringing" || !seen) return null;
     const rang = (await ringAlert(services, user, line, seen)) || (await ringBriefing(services, user, line)) || (await ringAboutBets(services, user, line, seen));
     return rang ? "rang" : null;
@@ -146,10 +149,11 @@ const lookAt = (services: Services, user: string, account: Line["settings"]["acc
     return null;
   });
 
-async function stateOf({ store }: Services, user: string): Promise<WatchState> {
+/** The state with any note about another call in it, and the state as it's stored. */
+async function stateOf({ store }: Services, user: string): Promise<{ state: WatchState; saved: WatchState }> {
   const note = await takeNote(store, user);
   const saved = await readWatch(store, user);
-  return note ? joinCall(saved, note) : saved;
+  return { state: note ? joinCall(saved, note) : saved, saved };
 }
 
 /** Everything that can change during a pass. */

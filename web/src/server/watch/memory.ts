@@ -3,8 +3,8 @@
 import { IDLE, type OtherCall, type WatchState } from "@/core";
 import type { Store } from "../storage/store";
 
-const stateKey = (user: string) => `watch:${user}`;
-const noteKey = (user: string) => `watch-note:${user}`;
+export const stateKey = (user: string) => `watch:${user}`;
+export const noteKey = (user: string) => `watch-note:${user}`;
 const HOUR = 3600;
 
 export const readWatch = async (store: Store, user: string): Promise<WatchState> => (await store.get<WatchState>(stateKey(user))) ?? IDLE;
@@ -20,7 +20,7 @@ export async function takeNote(store: Store, user: string): Promise<OtherCall | 
   return note;
 }
 
-const LAST_PASS = "watcher:last";
+export const LAST_PASS = "watcher:last";
 /** Two missed rounds and a bit. After that, the watcher counts as stopped. */
 const STOPPED_AFTER_S = 45;
 export const notePass = (store: Store, now: number) => store.set(LAST_PASS, now, { ttlSeconds: STOPPED_AFTER_S });

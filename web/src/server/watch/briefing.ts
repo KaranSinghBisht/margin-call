@@ -12,7 +12,7 @@ import { noteCall } from "./memory";
 /** If the watcher was down at the time, the briefing still comes within this long, and never later. */
 const LATE_MINUTES = 120;
 const KEEP = { ttlSeconds: 3 * 24 * 3600 };
-const key = (user: string) => `briefed:${user}`;
+export const briefedKey = (user: string) => `briefed:${user}`;
 
 /** True for a name like "Asia/Kolkata" that this computer knows. */
 export function isTimeZone(name: string): boolean {
@@ -44,10 +44,10 @@ export async function ringBriefing(services: Services, user: string, line: Line)
   if (!briefing || paused || !isTimeZone(briefing.timeZone)) return false;
   const { date, minute } = localTime(now(), briefing.timeZone);
   if (minute < briefing.minute || minute > briefing.minute + LATE_MINUTES) return false;
-  if ((await store.get<string>(key(user))) === date) return false;
+  if ((await store.get<string>(briefedKey(user))) === date) return false;
   const allowed = (await mayCall(services, line)) && (await takeWarning(store, line, false));
   if (!allowed) return false;
-  await store.set(key(user), date, KEEP);
+  await store.set(briefedKey(user), date, KEEP);
   await place(services, user, line, greetingAt(briefing.minute));
   return true;
 }

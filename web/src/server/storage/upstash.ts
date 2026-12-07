@@ -76,6 +76,11 @@ export function upstashStore({ url, token }: UpstashConfig, send: typeof fetch =
       const json = await run(["GET", key]);
       return typeof json === "string" ? (JSON.parse(json) as T) : null;
     },
+    async getMany(keys: readonly string[]) {
+      const found = keys.length ? await run(["MGET", ...keys]) : [];
+      if (!Array.isArray(found) || found.length !== keys.length) throw new KnownError("storage sent the wrong number of values");
+      return found.map((json: unknown) => (typeof json === "string" ? (JSON.parse(json) as unknown) : null));
+    },
     async set(key: string, value: unknown, options: SetOptions = {}) {
       const command: Command = ["SET", key, JSON.stringify(value)];
       if (options.ttlSeconds) command.push("EX", Math.ceil(options.ttlSeconds));

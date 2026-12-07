@@ -25,6 +25,9 @@ export function memoryStore(now: () => number = Date.now): Store {
       const entry = read(key);
       return entry ? (JSON.parse(entry.json) as T) : null;
     },
+    async getMany(keys: readonly string[]) {
+      return keys.map((key) => JSON.parse(read(key)?.json ?? "null") as unknown);
+    },
     async set(key: string, value: unknown, options: SetOptions = {}) {
       if (options.onlyIfNew && read(key)) return false;
       values.set(key, { json: JSON.stringify(value), expiresAt: expiry(options.ttlSeconds) });

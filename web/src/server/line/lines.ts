@@ -33,7 +33,7 @@ export interface Line {
 export const DEFAULT_SETTINGS: LineSettings = { account: "play", callLinePct: 5, paused: false };
 
 const ALL = "lines";
-const lineKey = (user: string) => `line:${user}`;
+export const lineKey = (user: string) => `line:${user}`;
 const ownerKey = (phoneIndex: string) => `phone:${phoneIndex}`;
 
 export const getLine = (store: Store, user: string) => store.get<Line>(lineKey(user));
