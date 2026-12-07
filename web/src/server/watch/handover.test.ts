@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { solLong } from "@/core/testFacts";
 import { addAlert } from "../alerts";
+import { reset } from "../app/change";
 import { saveSettings } from "../line/manage";
 import { actOnPlay } from "../play/play";
 import { person, SITE, SOL, testServices, WALLET } from "../testServices";
@@ -32,6 +33,25 @@ describe("moving the phone from play money to real money", () => {
     expect(test.dialled).toHaveLength(2);
     expect(await person(test.services, test.dialled[1]).pickUp()).toContain("Your Sol long is 4.9 percent from liquidation.");
   });
+});
+
+it("rings for the first crash after starting again, even if the last call ended with a hold", async () => {
+  const test = testServices({ quotes: [SOL] });
+  await test.connect({ account: "play" });
+  const crash = () => actOnPlay(test.services, WALLET, { kind: "add", symbol: "SOL", side: "long", size: 400, price: SOL.price }, "site");
+  await crash();
+  await watchPass(test.services);
+  const call = person(test.services, test.dialled[0]);
+  await call.pickUp();
+  await call.press("3");
+  await call.hangUp("completed", 20);
+  test.advance(60_000);
+  await watchPass(test.services);
+  const again = new Request(`${SITE}/api/desk/reset`, { method: "POST", headers: { "content-type": "application/json", origin: SITE, host: new URL(SITE).host, cookie: sessionCookie(test.services, WALLET)["set-cookie"].split(";")[0] }, body: "{}" });
+  expect((await reset(again, test.services)).status).toBe(200);
+  await crash();
+  await watchPass(test.services);
+  expect(test.dialled).toHaveLength(2);
 });
 
 describe("a call about something else while a position is in danger", () => {

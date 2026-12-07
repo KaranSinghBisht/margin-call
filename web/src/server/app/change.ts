@@ -11,6 +11,7 @@ import { forgetBetNotes } from "../bets/watch";
 import { actOnPlay, forgetPlay, pretend, seePlay, startAgain } from "../play/play";
 import { talkKey } from "../call/talk";
 import { briefedKey } from "../watch/briefing";
+import { clearWatch, readWatch } from "../watch/memory";
 import type { Services } from "../services";
 import { clearedCookie, needSession } from "../user/session";
 import { deskOf } from "./desk";
@@ -61,9 +62,16 @@ export async function test(request: Request, services: Services): Promise<Respon
   return show(services, user);
 }
 
+/** A new account knows nothing of the old one's calls, or its first crash wouldn't ring. A call that's under way stays as it is. */
+async function forgetWarnings({ store }: Services, user: string): Promise<void> {
+  const [line, watch] = await Promise.all([getLine(store, user), readWatch(store, user)]);
+  if (line?.settings.account === "play" && watch.phase !== "ringing") await clearWatch(store, user);
+}
+
 export async function reset(request: Request, services: Services): Promise<Response> {
   const user = await userOf(request, services);
   await startAgain(services, user);
+  await forgetWarnings(services, user);
   for (const { id, account } of await readAlerts(services.store, user)) if (account === "play") await removeAlert(services.store, user, id);
   return show(services, user);
 }

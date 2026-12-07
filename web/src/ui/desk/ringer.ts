@@ -31,6 +31,8 @@ export class Ringer {
     if (ringsByPhone(view)) return null;
     this.giveUp(now);
     const { positions } = view.facts;
+    // They started again. What was said about the old account doesn't count for the new one.
+    if (this.state.phase !== "ringing" && positions.length === 0 && view.trades.length === 0) this.state = IDLE;
     const reached = positions.filter((position) => position.distancePct !== null);
     const [nearest] = reached;
     const backstop = nearest && nearest.distancePct! <= PLAY_ACT_LINE_PCT && now >= view.holdUntil ? { symbol: nearest.symbol, account: ACCOUNT } : null;
