@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { solLong } from "@/core/testFacts";
+import { SOL, send, testServices } from "../testServices";
+import { twilioSignature } from "../phone/signature";
+import { watchPass } from "../watch/pass";
+import { ringBack } from "../call/place";
+import { refusal } from "./connect";
+import type { ToTwilio } from "./messages";
+import { LiveCall } from "./session";
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+type Test = ReturnType<typeof testServices>;
+
+/** Picks up and connects the live voice, the way Twilio would. */
+async function connect(test: Test, call = test.dialled[0]) {
+  const { twiml } = await send(test.services, call.url);
+  const attribute = (name: string) => new RegExp(`${name}="([^"]*)"`).exec(twiml)?.[1].replace(/&amp;/g, "&").replace(/&apos;/g, "'") ?? "";
+  const id = attribute('Parameter name="call" value');
+  const sent: ToTwilio[] = [];
+  const close = vi.fn();
+  const line = new LiveCall(test.services, { send: (message) => void sent.push(message), close });
+  const setup = (connectionType = "initial", on = line) => on.receive({ type: "setup", connectionType, customParameters: { call: id } });
+  await setup();
+  const hear = async (run: () => Promise<void>) => {
+    const from = sent.length;
+    await run();
+    return sent.slice(from).map((message) => (message.type === "text" ? message.token : "[end]")).join("");
+  };
+  /** Time passes for the server's clock and its timers. */
+  const pass = async (ms: number) => {
+    test.advance(ms);
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+  return {
+    twiml, greeting: attribute("welcomeGreeting"), after: attribute("action"), id, sent, close, setup, line, pass, hear,
+    say: (voicePrompt: string) => hear(() => line.receive({ type: "prompt", voicePrompt, last: true })),
+    press: (digit: string) => hear(() => line.receive({ type: "dtmf", digit })),
+    quiet: (ms: number) => hear(() => pass(ms)),
+  };
+}
+
+async function warning(change: Parameters<typeof testServices>[0] = {}) {
+  const test = testServices(change);
+  test.services.desk.liveVoice = "on";
+  await test.connect();
+  await watchPass(test.services);
+  return { ...test, ...(await connect(test)) };
+}
+
+async function playing() {
+  const test = testServices({ quotes: [SOL] });
+  test.services.desk.liveVoice = "on";
+  const line = await test.connect({ account: "play" });
+  await ringBack(test.services, "Cu7JZ8C7pZfPGtoXKT9NbXbSoPmvPkyDsqPMCSkBDFh5", line);
+  return { ...test, ...(await connect(test)) };
+}
+
+describe("a warning on the live voice", () => {
+  it("starts with the same words, spelled out for the voice", async () => {
+    const { twiml, greeting } = await warning();
+    expect(greeting).toContain("Press one to cut it in half, two to close it, or three to hold.");
+    expect(twiml).toContain('url="wss://margincall.example/api/phone/live"');
+    expect(twiml).toContain('voice="mCQMfsqGDT6IDkEKR20a-v4"');
+    expect(twiml).toContain('reportInputDuringAgentSpeech="any"');
+  });
+
+  it("cuts the position when the person presses 1, and says how it went", async () => {
+    const { world, guard, press } = await warning();
+    world.onSent = () => void (world.positions = [{ ...solLong, size: 28, liquidationPrice: 58.97, distancePct: 11.9 }]);
+    expect(await press("1")).toContain("You have twenty-eight Sol left.");
+    expect(guard.cut).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores keys pressed while it's working", async () => {
+    const { guard, line } = await warning();
+    await Promise.all([line.receive({ type: "dtmf", digit: "1" }), line.receive({ type: "dtmf", digit: "1" }), line.receive({ type: "dtmf", digit: "2" })]);
+    expect(guard.cut).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers from an account it has ready", async () => {
+    const { services, pass, say } = await warning();
+    await pass(2_000);
+    const reads = services.phoenix.readAccount.mock.calls.length;
+    services.phoenix.readAccount.mockImplementation(() => new Promise(() => undefined));
+    expect(await say("how far am I from liquidation")).toContain("percent");
+    expect(services.phoenix.readAccount.mock.calls.length).toBeGreaterThanOrEqual(reads);
+  });
+
+  it("asks once when nobody answers, then hangs up", async () => {
+    const { quiet } = await warning();
+    expect(await quiet(40_000)).toMatch(/^Are you there\? Press one .* I'll keep watching\.\[end\]$/);
+  });
+
+  it("doesn't count someone who is still talking as silent", async () => {
+    const { line, quiet, sent } = await warning();
+    for (let second = 0; second < 30; second += 5) {
+      await line.receive({ type: "prompt", voicePrompt: "well you know", last: false });
+      await quiet(5_000);
+    }
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("trading on the live voice", () => {
+  it("buys after a read-back and a yes", async () => {
+    const { say, pass } = await playing();
+    expect(await say("buy 2 sol")).toContain("That buys two Sol");
+    await pass(3_000);
+    expect(await say("yes, confirm")).toContain("Done.");
+  });
+
+  it("reads it back again when the yes comes before it could be heard", async () => {
+    const { say, pass } = await playing();
+    await say("buy 2 sol");
+    await pass(400);
+    expect(await say("yes")).toContain("That buys two Sol");
+    await pass(3_000);
+    expect(await say("yes")).toContain("Done.");
+  });
+
+  it("lets a model put unusual words into plain ones, and still asks", async () => {
+    const { model, say } = await playing();
+    model.answer.mockResolvedValue({ means: "buy 2 SOL" });
+    expect(await say("chuck 2 of them solanas in the bag for me")).toMatch(/^Let me see\. That buys two Sol/);
+    expect(model.answer.mock.calls[0]).toHaveLength(4);
+  });
+});
+
+describe("when the live voice breaks", () => {
+  const failed = { SessionStatus: "failed", ErrorCode: "39001" };
+  beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => undefined));
+
+  it("starts the call with the ordinary voice if it never connected", async () => {
+    const test = testServices();
+    test.services.desk.liveVoice = "on";
+    await test.connect();
+    await watchPass(test.services);
+    const { twiml } = await send(test.services, test.dialled[0].url);
+    const after = /action="([^"]*)"/.exec(twiml)![1].replace(/&amp;/g, "&");
+    const { say, next } = await send(test.services, after, failed);
+    expect(say).toContain("Press 1 to cut it in half");
+    test.world.onSent = () => void (test.world.positions = [{ ...solLong, size: 28 }]);
+    const cutting = await send(test.services, next!, { Digits: "1" });
+    expect((await send(test.services, cutting.next!)).say).toContain("You have 28 Sol left.");
+  });
+
+  it("goes on where it was, but drops a trade that was waiting for a yes", async () => {
+    const { services, guard, after, say } = await warning();
+    await say("close it");
+    const { say: heard, next } = await send(services, after, failed);
+    expect(heard).toContain("Sorry, I lost you for a moment.");
+    await send(services, next!, { SpeechResult: "yes" });
+    expect(guard.cut).not.toHaveBeenCalled();
+  });
+
+  it("just hangs up after an ordinary ending", async () => {
+    const { services, after } = await warning();
+    expect((await send(services, after, { SessionStatus: "ended" })).twiml).toContain("<Response><Hangup/></Response>");
+  });
+
+  it("carries on over a new connection, and turns a stranger away", async () => {
+    const { services, id, line, say, setup } = await warning();
+    await say("close it");
+    line.stop();
+    const words: ToTwilio[] = [];
+    const close = vi.fn();
+    const second = new LiveCall(services, { send: (message) => void words.push(message), close });
+    await setup("initial", second);
+    expect(close).toHaveBeenCalledTimes(1);
+    await setup("reconnect", second);
+    await second.receive({ type: "prompt", voicePrompt: "what did you say", last: true });
+    expect(JSON.stringify(words)).toContain("fifty-six Sol");
+    const stranger = new LiveCall(services, { send: () => undefined, close });
+    await stranger.receive({ type: "setup", connectionType: "reconnect", customParameters: { call: `${id}x` } });
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it("only takes connections that Twilio signed", () => {
+    const { services } = testServices();
+    const sign = (url: string, token = services.desk.twilio.authToken) => twilioSignature(token, url, new URLSearchParams());
+    expect(refusal(services, sign("wss://margincall.example/api/phone/live"))?.status).toBe(503);
+    services.desk.liveVoice = "on";
+    expect(refusal(services, sign("wss://margincall.example/api/phone/live"))).toBeNull();
+    expect(refusal(services, sign("https://margincall.example/api/phone/live"))).toBeNull();
+    expect(refusal(services, sign("wss://margincall.example/api/phone/live", "another token"))?.status).toBe(403);
+    expect(refusal(services, null)?.status).toBe(403);
+  });
+});

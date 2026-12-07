@@ -46,6 +46,9 @@ export class CallRefused extends KnownError {
   }
 }
 
+/** By name, because the site and a script can each have their own copy of the class in one process. */
+export const isRefused = (error: unknown): error is CallRefused => error instanceof Error && error.name === "CallRefused";
+
 export function twilioPhone({ accountSid, authToken, from }: TwilioConfig, send: typeof fetch = fetch): Phone {
   const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Calls.json`;
   const authorization = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`;
@@ -73,7 +76,7 @@ export function twilioPhone({ accountSid, authToken, from }: TwilioConfig, send:
       try {
         await create({ ...call, Twiml: goTo(url) });
       } catch (error) {
-        if (!(error instanceof CallRefused) || error.final) throw error;
+        if (!isRefused(error) || error.final) throw error;
         await create({ ...call, Url: url });
       }
     },

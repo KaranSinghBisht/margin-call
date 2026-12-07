@@ -12,7 +12,7 @@ import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
 import { allUsers, getLine, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
-import { CallRefused } from "../phone/twilio";
+import { isRefused } from "../phone/twilio";
 import type { Services } from "../services";
 import { actOnPlay } from "../play/play";
 import { noteCall, notePass, readWatch, saveWatch, takeNote } from "./memory";
@@ -111,7 +111,7 @@ async function warn(services: Services, user: string, line: Line, state: Extract
   try {
     await ring(services, user, line, { callId, symbol: state.symbol, practice: null });
   } catch (error) {
-    if (error instanceof CallRefused) {
+    if (isRefused(error)) {
       await saveWatch(store, user, notPlaced(state, now()));
       await neverRang(store, line, taken);
     }

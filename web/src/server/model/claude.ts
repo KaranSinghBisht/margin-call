@@ -1,6 +1,6 @@
 /**
- * Answers the questions the built-in answers don't cover. The model only writes a sentence: it has no tools and returns no
- * action, and the sentence is dropped unless every number in it is in the account.
+ * Helps with what the rules don't understand. The model only writes a sentence. Either it's said out loud, and then it is dropped
+ * unless every number in it is in the account. Or it's what the caller meant in plainer words, which go through the rules again.
  */
 
 import Anthropic from "@anthropic-ai/sdk";
@@ -11,9 +11,12 @@ import type { Store } from "../storage/store";
 import { cost, reserve } from "./budget";
 import { question, SYSTEM } from "./prompt";
 
+/** Something to say, or what the caller meant in words the rules know. See `takeReworded` in core. */
+export type Thought = { say: string } | { means: string };
+
 export interface Model {
-  /** What to say, or null when there is no answer to trust: too slow, over the daily limit, or a number we don't have. */
-  answer(asked: string, facts: AccountFacts, timeoutMs: number): Promise<string | null>;
+  /** Null when there is no answer to trust: too slow, over the daily limit, or a number we don't have. */
+  answer(asked: string, facts: AccountFacts, timeoutMs: number, previous?: string): Promise<Thought | null>;
 }
 
 export interface ModelConfig {
@@ -40,12 +43,22 @@ export function vet(text: string, facts: AccountFacts): string | null {
   return /[.?!]$/.test(spoken) ? spoken : `${spoken}.`;
 }
 
+const MAX_PLAIN = 120;
+
+export function readThought(text: string, facts: AccountFacts): Thought | null {
+  const line = text.trim();
+  const plain = /^DO:\s*([^\n]+)$/i.exec(line)?.[1].trim();
+  if (plain) return plain.length <= MAX_PLAIN ? { means: plain } : null;
+  const say = /^DO:/i.test(line) ? null : vet(line.replace(/^SAY:\s*/i, ""), facts);
+  return say ? { say } : null;
+}
+
 export function claudeModel({ apiKey, dailyUsd }: ModelConfig, store: Store, now: () => number = Date.now, send?: typeof fetch): Model {
   // No retries: by the time one finished, the caller would have heard silence for too long.
   const client = new Anthropic({ apiKey, authToken: null, maxRetries: 0, fetch: send });
   return {
-    async answer(asked, facts, timeoutMs) {
-      const content = question(asked, facts);
+    async answer(asked, facts, timeoutMs, previous) {
+      const content = question(asked, facts, previous);
       // A token is at least one byte, so this can't be too low.
       const most = cost(Buffer.byteLength(SYSTEM + content) + 100, MAX_TOKENS);
       const settle = await reserve(store, dailyUsd, now(), most);
@@ -64,7 +77,7 @@ export function claudeModel({ apiKey, dailyUsd }: ModelConfig, store: Store, now
         );
         await settle(cost(message.usage.input_tokens, message.usage.output_tokens));
         if (message.stop_reason !== "end_turn") return null;
-        return vet(message.content.map((block) => (block.type === "text" ? block.text : "")).join(""), facts);
+        return readThought(message.content.map((block) => (block.type === "text" ? block.text : "")).join(""), facts);
       } catch (error) {
         // The amount stays reserved, since a request that timed out may still be billed.
         reportError("model", error);

@@ -13,7 +13,7 @@ import { maskPhone } from "../crypto/phones";
 import { callerOf, HttpError, json, readJson } from "../http/http";
 import { within, withinAll } from "../limits";
 import { reportError } from "../log";
-import { CallRefused } from "../phone/twilio";
+import { isRefused } from "../phone/twilio";
 import { sayAndHangUp, waitForKey } from "../phone/twiml";
 import { languageOf, voiceIn } from "../phone/voice";
 import type { Services } from "../services";
@@ -88,7 +88,7 @@ export async function startSetup(request: Request, services: Services): Promise<
 /** Tells the site why a phone didn't ring, as far as it can do something about it. */
 export function refused(error: unknown): never {
   reportError("placing a call", error);
-  throw new HttpError(502, error instanceof CallRefused && error.unverified ? "number-not-verified" : "call-failed");
+  throw new HttpError(502, isRefused(error) && error.unverified ? "number-not-verified" : "call-failed");
 }
 
 /** The call with the code. It waits for a key first, so a voicemail never records the code. */

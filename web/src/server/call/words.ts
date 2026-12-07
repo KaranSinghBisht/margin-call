@@ -6,6 +6,7 @@ export const NO_ACCOUNT = "It's Margin Call. I can't find a Phoenix account for 
 export const CANT_LOAD = "It's Margin Call. I can't reach Phoenix right now. Please call me again in a few minutes.";
 export const CANT_LOAD_DANGER = "It's Margin Call. One of your positions is close to liquidation, but I can't load it right now. Please check it on Phoenix.";
 export const TRY_AGAIN = "I couldn't reach Phoenix just now. Please say that again.";
+export const LOST_YOU = "Sorry, I lost you for a moment.";
 export const WENT_WRONG = "Sorry, something went wrong on my side. Please check your position on Phoenix.";
 export const DISCONNECTED = "This phone isn't connected to Margin Call any more. Bye.";
 

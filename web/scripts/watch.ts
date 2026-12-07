@@ -26,14 +26,17 @@ async function pass(): Promise<string> {
   return `${body.lines} lines, ${body.rang} rang, ${body.backstops} backstops, ${body.failed} failed`;
 }
 
-if (!secret) {
-  print("Set WATCH_SECRET in .env.local first.");
-  process.exit(1);
+async function watch(): Promise<void> {
+  print(`Watching through ${site}. Press Ctrl+C to stop.`);
+  for (;;) {
+    const started = Date.now();
+    print(await pass().catch((error: unknown) => `no answer (${error instanceof Error ? error.name : "unknown error"})`));
+    await sleep(Math.max(1_000, EVERY_MS - (Date.now() - started)));
+  }
 }
 
-print(`Watching through ${site}. Press Ctrl+C to stop.`);
-for (;;) {
-  const started = Date.now();
-  print(await pass().catch((error: unknown) => `no answer (${error instanceof Error ? error.name : "unknown error"})`));
-  await sleep(Math.max(1_000, EVERY_MS - (Date.now() - started)));
+if (secret) void watch();
+else {
+  print("Set WATCH_SECRET in .env.local first.");
+  process.exitCode = 1;
 }

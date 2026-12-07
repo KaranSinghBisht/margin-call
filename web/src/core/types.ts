@@ -113,6 +113,8 @@ export interface PositionScope {
 }
 
 export interface TurnInput extends PositionScope {
+  /** What we said last, where it's known. Helps a model with "what does that mean?". */
+  previous?: string;
   facts: AccountFacts;
   state: CallState;
   heard: string | null;

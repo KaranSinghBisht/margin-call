@@ -29,17 +29,20 @@ export interface OpeningTicket extends Ticket {
   because: AlertRule | null;
 }
 
-/** Waiting for an answer to one prompt. */
-export interface TurnTicket extends Ticket {
-  /** Each prompt can be answered once. */
-  nonce: string;
+/** A call that is waiting for an answer. */
+export interface OpenCall extends Ticket {
   state: CallState;
   /** How often each guard had acted when the prompt was spoken, by subaccount. The guard refuses a cut if that has changed. */
   counts: Record<string, string>;
 }
 
-/** Waiting for the network to confirm a transaction. */
-export interface ResultTicket extends Ticket {
+export interface TurnTicket extends OpenCall {
+  /** Each prompt can be answered once. */
+  nonce: string;
+}
+
+/** A transaction that the network hasn't confirmed yet. */
+export interface Waiting {
   state: CallState;
   action: Action;
   signature: string;
@@ -49,10 +52,14 @@ export interface ResultTicket extends Ticket {
   before: PositionFacts | null;
 }
 
+export type ResultTicket = Ticket & Waiting;
+
 export interface Tickets {
   voice: OpeningTicket;
   turn: TurnTicket;
   result: ResultTicket;
+  /** The live voice has finished, or failed. `live` is the key its call was saved under. */
+  after: Pick<Ticket, "callId" | "language"> & { live: string };
   /** `phoneIndex` is null for calls that don't count towards the free minutes. */
   status: { callId: string; phoneIndex: string | null };
   code: { setup: string; language: Voice["language"]; offered: boolean };

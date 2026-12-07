@@ -24,6 +24,8 @@ export interface PhoneDesk {
   tokens: Sealer;
   vault: PhoneVault;
   voice: string | null;
+  /** Set when calls should use the live voice. See `live/`. */
+  liveVoice: string | null;
 }
 
 export interface Services {
@@ -53,9 +55,9 @@ async function guardFrom(config: Config["guard"]): Promise<GuardClient | null> {
   return guardClient({ program: address(config.program), operator, rpc: createSolanaRpc(config.rpcUrl), priorityFee: config.priorityFee });
 }
 
-function deskFrom({ baseUrl, twilio, tokenSecret, phoneKey, voice, upstash, serverless }: Config): PhoneDesk | null {
+function deskFrom({ baseUrl, twilio, tokenSecret, phoneKey, voice, liveVoice, upstash, serverless }: Config): PhoneDesk | null {
   if (!baseUrl || !twilio || !tokenSecret || !phoneKey || (serverless && !upstash)) return null;
-  return { baseUrl, twilio: twilioPhone(twilio), tokens: sealer(tokenSecret), vault: phoneVault(phoneKey), voice };
+  return { baseUrl, twilio: twilioPhone(twilio), tokens: sealer(tokenSecret), vault: phoneVault(phoneKey), voice, liveVoice };
 }
 
 /** On one computer, accounts live in memory and a secret that lasts as long is enough. */

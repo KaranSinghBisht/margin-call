@@ -147,6 +147,12 @@ function silence(turn: TurnInput): TurnOutput {
 const YES = /\b(yes|yeah|yep|yup|yea|confirm|confirmed|do it|go ahead)\b/;
 const ONLY_YES = /^((yes|yeah|yep|yup|yea|confirm|confirmed|do it|go ahead|please|ok|okay|sure|definitely|absolutely|thats right|correct|now|thanks|thank you)\s?)+$/;
 
+/** Could this confirm a trade? Only for asking again when it came too early. `confirmation` decides. */
+export function soundsLikeYes({ heard, digits }: Pick<TurnInput, "heard" | "digits">): boolean {
+  const text = normalize(heard ?? "");
+  return digits?.trim().startsWith("1") || spokenKey(text) === 1 || YES.test(text);
+}
+
 /** Only a clear yes goes ahead. Anything else leaves the position alone and says so. */
 function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutput {
   const { state, facts } = turn;

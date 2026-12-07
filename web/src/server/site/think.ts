@@ -52,10 +52,12 @@ const practiceFacts = z.object({
 });
 
 const question = z.string().trim().min(1).max(200);
+/** What the voice said just before. */
+const previous = z.string().max(600).optional();
 const body = z.union([
-  z.object({ question, play: z.literal(true) }),
-  z.object({ question, wallet: z.string().refine((text) => isAddress(text), "not an address") }),
-  z.object({ question, facts: practiceFacts }),
+  z.object({ question, previous, play: z.literal(true) }),
+  z.object({ question, previous, wallet: z.string().refine((text) => isAddress(text), "not an address") }),
+  z.object({ question, previous, facts: practiceFacts }),
 ]);
 
 async function factsFor(request: Request, services: Services, asked: z.output<typeof body>): Promise<AccountFacts | undefined> {
@@ -73,5 +75,5 @@ export async function think(request: Request, services: Services): Promise<Respo
   if (!facts) throw new HttpError(404, "no-account");
   const { say, needsModel } = quickAnswer(asked.question, facts);
   if (!needsModel || !model) return json({ say });
-  return json({ say: await model.answer(asked.question, facts, MODEL_MS) });
+  return json((await model.answer(asked.question, facts, MODEL_MS, asked.previous)) ?? { say: null });
 }

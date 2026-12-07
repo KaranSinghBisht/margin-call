@@ -15,6 +15,8 @@ import type { GuardClient, GuardStatus, SendResult } from "./guard/chain";
 import type { ChainOutcome } from "./guard/outcome";
 import { connectLine, DEFAULT_SETTINGS, type LineSettings } from "./line/lines";
 import { readOutCode } from "./line/setup";
+import { afterLive } from "./live/handover";
+import type { Thought } from "./model/claude";
 import type { Account } from "./phoenix/facts";
 import type { OutgoingCall } from "./phone/twilio";
 import { twilioSignature } from "./phone/signature";
@@ -97,7 +99,7 @@ export function testServices(change: Partial<World> = {}) {
   const work: (() => Promise<void>)[] = [];
   const guard = fakeGuard(world);
   const placeCall = vi.fn(async (call: OutgoingCall) => void dialled.push(call));
-  const model = { answer: vi.fn(async (): Promise<string | null> => null) };
+  const model = { answer: vi.fn(async (): Promise<Thought | null> => null) };
   const services = {
     now,
     sleep: async (ms: number) => advance(ms),
@@ -116,7 +118,7 @@ export function testServices(change: Partial<World> = {}) {
     },
     guard,
     model,
-    desk: { baseUrl: SITE, twilio: { placeCall, number: "+15550001111", authToken: TOKEN }, tokens: sealer("a token secret that is long enough"), vault: phoneVault("a phone secret that is long enough"), voice: null },
+    desk: { baseUrl: SITE, twilio: { placeCall, number: "+15550001111", authToken: TOKEN }, tokens: sealer("a token secret that is long enough"), vault: phoneVault("a phone secret that is long enough"), voice: null, liveVoice: null as string | null },
     tokens: sealer("a session secret that is long enough"),
     userKey: deriveKey("a session secret that is long enough", "google ids"),
     google: { clientId: "our-client", subjectOf: vi.fn(async (token: string) => (token.startsWith("good:") ? token.slice(5) : null)) },
@@ -136,7 +138,7 @@ export function testServices(change: Partial<World> = {}) {
   return { services, world, dialled, guard, model, placeCall, advance, finishWork, connect };
 }
 
-const HANDLERS = { voice: pickedUp, turn: answered, result: settled, status: callStatus, code: readOutCode };
+const HANDLERS = { voice: pickedUp, turn: answered, result: settled, status: callStatus, code: readOutCode, after: afterLive };
 
 /** A webhook as Twilio would send it. */
 export function webhook(url: string, fields: Record<string, string> = {}, token = TOKEN): Request {

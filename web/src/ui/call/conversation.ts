@@ -1,6 +1,7 @@
-import { type AccountFacts, type Action, type ActionProblem, afterAction, type AlertRule, type CallState, menu, openAlert, openCall, type Scope, takeTurn, type TurnOutput } from "@/core";
+import { type AccountFacts, type Action, type ActionProblem, afterAction, type AlertRule, type CallState, menu, openAlert, openCall, type Scope, takeReworded, takeTurn, type TurnInput, type TurnOutput } from "@/core";
 import type { PhoneAudio } from "./phone-audio";
 import { toSentences } from "./sentences";
+import type { Thought } from "./think";
 
 /** The account after an action, or null if that isn't known. `problem` says why nothing happened. */
 export interface Acted {
@@ -15,8 +16,8 @@ export interface CallHost {
   /** Where the guard cuts by itself, in percent. */
   actLinePct?: number;
   act: (action: Action) => Promise<Acted>;
-  /** Answers questions the built-in ones don't cover. Null means it couldn't. */
-  think: (question: string, facts: AccountFacts) => Promise<string | null>;
+  /** Helps with what the rules don't understand. Null means it couldn't. */
+  think: (question: string, facts: AccountFacts, previous?: string) => Promise<Thought | null>;
   /** Something this call can't do that a real one could. Returns what to say instead. */
   refuse?: (action: Action) => string | null;
 }
@@ -42,6 +43,7 @@ export class Conversation {
   private state: CallState | null = null;
   private speech = new AbortController();
   private busy = false;
+  private said = "";
   private readonly listeners = new Set<() => void>();
   private readonly end = Promise.withResolvers<Action | null>();
 
@@ -98,20 +100,27 @@ export class Conversation {
     if (!this.state || this.view.status === "ended") return;
     this.speech.abort();
     const facts = this.host.facts();
-    const turn = takeTurn({ facts, state: this.state, heard, digits, scope: this.host.scope, actLinePct: this.host.actLinePct });
+    const input = { facts, state: this.state, heard, digits, scope: this.host.scope, actLinePct: this.host.actLinePct, previous: this.said.slice(0, 600) };
     this.show({ heard });
+    const turn = await this.think(input, takeTurn(input));
+    // They may have hung up while we were thinking.
+    if (this.getView().status === "ended") return;
     const refusal = turn.action && this.host.refuse?.(turn.action);
     if (refusal) return this.deliver({ ...turn, say: refusal, action: null });
     if (turn.action) return this.perform(facts, turn, turn.action);
-    return this.deliver(turn.needsModel && heard ? await this.askModel(heard, facts, turn) : turn);
+    return this.deliver(turn);
   }
 
-  private async askModel(question: string, facts: AccountFacts, fallback: TurnOutput): Promise<TurnOutput> {
+  /** Asks the model when the rules are lost. Otherwise the plain answer stands. */
+  private async think(input: TurnInput, plain: TurnOutput): Promise<TurnOutput> {
+    if (!plain.needsModel || !input.heard) return plain;
     this.busy = true;
     this.show({ status: "working" });
-    const answer = await this.host.think(question, facts).catch(() => null);
+    const thought = await this.host.think(input.heard, input.facts, input.previous).catch(() => null);
     this.busy = false;
-    return answer ? { ...fallback, say: `${answer}${menu(fallback.state, facts)}` } : fallback;
+    if (!thought) return plain;
+    if ("means" in thought) return takeReworded(input, thought.means) ?? plain;
+    return { ...plain, say: `${thought.say}${menu(plain.state, input.facts)}` };
   }
 
   /** Acts while saying so, then reports what the account looks like now. */
@@ -129,6 +138,7 @@ export class Conversation {
   private async deliver(turn: TurnOutput): Promise<void> {
     if (this.view.status === "ended") return;
     this.state = turn.state;
+    this.said = turn.say;
     this.show({ mode: turn.state.mode, confirming: turn.state.pending && turn.say.replace(/ Press 1 or say yes[^.]*\./, "") });
     const finished = await this.speak(turn.say);
     if (!finished) return;

@@ -43,6 +43,38 @@ export function listen(text: string, voice: Voice, next: string, patient = false
   return response(`<Gather ${attributes.join(" ")}>${say(text, voice)}</Gather>`);
 }
 
+export interface LiveTalk {
+  /** Our WebSocket, starting with wss://. */
+  socket: string;
+  /** Hears how it ended. If it failed, this decides how the call goes on. */
+  after: string;
+  voice: Voice;
+  greeting: string;
+  /** Tells the socket which call this is. */
+  call: string;
+}
+
+/** Connects the call to ConversationRelay. Keys and speech count while it's still talking, which Twilio leaves off unless asked. */
+export function talkLive({ socket, after, voice, greeting, call }: LiveTalk): string {
+  const attributes = [
+    `url="${escapeXml(socket)}"`,
+    `language="${voice.language}"`,
+    'ttsProvider="ElevenLabs"',
+    `voice="${escapeXml(voice.name)}"`,
+    `welcomeGreeting="${escapeXml(greeting)}"`,
+    'welcomeGreetingInterruptible="any"',
+    'interruptible="any"',
+    'interruptSensitivity="medium"',
+    'reportInputDuringAgentSpeech="any"',
+    'dtmfDetection="true"',
+    'partialPrompts="true"',
+    'applicationReconnect="true"',
+    `hints="${escapeXml(HINTS)}"`,
+  ];
+  const relay = `<ConversationRelay ${attributes.join(" ")}><Parameter name="call" value="${escapeXml(call)}"/></ConversationRelay>`;
+  return response(`<Connect action="${escapeXml(after)}" method="POST">${relay}</Connect>`);
+}
+
 /** Waits for any key before going on, so a voicemail recording never gets to the next step. */
 export function waitForKey(text: string, voice: Voice, next: string): string {
   return response(`<Gather input="dtmf" numDigits="1" timeout="10" method="POST" action="${escapeXml(next)}">${say(text, voice)}</Gather>`, "<Hangup/>");

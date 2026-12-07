@@ -11,6 +11,8 @@ export interface Config {
   baseUrl: string | null;
   twilio: TwilioConfig | null;
   voice: string | null;
+  /** "on" or the id of an ElevenLabs voice. Null keeps the ordinary voice. */
+  liveVoice: string | null;
   upstash: UpstashConfig | null;
   tokenSecret: string | null;
   /** The client id of Google's sign-in button. Not a secret. */
@@ -42,6 +44,7 @@ export function readConfig(env: Environment): Config {
     baseUrl: url("PUBLIC_BASE_URL", text("PUBLIC_BASE_URL")),
     twilio: all({ accountSid: text("TWILIO_ACCOUNT_SID"), authToken: text("TWILIO_AUTH_TOKEN"), from: text("TWILIO_PHONE_NUMBER") }),
     voice: text("TWILIO_VOICE"),
+    liveVoice: text("LIVE_VOICE"),
     upstash: all({ url: url("KV_REST_API_URL", text("KV_REST_API_URL")), token: text("KV_REST_API_TOKEN") }),
     tokenSecret: secret("TOKEN_SECRET"),
     googleClientId: text("GOOGLE_CLIENT_ID"),
