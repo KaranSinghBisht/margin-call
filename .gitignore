@@ -1,0 +1,13 @@
+node_modules/
+.next/
+target/
+.env
+.env.*
+!.env.example
+*.so
+*-keypair.json
+keys/
+.vercel/
+.DS_Store
+coverage/
+.omc/
