@@ -23,6 +23,10 @@ export interface BetFacts {
   live: boolean;
   /** Milliseconds since 1970, or null when unknown. */
   closesAt: number | null;
+  /** Where it was placed, if that isn't Jupiter. */
+  venue?: "World";
+  /** When it was won, where that's known. */
+  decidedAt?: number;
   /** Its market couldn't be read just now, so there's no price. */
   unpriced?: boolean;
 }

@@ -1,5 +1,6 @@
 /** Makes a connected phone ring. */
 
+import { openTo } from "../bets/world/countries";
 import { KnownError } from "../log";
 import { needDesk } from "../line/session";
 import type { Line } from "../line/lines";
@@ -23,7 +24,7 @@ export async function ring(services: Services, user: string, line: Line, about: 
     const phone = desk.vault.decrypt(line.phone, user);
     if (!phone) throw new KnownError("a stored phone number can't be decrypted; has PHONE_ENCRYPTION_KEY changed?");
     const counted: Counted = { pool: about.symbol && !about.practice && line.settings.account === "phoenix" ? "real" : "play", phoneIndex: line.phoneIndex, weight: minutesFor(phone) };
-    const ticket = { because: null, ...about, user, account: line.settings.account, since: line.since, language: languageOf(phone), hop: 1 };
+    const ticket = { because: null, ...about, user, account: line.settings.account, since: line.since, language: languageOf(phone), world: openTo(phone), hop: 1 };
     const call = { to: phone, url: link(desk, "voice", ticket, now()), statusCallback: link(desk, "status", { callId, ...counted }, now()) };
     await countPlaced(services, counted);
     await desk.twilio.placeCall(call).catch(async (error: unknown) => {

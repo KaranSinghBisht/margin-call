@@ -2,6 +2,7 @@
 
 import { answerQuestion } from "./answers";
 import { oddsAnswer } from "./bets/odds";
+import { asksSoon } from "./bets/soon";
 import { coverOffer } from "./bets/speak";
 import { afterCover, afterHold, offerCover } from "./bets/offer";
 import { afterBuying, answerHowMuch, openAlert, performOrder, proposeOrder, repeatOrder, setAlert } from "./buying";
@@ -291,6 +292,11 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   const tell = (sentence: string) => reply(state, { say: `${sentence} ${nextPrompt(state, facts, position)}` });
   if (intent.kind === "cover") return offerCover({ ...turn, state }, position);
   if (intent.kind === "odds") return tell(oddsAnswer(facts, text, position?.symbol ?? null));
+  if (intent.kind === "advice" && asksSoon(text)) {
+    // We never predict. What traders pay for it is a fact.
+    const soon = oddsAnswer(facts, text, position?.symbol ?? null);
+    if (soon.startsWith("On World")) return tell(`${say.NO_PREDICTIONS} ${soon}`);
+  }
   // Opening and adding only work where the account has markets to buy, which was handled before.
   const answer = answerQuestion(intent.kind === "order" ? { kind: "cantDo" } : intent, { facts, scope, position, named: named !== null });
   // The number is the plain answer, in case no model can explain it.

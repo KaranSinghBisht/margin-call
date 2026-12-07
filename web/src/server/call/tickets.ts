@@ -17,6 +17,8 @@ export interface Ticket {
   /** When the line was connected. If it has been removed or changed since, the call ends. */
   since: number;
   language: Voice["language"];
+  /** World may be used with this phone. Missing counts as no. */
+  world?: boolean;
   /** Webhooks so far. A trial ends the call at the tenth. */
   hop: number;
   /** Where a practice call has got to, or null for the real account. */

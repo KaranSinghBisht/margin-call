@@ -6,6 +6,7 @@
 import type { z } from "zod";
 import type { PriceMarket } from "@/core/bets/cover";
 import { KnownError } from "../log";
+import { cache } from "./cache";
 import { eventList, eventWithMarkets, market, positionList, type JupMarket, type JupPosition } from "./schema";
 
 export interface Jupiter {
@@ -41,22 +42,6 @@ function queue(gapMs: number, now: () => number) {
     if (start > now()) await new Promise((resolve) => setTimeout(resolve, start - now()));
     return run();
   };
-}
-
-/** Answers by key, kept for `ttlMs`. A failed load isn't kept. */
-function cache<T>(ttlMs: number, now: () => number) {
-  const kept = new Map<string, { at: number; value: Promise<T> }>();
-  const get = (key: string, load: () => Promise<T>): Promise<T> => {
-    const hit = kept.get(key);
-    if (hit && now() - hit.at < ttlMs) return hit.value;
-    const entry = { at: now(), value: load() };
-    kept.set(key, entry);
-    entry.value.catch(() => kept.get(key) === entry && kept.delete(key));
-    return entry.value;
-  };
-  /** Keeps an answer that came along with another one. */
-  const prime = (key: string, value: T) => void kept.set(key, { at: now(), value: Promise.resolve(value) });
-  return { get, prime };
 }
 
 const isPriceEvent = (title: string, asset: string) => title.toLowerCase().startsWith(`what price will ${asset.toLowerCase()} hit`);

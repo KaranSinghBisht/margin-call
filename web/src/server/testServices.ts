@@ -7,6 +7,8 @@ import type { Guard, MarketAccounts } from "@/core/guard";
 import { account, solLong } from "@/core/testFacts";
 import type { PriceMarket } from "@/core/bets/cover";
 import type { Jupiter } from "./bets/jupiter";
+import type { Config } from "./config";
+import type { World as WorldMarkets } from "./bets/world/reader";
 import type { JupMarket, JupPosition } from "./bets/schema";
 import { pickedUp } from "./call/open";
 import { settled } from "./call/result";
@@ -138,13 +140,14 @@ export function testServices(change: Partial<World> = {}) {
       marketAccounts: vi.fn(async () => market),
     },
     jupiter,
+    world: null as WorldMarkets | null,
     guard,
     model,
     desk: { baseUrl: SITE, twilio: { placeCall, number: "+15550001111", authToken: TOKEN }, tokens: sealer("a token secret that is long enough"), vault: phoneVault("a phone secret that is long enough"), voice: null, liveVoice: null as string | null },
     tokens: sealer("a session secret that is long enough"),
     userKey: deriveKey("a session secret that is long enough", "google ids"),
     google: { clientId: "our-client", subjectOf: vi.fn(async (token: string) => (token.startsWith("good:") ? token.slice(5) : null)) },
-    config: { baseUrl: SITE, serverless: true, development: false, watchSecret: "a watch secret that is long enough", callMinutesADay: 30 },
+    config: { baseUrl: SITE, serverless: true, development: false, watchSecret: "a watch secret that is long enough", callMinutesADay: 30, world: null as Config["world"] },
   } satisfies Services;
 
   /** Runs whatever was left for after the response. */

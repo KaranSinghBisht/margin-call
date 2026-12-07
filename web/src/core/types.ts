@@ -1,6 +1,7 @@
 /** Account facts and call types from SPEC section 3. Pure data: no I/O anywhere in `core`. */
 
 import type { OddsQuote } from "./bets/odds";
+import type { SoonQuote } from "./bets/soon";
 import type { BetFacts, Cover } from "./bets/types";
 
 export interface PositionFacts {
@@ -63,6 +64,8 @@ export interface AccountFacts {
   cover?: Cover[];
   /** Prices of "What price will … hit" markets, for questions about the odds. */
   odds?: OddsQuote[];
+  /** What World's traders think of the next minutes. Missing where World isn't available. */
+  soon?: SoonQuote[];
 }
 
 export type Side = PositionFacts["side"];

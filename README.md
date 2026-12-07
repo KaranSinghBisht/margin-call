@@ -5,7 +5,8 @@ half, 2 to close it, 3 to hold. If you sleep through it, a program on Solana mak
 
 You can also call it: "How am I doing?", "What if SOL drops to 60?", "Close it."
 
-It knows your bets on prediction markets too, through Jupiter. It rings when one wins or moves 20 cents, answers "What are the odds
+It knows your bets on prediction markets too, on World and through Jupiter. It rings when one wins or moves 20 cents. Ask "What are the odds SOL
+goes up in the next hour?" and it tells you what World's traders pay for that right now. It answers "What are the odds
 SOL hits 80?" with what the markets charge, and while a play position rides it offers cover: a bet that pays if the price keeps going the
 wrong way, near your liquidation price.
 
@@ -31,7 +32,7 @@ Then ask it something: "Why could I get liquidated?"
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
 | The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and it can't answer for you: [`reword.ts`](web/src/core/reword.ts) |
 | Nothing said out loud can trade real money | The line can hear itself, so a spoken trade needs key 9, which no menu uses: `confirmation` in [`call.ts`](web/src/core/call.ts), tested under "real money" in [`call.test.ts`](web/src/core/call.test.ts) |
-| Bets and odds are live | Read from Jupiter's prediction API: [`jupiter.ts`](web/src/server/bets/jupiter.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
+| Bets and odds are live | Read from World's API, [`reader.ts`](web/src/server/bets/world/reader.ts), and Jupiter's, [`jupiter.ts`](web/src/server/bets/jupiter.ts). World's country rules are in [`countries.ts`](web/src/server/bets/world/countries.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
 | That night really happened | Phoenix's recorded prices and 332 liquidated wallets: [`count-liquidations.py`](data/count-liquidations.py) |
 
 What isn't there yet: the guard hasn't been audited, and it hasn't cut a real position so far. Cover and bets on the site are play money.
@@ -60,8 +61,9 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
    on-chain, then sends one reduce-only order. If the position wouldn't end up smaller, the whole transaction fails.
 4. **The backstop**: at 2% from liquidation, unless you said hold, anyone may ask the guard to make the cut you chose. It doesn't depend on
    our key. Our watcher asks too.
-5. **Bets** come from Jupiter's prediction API: anyone's positions, and the "What price will SOL hit" markets that cover and the odds
-   are taken from. We only read them. Cover and bets on the site are play money; we never bet with anyone's wallet.
+5. **Bets** come from World and from Jupiter's prediction API: anyone's positions and wins, World's "SOL up or down" markets for the next 5, 15 and 60
+   minutes, and the "What price will SOL hit" markets that cover is taken from. World isn't available in some countries, the US and UK among them.
+   There we leave it out: by location on the site, and by the number's country on the phone. We only read them. Cover and bets on the site are play money; we never bet with anyone's wallet.
 
 This only works on an exchange whose positions, prices and trading rights all live on-chain. The guard checks every rule in the same
 transaction as the trade, so you don't have to trust our server with your account.
@@ -130,7 +132,7 @@ We learned how to call Phoenix from its MIT-licensed examples in
 [rise-public](https://github.com/Ellipsis-Labs/rise-public), mainly `close-position-and-withdraw`. The guard's code is our own. The tests and
 the replay use Phoenix's published `phoenix-rise-*` crates.
 
-Also used: pinocchio, LiteSVM, Next.js, Solana Kit, Jupiter's prediction API for bets and odds, Twilio for calls, Claude for questions the built-in answers don't cover (directly or through OpenRouter), and the Kokoro
+Also used: pinocchio, LiteSVM, Next.js, Solana Kit, World's and Jupiter's APIs for bets and odds, Twilio for calls, Claude for questions the built-in answers don't cover (directly or through OpenRouter), and the Kokoro
 voice (Apache 2.0) for the recordings on the site.
 
 ## Layout

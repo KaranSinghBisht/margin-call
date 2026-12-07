@@ -22,7 +22,7 @@ export interface BrowserLine {
 const TITLE = "Margin Call is calling";
 
 /** The play account as a call sees it: with its bets, and cover for positions in danger. */
-const withBets = (view: DeskView): AccountFacts => ({ ...view.facts, bets: view.bets, cover: view.cover, odds: view.ladder });
+const withBets = (view: DeskView): AccountFacts => ({ ...view.facts, bets: view.bets, cover: view.cover, odds: view.ladder, soon: view.soon });
 
 function send(action: Action): Promise<Changed> {
   // News is ours to send. A call can't set it up.

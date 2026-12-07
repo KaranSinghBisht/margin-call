@@ -23,8 +23,8 @@ const LAST_QUESTION_HOP = LAST_HOP - 2;
 export const outOfHops = ({ hop }: Pick<Ticket, "hop">) => hop > LAST_QUESTION_HOP;
 
 /** Only what every ticket has, one webhook further. */
-function onward({ callId, user, account, since, language, practice, hop }: Ticket): Ticket {
-  return { callId, user, account, since, language, practice, hop: hop + 1 };
+function onward({ callId, user, account, since, language, world, practice, hop }: Ticket): Ticket {
+  return { callId, user, account, since, language, world, practice, hop: hop + 1 };
 }
 
 /** A step as TwiML. `again` is the address that does the same thing again. */

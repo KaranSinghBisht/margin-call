@@ -23,7 +23,7 @@ export async function ringAboutBets(services: Services, user: string, line: Line
   const { bets } = await withBets(services, user, seen.facts, seen.play, WAIT_MS, true);
   if (!bets) return false;
   const before = await store.get<BetNotes>(betNotesKey(user));
-  const { said, notes } = betNews(bets, before);
+  const { said, notes } = betNews(bets, before, now());
   if (!said) {
     if (JSON.stringify(notes) !== JSON.stringify(before)) await store.set(betNotesKey(user), notes, KEEP);
     return false;

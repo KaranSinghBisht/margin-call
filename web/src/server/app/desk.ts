@@ -4,6 +4,7 @@ import type { AccountFacts, AlertRule, PlayTrade } from "@/core";
 import type { BetFacts, Cover } from "@/core/bets/types";
 import { betCash } from "@/core/bets/wallet";
 import type { LadderMarket } from "../bets/ladder";
+import type { SoonQuote } from "@/core/bets/soon";
 import { walletBets, withBets } from "../bets/read";
 import { alertsKey, readAlerts } from "../alerts";
 import { HttpError, json } from "../http/http";
@@ -49,7 +50,11 @@ export interface DeskView {
   cover: Cover[];
   /** Price markets that play money can bet on. */
   ladder: LadderMarket[];
-  /** A signed-in wallet's real bets, read from Jupiter. Null for everyone else, or when they couldn't be read. */
+  /** What World's traders think of the next minutes. */
+  soon: SoonQuote[];
+  /** World isn't available where this visitor is. */
+  worldClosed: boolean;
+  /** A signed-in wallet's real bets, read from Jupiter and World. Null for everyone else, or when they couldn't be read. */
   realBets: BetFacts[] | null;
 }
 
@@ -84,6 +89,8 @@ export async function deskOf(all: Services, user: string, seen?: SeenPlay): Prom
     betCashUsd: betCash(account),
     cover: full.cover ?? [],
     ladder: full.odds ?? [],
+    soon: full.soon ?? [],
+    worldClosed: services.config.world !== null && services.world === null,
     realBets: realBets ?? null,
     trades: account.trades,
     pretendPct: account.pretendPct,

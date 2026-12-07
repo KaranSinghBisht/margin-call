@@ -16,10 +16,14 @@ import type { BrowserLine } from "./useLine";
 import styles from "./stage.module.css";
 
 /** Things to say that fit what they have. The first ones are the surprising ones. */
-function ideas({ facts: { positions }, bets, ladder }: DeskView): string[] {
+function ideas({ facts: { positions }, bets, ladder, soon }: DeskView): string[] {
   const [nearest] = positions;
   const level = ladder.find((quote) => !quote.down && quote.symbol === (nearest?.symbol ?? "SOL"));
-  const odds = level ? [`What are the odds ${level.symbol} hits ${level.level.toLocaleString("en-US")}?`] : [];
+  const hour = soon.find((quote) => quote.symbol === (nearest?.symbol ?? "SOL"));
+  const odds = [
+    ...(hour ? [`What are the odds ${hour.symbol} goes up in the next hour?`] : []),
+    ...(level ? [`What are the odds ${level.symbol} hits ${level.level.toLocaleString("en-US")}?`] : []),
+  ];
   if (!nearest) return ["Buy 10 SOL", "Put $200 on bitcoin at 5x", ...odds, "What is leverage?"];
   return [bets.length ? "How are my bets doing?" : `Insure my ${nearest.symbol} ${nearest.side}`, ...odds, "Why could I get liquidated?", "Call me when my account doubles", `Close half my ${nearest.symbol}`];
 }

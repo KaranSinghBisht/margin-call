@@ -17,9 +17,9 @@ type Talk = Extract<Step, { kind: "talk" }>;
 /** TwiML that connects the call to the live voice, or null when that's off or there is nothing left to talk about. */
 export async function goLive({ store, now }: Services, desk: PhoneDesk, ticket: OpeningTicket, { output, counts, practice }: Talk): Promise<string | null> {
   if (!desk.liveVoice || output.end) return null;
-  const { callId, user, account, since, language } = ticket;
+  const { callId, user, account, since, language, world } = ticket;
   const id = newId();
-  const call = { callId, user, account, since, language, practice, hop: 0, state: output.state, counts };
+  const call = { callId, user, account, since, language, world, practice, hop: 0, state: output.state, counts };
   await saveCall(store, id, { call, said: output.say, startedAt: null, waiting: null });
   return talkLive({
     socket: `${desk.baseUrl.replace(/^http/, "ws")}/api/phone/live`,

@@ -53,7 +53,7 @@ export function Workspace({ first, session, refresh }: Props) {
       <aside className={styles.rail} aria-label="Phone">
         <PhonePanel view={desk.view} line={line} />
       </aside>
-      <p className={styles.small}>Play money. Not made by Phoenix or Jupiter, and not financial advice.</p>
+      <p className={styles.small}>Play money. Not made by Phoenix, Jupiter or World, and not financial advice.</p>
     </div>
   );
 }

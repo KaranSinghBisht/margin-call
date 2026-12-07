@@ -2,6 +2,7 @@
 
 import type { AccountFacts, PositionScope } from "@/core";
 import { withBets } from "../bets/read";
+import { forPhone } from "../bets/world/countries";
 import type { Services } from "../services";
 import { countsOf, look, scopesOf, type Look, type Pace } from "./look";
 import { PRACTICE_SCOPE, practiceFacts } from "./practice";
@@ -22,12 +23,12 @@ const BETS_WAIT_MS = 400;
 const hurry = (leftMs: number): Pace => ({ phoenixMs: Math.round(Math.min(1_800, leftMs * 0.6)), guardMs: Math.round(Math.min(1_000, leftMs * 0.4)) });
 
 /** Null when they have no Phoenix account. Throws when it can't be read in time. */
-export async function see(services: Services, ticket: Pick<Ticket, "user" | "account" | "practice">, deadline: number): Promise<Scene | null> {
+export async function see(services: Services, ticket: Pick<Ticket, "user" | "account" | "practice" | "world">, deadline: number): Promise<Scene | null> {
   if (ticket.practice) return { facts: practiceFacts(ticket.practice), scopes: { SOL: PRACTICE_SCOPE }, counts: {}, live: null };
   const seen = await look(services, ticket, hurry(Math.max(100, deadline - services.now())));
   if (!seen) return null;
   // Bets and cover are extras: what isn't ready by now waits for the next turn.
-  const facts = await withBets(services, ticket.user, seen.facts, seen.play, BETS_WAIT_MS);
+  const facts = await withBets(forPhone(services, ticket.world ?? false), ticket.user, seen.facts, seen.play, BETS_WAIT_MS);
   const live = { ...seen, facts };
   return { facts, scopes: scopesOf(live), counts: countsOf(live), live };
 }

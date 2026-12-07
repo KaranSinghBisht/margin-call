@@ -10,6 +10,7 @@ import { guardClient, type GuardClient } from "./guard/chain";
 import { operatorFrom } from "./guard/operator";
 import { KnownError, reportError } from "./log";
 import { jupiterReader, type Jupiter } from "./bets/jupiter";
+import { worldReader, type World } from "./bets/world/reader";
 import { claudeModel, type Model } from "./model/claude";
 import { twilioPhone, type Phone } from "./phone/twilio";
 import { phoenixReader, type Phoenix } from "./phoenix/reader";
@@ -38,6 +39,8 @@ export interface Services {
   phoenix: Phoenix;
   /** Prediction markets: anyone's bets, and the markets they're on. */
   jupiter: Jupiter;
+  /** Null without WORLD_API_KEY, and for people in countries where World isn't available. */
+  world: World | null;
   /** Null without GUARD_PROGRAM_ID, OPERATOR_SECRET_KEY and SOLANA_RPC_URL. Nothing can trade then. */
   guard: GuardClient | null;
   model: Model | null;
@@ -48,7 +51,7 @@ export interface Services {
   google: GoogleCheck | null;
   /** Null until Twilio, storage, the secrets and the public address are all set. */
   desk: PhoneDesk | null;
-  config: Pick<Config, "baseUrl" | "serverless" | "development" | "watchSecret" | "callMinutesADay">;
+  config: Pick<Config, "baseUrl" | "serverless" | "development" | "watchSecret" | "callMinutesADay" | "world">;
 }
 
 async function guardFrom(config: Config["guard"]): Promise<GuardClient | null> {
@@ -80,6 +83,7 @@ async function build(): Promise<Services> {
     store,
     phoenix: phoenixReader(config.phoenixUrl, Date.now),
     jupiter: jupiterReader(config.jupiter),
+    world: config.world && worldReader(config.world),
     guard: await guardFrom(config.guard),
     // Without shared storage there is no daily limit to keep, so no model either.
     model: config.model && (config.upstash || !config.serverless) ? claudeModel(config.model, store) : null,

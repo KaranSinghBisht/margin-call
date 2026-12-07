@@ -27,6 +27,7 @@ export interface Config {
   phoenixUrl: string;
   /** Jupiter's prediction API. A key raises its limit of one request every two seconds. */
   jupiter: { baseUrl: string; apiKey: string | null };
+  world: { baseUrl: string; apiKey: string } | null;
   /** On Vercel, requests go to many short-lived processes, so memory can't hold anything. */
   serverless: boolean;
   /** `next dev`: the site may also be opened on localhost. */
@@ -61,6 +62,7 @@ export function readConfig(env: Environment): Config {
     callMinutesADay: amount("CALL_MINUTES_A_DAY", text("CALL_MINUTES_A_DAY"), 30),
     phoenixUrl: url("PHOENIX_API_URL", text("PHOENIX_API_URL")) ?? "https://perp-api.phoenix.trade",
     jupiter: { baseUrl: url("JUPITER_API_URL", text("JUPITER_API_URL")) ?? "https://api.jup.ag/prediction/v1", apiKey: text("JUPITER_API_KEY") },
+    world: all({ baseUrl: url("WORLD_API_URL", text("WORLD_API_URL")) ?? "https://api.world.xyz", apiKey: text("WORLD_API_KEY") }),
     serverless: text("VERCEL") !== null,
     development: env.NODE_ENV !== "production",
   };

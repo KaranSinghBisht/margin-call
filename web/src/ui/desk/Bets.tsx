@@ -15,7 +15,7 @@ const change = (value: number) => `${value < 0 ? "−" : "+"}${usd(Math.abs(valu
 
 /** Play bets, and under them the real ones of a signed-in wallet, which we can see but never touch. */
 export function Bets({ desk }: { desk: Desk }) {
-  const { bets, realBets } = desk.view;
+  const { bets, realBets, worldClosed } = desk.view;
   const { busy, problem, send } = useBetting(desk);
   return (
     <>
@@ -27,10 +27,11 @@ export function Bets({ desk }: { desk: Desk }) {
       <Problem text={problem} />
       {realBets && realBets.length > 0 && (
         <>
-          <h3 className={styles.heading}>Your real bets on Jupiter</h3>
-          <BetTable bets={realBets} />
+          <h3 className={styles.heading}>Your real bets</h3>
+          <BetTable bets={realBets} real />
         </>
       )}
+      {worldClosed && <p className={styles.empty}>World isn’t available where you are, so its bets and odds are left out.</p>}
     </>
   );
 }
@@ -42,7 +43,7 @@ function worthOf({ status, payoutUsd, valueUsd, unpriced }: BetFacts): string {
   return unpriced ? "Price not in yet" : "Waiting for the result";
 }
 
-function BetTable({ bets, busy, onSell }: { bets: BetFacts[]; busy?: boolean; onSell?: (id: string) => void }) {
+function BetTable({ bets, real, busy, onSell }: { bets: BetFacts[]; real?: boolean; busy?: boolean; onSell?: (id: string) => void }) {
   return (
     <table className={`figures ${accountStyles.table} ${styles.dense}`}>
       <thead>
@@ -62,6 +63,7 @@ function BetTable({ bets, busy, onSell }: { bets: BetFacts[]; busy?: boolean; on
           <tr key={bet.id}>
             <th scope="row">
               {capital(bet.spoken)}
+              {real && <span>On {bet.venue ?? "Jupiter"}</span>}
               {bet.live && <span>Happening now</span>}
             </th>
             <td data-label="Paid">{bet.costUsd > 0 ? usd(bet.costUsd) : ""}</td>

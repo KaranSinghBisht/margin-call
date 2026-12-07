@@ -119,21 +119,24 @@ describe("news about bets", () => {
   });
 
   it("notes a new bet, then tells about a big swing once", () => {
-    const first = betNews([open(0.4)], null);
+    const first = betNews([open(0.4)], null, 0);
     expect(first.said).toBeNull();
-    expect(betNews([open(0.5)], first.notes).said).toBeNull();
-    const swing = betNews([open(0.65)], first.notes);
+    expect(betNews([open(0.5)], first.notes, 0).said).toBeNull();
+    const swing = betNews([open(0.65)], first.notes, 0);
     expect(swing.said).toBe("Your bet on Lakers, in Lakers vs. Celtics has moved from 40 cents to 65 cents a contract. It's worth about $33 now, up about $13.");
-    expect(betNews([open(0.7)], swing.notes).said).toBeNull();
+    expect(betNews([open(0.7)], swing.notes, 0).said).toBeNull();
   });
 
   it("tells about a win once, before anything else", () => {
     const won: BetFacts = { ...open(0.9), id: "b", status: "won", price: null, valueUsd: null, pnlUsd: null };
-    const told = betNews([open(0.9), won], { prices: { a: 0.4 }, told: [] });
+    const told = betNews([open(0.9), won], { prices: { a: 0.4 }, told: [] }, 0);
     expect(told.said).toBe("You won $50 on Lakers, in Lakers vs. Celtics.");
-    expect(betNews([won], told.notes).said).toBeNull();
-    // Wins from before the phone was connected aren't news.
-    expect(betNews([won], null).said).toBeNull();
+    expect(betNews([won], told.notes, 0).said).toBeNull();
+    // Wins from before the phone was connected aren't news, and neither are old ones that we only see now.
+    expect(betNews([won], null, 0).said).toBeNull();
+    const old: BetFacts = { ...won, id: "c", venue: "World", decidedAt: 0 };
+    expect(betNews([old], told.notes, 60_000).said).toBe("You won $50 on World, with Lakers, in Lakers vs. Celtics.");
+    expect(betNews([old], told.notes, 3 * 3600_000).said).toBeNull();
   });
 });
 

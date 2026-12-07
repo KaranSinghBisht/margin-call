@@ -4,6 +4,7 @@ import { ALIASES } from "../hear/market";
 import { numbersIn } from "../hear/numbers";
 import { price } from "../speak/numbers";
 import type { AccountFacts } from "../types";
+import { asksSoon, soonAnswer } from "./soon";
 
 /** A "What price will … hit" market, with the price of a YES and a NO contract. */
 export interface OddsQuote {
@@ -28,7 +29,7 @@ const chance = (yes: number) => `${Math.round(yes * 100)} percent`;
 const closesFirst = (a: OddsQuote, b: OddsQuote) => (a.closesAt ?? Infinity) - (b.closesAt ?? Infinity);
 
 /** The market named in the sentence, or the one the call is about, among those with quotes. */
-function symbolIn(text: string, quotes: OddsQuote[], fallback: string | null): string | null {
+function symbolIn(text: string, quotes: readonly { symbol: string }[], fallback: string | null): string | null {
   const named = [...ALIASES].find(([symbol, names]) => quotes.some((quote) => quote.symbol === symbol) && names.some((name) => new RegExp(`\\b${name}\\b`).test(text)));
   if (named) return named[0];
   return quotes.some((quote) => quote.symbol === fallback) ? fallback : (quotes[0]?.symbol ?? null);
@@ -45,6 +46,9 @@ function aroundThePrice(quotes: OddsQuote[], now: number | null): string {
 }
 
 export function oddsAnswer(facts: AccountFacts, text: string, focus: string | null): string {
+  const soon = facts.soon ?? [];
+  const answer = asksSoon(text) ? soonAnswer(soon, text, symbolIn(text, soon, focus ?? "SOL"), facts.asOf) : null;
+  if (answer) return answer;
   const quotes = facts.odds ?? [];
   const symbol = symbolIn(text, quotes, focus);
   if (!symbol) return NO_ODDS;

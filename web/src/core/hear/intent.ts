@@ -98,7 +98,7 @@ const TRADING: Rule[] = [
     const every = updatesIn(text);
     return every === undefined ? null : { kind: "updates", every };
   },
-  when(/\b(odds|chances?|probability|likelihood|how likely)\b/, "odds"),
+  when(/\b(odds|chances?|probability|likelihood|how likely)\b|\bwhat (do|does) (the )?(world|worlds|traders|market|markets|people)( traders)? (say|think)\b/, "odds"),
   // Cover that they have is a bet. Asking for some is the next rule.
   (text) => (/\bmy (insurance|cover|hedge)\b|\bam i (still |already )?(insured|covered|hedged)\b/.test(text) && !/\b(buy|get|add|want|need)\b/.test(text) ? { kind: "bets" } : null),
   when(/\b(insur\w*|hedg\w*|(my|some|more|any) cover|cover (me|it|this|that|my( \w+)? (long|short|position))|protect (me|it|my)( \w+)?( (long|short|position))?)\b/, "cover"),

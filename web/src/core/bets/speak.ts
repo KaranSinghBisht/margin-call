@@ -12,13 +12,17 @@ const MOST_SAID = 2;
 
 const openBets = (count: number) => (count === 1 ? "one open bet" : `${count} open bets`);
 
+/** "You won $20 on World, with ANA Ducks, in WPG Jets vs ANA Ducks." */
+export const wonLine = ({ payoutUsd, spoken, venue }: BetFacts) => `You won ${money(payoutUsd)} ${venue ? `on ${venue}, with` : "on"} ${spoken}.`;
+
 export function betLine(bet: BetFacts): string {
-  if (bet.status === "won") return `You won ${money(bet.payoutUsd)} on ${bet.spoken}.`;
-  if (bet.status === "lost") return `Your bet on ${bet.spoken} lost.`;
+  const bets = bet.venue ? `${bet.venue} bet` : "bet";
+  if (bet.status === "won") return wonLine(bet);
+  if (bet.status === "lost") return `Your ${bets} on ${bet.spoken} lost.`;
   const worth = bet.valueUsd === null ? "" : ` is worth ${money(bet.valueUsd)}`;
   const change = bet.pnlUsd === null ? "" : `, ${upOrDown(bet.pnlUsd)}`;
-  if (worth) return `Your bet on ${bet.spoken}${worth}${change}.`;
-  return bet.unpriced ? `I can't get the price of your bet on ${bet.spoken} right now.` : `Your bet on ${bet.spoken} is waiting for its result.`;
+  if (worth) return `Your ${bets} on ${bet.spoken}${worth}${change}.`;
+  return bet.unpriced ? `I can't get the price of your ${bets} on ${bet.spoken} right now.` : `Your ${bets} on ${bet.spoken} is waiting for its result.`;
 }
 
 /** "You have 3 open bets, worth $120 in all, up $15." and the first two of them. */

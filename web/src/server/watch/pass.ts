@@ -11,6 +11,7 @@ import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
 import { warmCover } from "../bets/cover";
+import { forPhone, openTo } from "../bets/world/countries";
 import { betNotesKey, ringAboutBets } from "../bets/watch";
 import { briefedKey, ringBriefing } from "./briefing";
 import { ringUpdate } from "./updates";
@@ -80,7 +81,9 @@ export async function watchLine(services: Services, user: string): Promise<Did> 
     // Not the note about another call: it's read last, so that one placed meanwhile still counts.
     const read = await preload(store, [lineKey(user), playKey(user), stateKey(user), alertsKey(user), betNotesKey(user), briefedKey(user), updateKey(user)]);
     const line = await getLine(read, user);
-    return line ? await step({ ...services, store: read }, user, line) : null;
+    if (!line) return null;
+    const phone = services.desk?.vault.decrypt(line.phone, user) ?? "";
+    return await step({ ...forPhone(services, openTo(phone)), store: read }, user, line);
   } finally {
     // If this pass took too long, the lock may belong to the next one by now.
     await store.commit({ expect: [[lock, mine]], remove: [lock] });

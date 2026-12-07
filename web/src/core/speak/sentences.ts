@@ -7,6 +7,7 @@ import { amount, money, percent, price, trim } from "./numbers";
 export const NAME = "It's Margin Call.";
 /** Takes the place of our name when a call turns into a warning. */
 export const BREAKING_IN = "Wait, this just changed.";
+export const NO_PREDICTIONS = "I can't predict prices.";
 export const PRACTICE = "This is a practice call.";
 export const CHOICES = "Press 1 to cut it in half, 2 to close it, or 3 to hold.";
 export const NOTHING_CHANGED = "Nothing was changed.";
