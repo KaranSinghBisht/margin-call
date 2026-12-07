@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { mayAsk } from "../call/budget";
-import { secondsLeft } from "../call/credits";
+import { openToday, secondsLeft } from "../call/credits";
 import { ringBack, ringPractice } from "../call/place";
 import { briefNow, isTimeZone } from "../watch/briefing";
 import { HttpError, json, readJson } from "../http/http";
@@ -46,6 +46,7 @@ export async function ringMe(request: Request, services: Services): Promise<Resp
   const { user, line } = await needLine(request, services);
   const { practice, briefing: brief } = await readJson(request, ringBody);
   if ((await secondsLeft(services.store, line)) === 0) throw new HttpError(402, "no-minutes");
+  if (!(await openToday(services))) throw new HttpError(429, "full-today");
   if (!(await mayAsk(services.store, line, [RINGS, RINGS_PER_DAY]))) throw new HttpError(429, "too-many");
   await (practice ? ringPractice : brief ? briefNow : ringBack)(services, user, line).catch(refused);
   return json({ ringing: true, phone: line.masked });

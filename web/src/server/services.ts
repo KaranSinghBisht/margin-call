@@ -48,7 +48,7 @@ export interface Services {
   google: GoogleCheck | null;
   /** Null until Twilio, storage, the secrets and the public address are all set. */
   desk: PhoneDesk | null;
-  config: Pick<Config, "baseUrl" | "serverless" | "development" | "watchSecret">;
+  config: Pick<Config, "baseUrl" | "serverless" | "development" | "watchSecret" | "callMinutesADay">;
 }
 
 async function guardFrom(config: Config["guard"]): Promise<GuardClient | null> {

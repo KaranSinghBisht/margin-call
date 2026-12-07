@@ -22,6 +22,8 @@ export interface Config {
   model: ModelConfig | null;
   guard: { program: string; operatorSecret: string; rpcUrl: string; priorityFee: number } | null;
   watchSecret: string | null;
+  /** How long everyone together may be on the phone each day, in minutes. */
+  callMinutesADay: number;
   phoenixUrl: string;
   /** Jupiter's prediction API. A key raises its limit of one request every two seconds. */
   jupiter: { baseUrl: string; apiKey: string | null };
@@ -56,6 +58,7 @@ export function readConfig(env: Environment): Config {
     model: apiKey ? { apiKey, through: direct ? "anthropic" : "openrouter", dailyUsd: amount("MODEL_DAILY_USD", text("MODEL_DAILY_USD"), 1) } : null,
     guard: guard && { ...guard, priorityFee: amount("PRIORITY_FEE_MICROLAMPORTS", text("PRIORITY_FEE_MICROLAMPORTS"), 50_000) },
     watchSecret: secret("WATCH_SECRET"),
+    callMinutesADay: amount("CALL_MINUTES_A_DAY", text("CALL_MINUTES_A_DAY"), 30),
     phoenixUrl: url("PHOENIX_API_URL", text("PHOENIX_API_URL")) ?? "https://perp-api.phoenix.trade",
     jupiter: { baseUrl: url("JUPITER_API_URL", text("JUPITER_API_URL")) ?? "https://api.jup.ag/prediction/v1", apiKey: text("JUPITER_API_KEY") },
     serverless: text("VERCEL") !== null,

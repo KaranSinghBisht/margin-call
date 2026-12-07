@@ -144,7 +144,7 @@ export function testServices(change: Partial<World> = {}) {
     tokens: sealer("a session secret that is long enough"),
     userKey: deriveKey("a session secret that is long enough", "google ids"),
     google: { clientId: "our-client", subjectOf: vi.fn(async (token: string) => (token.startsWith("good:") ? token.slice(5) : null)) },
-    config: { baseUrl: SITE, serverless: true, development: false, watchSecret: "a watch secret that is long enough" },
+    config: { baseUrl: SITE, serverless: true, development: false, watchSecret: "a watch secret that is long enough", callMinutesADay: 30 },
   } satisfies Services;
 
   /** Runs whatever was left for after the response. */

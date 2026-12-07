@@ -2,7 +2,7 @@
 
 import { greetingAt } from "@/core/speak/briefing";
 import { takeWarning } from "../call/budget";
-import { secondsLeft } from "../call/credits";
+import { mayCall } from "../call/credits";
 import { ring } from "../call/place";
 import { newId } from "../call/tickets";
 import type { Line } from "../line/lines";
@@ -45,7 +45,7 @@ export async function ringBriefing(services: Services, user: string, line: Line)
   const { date, minute } = localTime(now(), briefing.timeZone);
   if (minute < briefing.minute || minute > briefing.minute + LATE_MINUTES) return false;
   if ((await store.get<string>(key(user))) === date) return false;
-  const allowed = (line.settings.account === "phoenix" || (await secondsLeft(store, line)) > 0) && (await takeWarning(store, line, false));
+  const allowed = (await mayCall(services, line)) && (await takeWarning(store, line, false));
   if (!allowed) return false;
   await store.set(key(user), date, KEEP);
   await place(services, user, line, greetingAt(briefing.minute));

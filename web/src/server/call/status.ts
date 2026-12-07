@@ -2,7 +2,7 @@
 
 import { hangUp } from "../phone/twiml";
 import type { Services } from "../services";
-import { spend } from "./credits";
+import { countTalked, spend } from "./credits";
 import { reportEnded } from "./reports";
 import { onThePhone } from "./webhook";
 
@@ -14,7 +14,7 @@ export const callStatus = (request: Request, services: Services) =>
     // Twilio can send the same report twice, and only the first one counts.
     if (OVER.has(fields.get("CallStatus") ?? "") && (await reportEnded(store, ticket.callId, now()))) {
       const seconds = Number(fields.get("CallDuration"));
-      if (seconds > 0 && ticket.phoneIndex) await spend(store, ticket.phoneIndex, seconds);
+      if (seconds > 0) await Promise.all([countTalked(services, seconds), ticket.phoneIndex && spend(store, ticket.phoneIndex, seconds)]);
     }
     return hangUp();
   });

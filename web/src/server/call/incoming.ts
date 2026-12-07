@@ -9,7 +9,7 @@ import { getLine, userOfPhone } from "../line/lines";
 import { rejectCall } from "../phone/twiml";
 import type { PhoneDesk, Services } from "../services";
 import { mayAsk } from "./budget";
-import { secondsLeft } from "./credits";
+import { openToday, secondsLeft } from "./credits";
 import { ringBack } from "./place";
 import { fromTwilio, twimlResponse } from "./webhook";
 
@@ -37,7 +37,7 @@ async function answerLater(services: Services, desk: PhoneDesk, from: string): P
   const phone = toE164(from);
   const user = phone && (await userOfPhone(store, desk.vault.index(phone)));
   const line = user && (await getLine(store, user));
-  if (!line || (await secondsLeft(store, line)) === 0 || !(await mayAsk(store, line, [FEW_MINUTES, PER_DAY]))) return;
+  if (!line || (await secondsLeft(store, line)) === 0 || !(await openToday(services)) || !(await mayAsk(store, line, [FEW_MINUTES, PER_DAY]))) return;
   await sleep(BEFORE_RINGING_MS);
   await ringBack(services, user, line);
 }

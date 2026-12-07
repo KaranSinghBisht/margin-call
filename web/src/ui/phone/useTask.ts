@@ -13,6 +13,7 @@ const WORDS: Record<string, string> = {
   "bad-signature": "The signature didn’t match. Try again, or use another wallet.",
   "no-line": "That phone has been removed. Reload the page.",
   "no-minutes": "The free minutes for this phone are used up.",
+  "full-today": "All of today’s free calls have been used. Try again tomorrow, or call from this page.",
   "signed-out": "You’ve been signed out. Reload the page and sign in again.",
   "not-signed-in": "Sign in with a wallet or Google first.",
   "sign-in-again": "To protect your phone number, sign in with Google once more, then try again.",

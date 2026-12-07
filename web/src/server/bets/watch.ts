@@ -2,7 +2,7 @@
 
 import { betNews, NO_NOTES, type BetNotes } from "@/core/bets/news";
 import { takeWarning } from "../call/budget";
-import { secondsLeft } from "../call/credits";
+import { mayCall } from "../call/credits";
 import type { Look } from "../call/look";
 import { ring } from "../call/place";
 import { newId } from "../call/tickets";
@@ -28,7 +28,7 @@ export async function ringAboutBets(services: Services, user: string, line: Line
     if (JSON.stringify(notes) !== JSON.stringify(before)) await store.set(key(user), notes, KEEP);
     return false;
   }
-  const allowed = (line.settings.account === "phoenix" || (await secondsLeft(store, line)) > 0) && (await takeWarning(store, line, false));
+  const allowed = (await mayCall(services, line)) && (await takeWarning(store, line, false));
   if (!allowed) return false;
   // Saved before dialling, so a crash can't make it ring twice about the same thing.
   await store.set(key(user), notes, KEEP);

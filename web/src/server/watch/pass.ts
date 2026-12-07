@@ -4,7 +4,7 @@ import { PLAY_ACT_LINE_PCT, joinCall, noCallsLeft, notPlaced, stepWatch, type Wa
 import type { Guard } from "@/core/guard";
 import { markRung, nextAlert } from "../alerts";
 import { neverRang, takeWarning } from "../call/budget";
-import { secondsLeft } from "../call/credits";
+import { mayCall } from "../call/credits";
 import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look } from "../call/look";
 import { ring } from "../call/place";
 import { readReport } from "../call/reports";
@@ -107,7 +107,7 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
 
 async function warn(services: Services, user: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>, urgent: boolean): Promise<void> {
   const { store, now } = services;
-  const taken = (await mayRing(services, line)) ? await takeWarning(store, line, urgent) : null;
+  const taken = (await mayCall(services, line)) ? await takeWarning(store, line, urgent) : null;
   if (!taken) {
     await saveWatch(store, user, noCallsLeft(state, now()));
     throw new KnownError("this phone has no calls left for now");
@@ -126,15 +126,12 @@ async function warn(services: Services, user: string, line: Line, state: Extract
   }
 }
 
-/** Free minutes run out for play money. A warning about real money always goes through, up to the daily limit. */
-const mayRing = async ({ store }: Services, line: Line) => line.settings.account === "phoenix" || (await secondsLeft(store, line)) > 0;
-
 /** Rings about an alert that has come true. */
 async function ringAlert(services: Services, user: string, line: Line, seen: Look): Promise<boolean> {
   const { store, now } = services;
   const { account, paused } = line.settings;
   const alert = paused ? null : await nextAlert(store, user, account, seen.facts, now());
-  if (!alert || !(await mayRing(services, line)) || !(await takeWarning(store, line, false))) return false;
+  if (!alert || !(await mayCall(services, line)) || !(await takeWarning(store, line, false))) return false;
   const callId = newId();
   if (!(await markRung(store, user, alert, callId, now()))) return false;
   await noteCall(store, user, { callId, placedAt: now(), symbol: "", chat: true });
