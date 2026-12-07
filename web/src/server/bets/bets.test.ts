@@ -26,8 +26,8 @@ describe("cover on a call", () => {
   it("is offered after a hold, bought with play money on 1, and then counts as a bet", async () => {
     const { call, services } = await ringing();
     expect(await call.pickUp()).toContain("Press 1 to cut");
-    expect(await call.press("3")).toMatch(/^Okay\. I'll leave it alone for an hour\..* Want cover while it rides\? For \$10 of play money, I can buy a bet on Jupiter that pays \$40 if Solana dips to 55 dollars between December 7 and 13\. Press 1 or say yes\.$/);
-    expect(await call.press("1")).toContain("You're covered: $40 if Solana dips to 55 dollars between December 7 and 13.");
+    expect(await call.press("3")).toMatch(/^Okay\. I'll leave it alone for an hour\..* Want cover while it rides\? For \$10 of play money, I can buy a bet on Jupiter that pays \$40 if Solana dips to 55 dollars between December 7 and 13\. That's past your liquidation price, so it softens the fall but doesn't stop it\. Press 1 or say yes\.$/);
+    expect(await call.press("1")).toContain("Done. You get $40 if Solana dips to 55 dollars between December 7 and 13.");
     const { account } = await seePlay(services, WALLET);
     expect(account.bets).toMatchObject([{ marketId: "m55", side: "yes", contracts: 40, costUsd: 10 }]);
     expect(account.betCashUsd).toBe(190);
@@ -51,7 +51,7 @@ it("repeats the offer of cover instead of buying it when someone didn't catch it
   await call.press("3");
   expect(await call.say("Sorry?")).toMatch(/^Want cover while it rides\?.* Press 1 or say yes\.$/);
   expect((await seePlay(services, WALLET)).account.bets ?? []).toEqual([]);
-  expect(await call.say("yes")).toContain("You're covered");
+  expect(await call.say("yes")).toContain("Done. You get $40");
 });
 
 describe("a wallet's real bets", () => {

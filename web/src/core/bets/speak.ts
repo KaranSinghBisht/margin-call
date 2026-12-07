@@ -44,11 +44,12 @@ export function betsSummary({ bets = [] }: Pick<AccountFacts, "bets">): string {
 
 /** Offered while a position rides: a bet that pays if the price keeps going. */
 export function coverOffer(cover: Cover, usd: number): string {
-  const timing = cover.beforeLiquidation ? " That's before your liquidation price." : "";
-  return `Want cover while it rides? For ${money(usd)} of play money, I can buy a bet on Jupiter that pays ${money(payoutOf(usd, cover.price))} if ${cover.spoken}.${timing} Press 1 or say yes.`;
+  const timing = cover.beforeLiquidation ? "That's before your liquidation price." : "That's past your liquidation price, so it softens the fall but doesn't stop it.";
+  const bet = cover.pretend ? "a bet, priced for this crash," : "a bet on Jupiter";
+  return `Want cover while it rides? For ${money(usd)} of play money, I can buy ${bet} that pays ${money(payoutOf(usd, cover.price))} if ${cover.spoken}. ${timing} Press 1 or say yes.`;
 }
 
-export const coverDone = (cover: Cover, payoutUsd: number) => `Done. You're covered: ${money(payoutUsd)} if ${cover.spoken}.`;
+export const coverDone = (cover: Cover, payoutUsd: number) => `Done. ${cover.beforeLiquidation ? "You're covered:" : "You get"} ${money(payoutUsd)} if ${cover.spoken}.`;
 
 export const COVER_FAILED = "I couldn't buy the cover, so nothing was changed.";
 

@@ -35,7 +35,7 @@ export async function coverFor(jupiter: Jupiter, facts: AccountFacts, now: numbe
       return markets ? bestCover(position, markets, now) : null;
     }),
   );
-  return found.flatMap((cover) => cover ?? []);
+  return found.flatMap((cover) => (cover ? { ...cover, ...(facts.pretendPct && { pretend: true as const }) } : []));
 }
 
 /** A price market by its id, among those already loaded or loading for the assets we know. */

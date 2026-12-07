@@ -28,7 +28,7 @@ export const ATTEMPTS: readonly Attempt[] = [
     name: "Sell it to yourself for almost nothing",
     works: false,
     verdict: "The order doesn’t fill.",
-    why: "You set how far below the market a cut may sell. Nothing fills beyond that.",
+    why: "A cut never sells more than 1% below Phoenix’s price. Nothing fills beyond that.",
     test: "a_cut_never_fills_below_the_owners_slippage_limit",
   },
   {
@@ -49,7 +49,7 @@ export const ATTEMPTS: readonly Attempt[] = [
     name: "Cut it in half when it’s in danger",
     works: true,
     verdict: "That works.",
-    why: "It’s the one thing the key is for. The position gets smaller, the money stays in the account, and you got nothing.",
+    why: "It’s the one thing the key is for. The position gets smaller and the money stays in the account. The most a thief could do is be the buyer, at most 1% under the market.",
     test: "cuts_a_long_in_half",
   },
 ];

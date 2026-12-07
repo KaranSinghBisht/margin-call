@@ -1,4 +1,5 @@
 import { type AccountFacts, type Action, type ActionProblem, afterAction, type AlertRule, type CallState, menu, openAlert, openCall, type Scope, takeReworded, takeTurn, type TurnInput, type TurnOutput } from "@/core";
+import { ANYTHING_ELSE } from "@/core/speak/sentences";
 import type { PhoneAudio } from "./phone-audio";
 import { toSentences } from "./sentences";
 import type { Thought } from "./think";
@@ -156,7 +157,9 @@ export class Conversation {
     this.audio.prepare(text);
     for (const sentence of toSentences(text)) {
       if (speech.signal.aborted) return false;
-      this.show({ status: this.busy ? "working" : "speaking", caption: sentence });
+      // The answer before it is worth reading for longer than this.
+      const caption = sentence === ANYTHING_ELSE ? this.view.caption || sentence : sentence;
+      this.show({ status: this.busy ? "working" : "speaking", caption });
       await this.audio.say(sentence, speech.signal);
     }
     return !speech.signal.aborted;

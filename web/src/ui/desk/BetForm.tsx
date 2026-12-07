@@ -52,7 +52,7 @@ export function BetForm({ desk, onPlaced }: { desk: Desk; onPlaced: () => void }
         Put in, dollars
         <input className="figures" inputMode="decimal" value={stake} maxLength={6} onChange={(event) => setStake(event.target.value.replace(/[^\d.]/g, ""))} />
       </label>
-      <p className={`figures ${styles.preview}`}>{reason ?? `Pays ${dollars(payoutOf(usd, cost))} if you’re right. Traders give “yes” about ${Math.round(market.buyYes * 100)}%.`}</p>
+      <p className={`figures ${styles.preview}`}>{reason ?? `Pays ${dollars(payoutOf(usd, cost))} if you’re right. ${view.pretendPct ? "Priced as if this crash were real." : `Traders give “yes” about ${Math.round(market.buyYes * 100)}%.`}`}</p>
       <button type="submit" className={styles.main} disabled={busy || reason !== null}>
         Bet {reason ? "" : dollars(usd)} on {side}
       </button>

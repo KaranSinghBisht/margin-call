@@ -1,26 +1,27 @@
 # Margin Call
 
-Margin Call watches your perps on Phoenix, and your phone rings before you get liquidated. Press 1 to cut the position in
-half, 2 to close it, 3 to hold. If you sleep through it, a program on Solana makes the cut you chose in advance.
+Margin Call watches your perps on Phoenix, and your phone rings before you get liquidated. Press 1 to cut the position in half, 2 to close it, 3 to
+hold. If you sleep through it, our watcher asks a program on Solana to make the cut you chose in advance. Anyone else can ask it too.
 
-You can also call it: "How am I doing?", "What if SOL drops to 60?", "Close it."
+That program, the guard, is on mainnet. It holds your account's trade-only key and can only make a position smaller.
 
-It knows your bets on prediction markets too, on World and through Jupiter. It rings when one wins or moves 20 cents. Ask "What are the odds SOL
-goes up in the next hour?" and it tells you what World's traders pay for that right now. It answers "What are the odds
-SOL hits 80?" with what the markets charge, and while a play position rides it offers cover: a bet that pays if the price keeps going the
-wrong way, near your liquidation price.
+You can also call it: "How am I doing?", "What if SOL drops to 50?", "What are the odds SOL goes up in the next hour?", "Close it."
 
-Say "call me every two hours" and it does, with what your account gained or lost since the last call. Updates
-wait between 11 PM and 8 AM. Or pick a time for a daily briefing.
+| | Real money | Play money |
+|---|---|---|
+| Your phone rings before a liquidation | yes | yes |
+| Cut, close or hold from the call | yes, once you switch on the guard | yes |
+| Open a position | never | yes |
+| Bets on World and Jupiter | it reads yours, and rings when one wins or moves 20 cents | place and sell them, on Jupiter's markets |
 
 **Try it: https://margin-call.app** · Built for the Solana Perps and Prediction Markets hackathon, December 2026.
 
-![The dashboard while it's on the phone: SOL is 4.3% from liquidation, and the call offers a bet that pays if SOL keeps falling](docs/dashboard.png)
+![The dashboard while it's on the phone: a SOL long is less than 5% from liquidation, and the call offers to cut it in half, close it or hold](docs/dashboard.png)
 
 ## For judges, in two minutes
 
-No wallet, phone or sign-up needed. Open [the dashboard](https://margin-call.app/app), start with play money, press "Go long SOL at
-5×", and drag "Crash the market" until the hill sinks under the dotted line. The page rings. Answer, press 3 to hold, and it offers you cover.
+No wallet, phone or sign-up needed. Open [the dashboard](https://margin-call.app/app), start with play money, press "Put $800 in SOL at 5×", and drag
+"Crash the market" until the hill sinks under the dotted line. The page rings. Answer and press 1: the position is cut in half and the hill rises again.
 Then ask it something: "Why could I get liquidated?"
 
 | We say | Check it here |
@@ -28,19 +29,29 @@ Then ask it something: "Why could I get liquidated?"
 | The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
 | The guard is on Solana mainnet | [`RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4`](https://solscan.io/account/RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4), since December 7, 2026. It's the file that [our checks](.github/workflows/check.yml) build and test: [compare them](program/README.md#on-mainnet) |
 | It works on real positions | `cd web && pnpm install && pnpm rehearse <any Phoenix wallet>` asks mainnet what would happen if its owner switched the guard on and it cut the position. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
-| A thief with our key can't rob you | [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. The site's break-in names the test behind each refusal |
+| A thief with our key can't withdraw, open or grow anything | The most they can take is your price limit, 1%, on a position that's in danger: [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. The site's break-in names the test behind each refusal |
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
 | The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and it can't answer for you: [`reword.ts`](web/src/core/reword.ts) |
 | Nothing said out loud can trade real money | The line can hear itself, so a spoken trade needs key 9, which no menu uses: `confirmation` in [`call.ts`](web/src/core/call.ts), tested under "real money" in [`call.test.ts`](web/src/core/call.test.ts) |
 | Bets and odds are live | Read from World's API, [`reader.ts`](web/src/server/bets/world/reader.ts), and Jupiter's, [`jupiter.ts`](web/src/server/bets/jupiter.ts). World's country rules are in [`countries.ts`](web/src/server/bets/world/countries.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
 | That night really happened | Phoenix's recorded prices and 332 liquidated wallets: [`count-liquidations.py`](data/count-liquidations.py) |
 
-What isn't there yet: the guard hasn't been audited, and it hasn't cut a real position so far. Cover and bets on the site are play money.
+What isn't there yet: the guard hasn't been audited, and it hasn't cut a real position so far.
+
+## Why not just a stop-loss?
+
+If you know the price at which you want out, set one. It's the better tool for that.
+
+A stop-loss decides tonight's question days before. It sells at its price and tells you afterwards. Margin Call asks you at the moment, says where you
+stand, and lets you halve, close or hold. Only if you don't answer does it act by itself.
+
+On the night below, a stop at the price where our phone rings would have left you with $255, the same as pressing 2. Pressing 1 left $299 and half the
+position still open, because SOL came back by noon. On another night it won't come back. That's why it asks.
 
 ## The night it's for
 
 On the night of December 2 to 3, 2026, SOL fell from $71.25 to $62.41 while New York slept. Between 11 PM and noon, 332 wallets
-were liquidated on Phoenix, and $2.4 million of positions were closed. By noon SOL was back at $68.47.
+were liquidated on Phoenix, and $2.4 million of positions were closed, across all its markets. By noon SOL was back at $68.47.
 
 The front page replays that night for an account with $500, long 56 SOL at 8x:
 
@@ -63,9 +74,13 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
    our key. Our watcher asks too.
 5. **Bets** come from World and from Jupiter's prediction API: anyone's positions and wins, World's "SOL up or down" markets for the next 5, 15 and 60
    minutes, and the "What price will SOL hit" markets that cover is taken from. World isn't available in some countries, the US and UK among them.
-   There we leave it out: by location on the site, and by the number's country on the phone. We only read them. Cover and bets on the site are play money; we never bet with anyone's wallet.
+   There we leave it out: by location on the site, and by the number's country on the phone. We only read them, and never bet with anyone's wallet.
+6. **Regular calls**: say "call me every two hours", or pick a time for a daily briefing. It tells you what your account gained or lost since the last call.
+   These wait between 11 PM and 8 AM, and they use the 20 free minutes each phone has and the minutes that everyone shares each day.
+7. **Cover** is play money. While a position in danger rides, the voice offers a $10 bet that pays if the price keeps falling. In a pretend crash, bets live
+   in the same pretend world: a level costs what Jupiter charges today for a fall of that size, and it pays when the pretend price gets there.
 
-This only works on an exchange whose positions, prices and trading rights all live on-chain. The guard checks every rule in the same
+The call could work anywhere. The guard can't: it needs positions, prices and trading rights that all live on-chain. It checks every rule in the same
 transaction as the trade, so you don't have to trust our server with your account.
 
 ### What the guard can't do
@@ -74,6 +89,9 @@ Withdraw, deposit, open, add to or flip a position, trade outside your price lim
 
 If our operator key were stolen, the thief could shrink positions that are already inside your call line and keep putting off the backstop. If
 you allow cuts at any time, they could shrink any position.
+
+Switching the guard on replaces any other app that could trade your account. If you have several positions in one cross-margin account, whoever asks for
+the backstop picks which one of those inside the act line is cut, so it could be a hedge.
 
 Whoever holds the program's upgrade key can replace these rules, until that key is given up. The program hasn't been audited.
 
@@ -126,7 +144,7 @@ Everything in this repository was written for this hackathon, starting on the mo
 the coding assistant. Nothing was carried over from an older project.
 
 The first eight commits share a minute, 10:10 AM. That was when the repository was created: they are that morning's work, split by part. From
-there on, the history is the work as it happened.
+there on, commits were made as parts were finished, sometimes two or three at once.
 
 We learned how to call Phoenix from its MIT-licensed examples in
 [rise-public](https://github.com/Ellipsis-Labs/rise-public), mainly `close-position-and-withdraw`. The guard's code is our own. The tests and

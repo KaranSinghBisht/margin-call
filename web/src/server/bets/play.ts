@@ -5,10 +5,11 @@ import { betName } from "@/core/bets/names";
 import type { BetFacts, Cover } from "@/core/bets/types";
 import type { PriceMarket } from "@/core/bets/cover";
 import { placeBet, playBetFacts, playBets, sellBet, settleBets, type BetMarket, type BetSide, type PlayBet } from "@/core/bets/wallet";
-import { changePlay } from "../play/play";
+import { changePlay, seePlay } from "../play/play";
 import type { Services } from "../services";
 import { atMost, findPriceMarket } from "./cover";
 import { betMarket } from "./facts";
+import { forPlay } from "./pretend";
 
 type Needed = Pick<Services, "store" | "phoenix" | "now" | "jupiter">;
 
@@ -40,8 +41,15 @@ export async function seePlayBets(services: Needed, user: string, account: PlayA
   return playBetFacts(settled, markets);
 }
 
+/** Our services at the prices that this account sees. */
+async function playing(services: Needed, user: string): Promise<Needed> {
+  const { account, facts } = await seePlay(services, user);
+  return forPlay(services, account, facts);
+}
+
 /** Buys the cover that was offered, unless its price has risen too far since. */
-export async function buyCover(services: Needed, user: string, cover: Cover, usd: number, by: TradedBy): Promise<ActionProblem | undefined> {
+export async function buyCover(all: Needed, user: string, cover: Cover, usd: number, by: TradedBy): Promise<ActionProblem | undefined> {
+  const services = await playing(all, user);
   const market = await atMost(services.jupiter.market(cover.marketId), READ_MS);
   const price = market?.pricing?.buyYesPriceUsd;
   if (!market || market.status !== "open" || !price) return "failed";
@@ -52,7 +60,8 @@ export async function buyCover(services: Needed, user: string, cover: Cover, usd
 }
 
 /** A bet placed on the site, on one of the price markets. False if it can't be placed. */
-export async function placePlayBet(services: Needed, user: string, marketId: string, side: BetSide, usd: number): Promise<boolean> {
+export async function placePlayBet(all: Needed, user: string, marketId: string, side: BetSide, usd: number): Promise<boolean> {
+  const services = await playing(all, user);
   const market = await findPriceMarket(services.jupiter, marketId, READ_MS);
   const price = market && (side === "yes" ? market.buyYes : market.buyNo);
   if (!market?.open || !price) return false;
@@ -62,8 +71,9 @@ export async function placePlayBet(services: Needed, user: string, marketId: str
 }
 
 /** Sells a play bet at the price of this moment. False if it can't be sold now. */
-export async function sellPlayBet(services: Needed, user: string, id: string): Promise<boolean> {
-  const { account } = await changePlay(services, user, () => null);
+export async function sellPlayBet(all: Needed, user: string, id: string): Promise<boolean> {
+  const { account, facts } = await seePlay(all, user);
+  const services = forPlay(all, account, facts);
   const bet = playBets(account).find((one) => one.id === id);
   const market = bet && (await atMost(services.jupiter.market(bet.marketId), READ_MS));
   if (!bet || !market || market.status !== "open") return false;

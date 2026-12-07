@@ -13,7 +13,8 @@ Instructions, account layouts and error codes are in [docs/SPEC.md](../docs/SPEC
 | Backstop | anyone | inside the act line (2%), not on hold, at least 25 slots after the last action |
 
 Every Cut and Backstop reads the position, sends a reduce-only order with a price limit, and reads the position again. If it isn't smaller, or
-has changed sides, the transaction fails. A cut takes about 160,000 compute units.
+has changed sides, the transaction fails. A cut takes about 160,000 compute units in the tests, 250,000 to
+700,000 on real accounts, and 1.1 million with 97 positions open.
 
 ## Build and test
 

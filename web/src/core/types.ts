@@ -64,6 +64,8 @@ export interface AccountFacts {
   cover?: Cover[];
   /** Prices of "What price will … hit" markets, for questions about the odds. */
   odds?: OddsQuote[];
+  /** A play account's prices are all moved by this much. Missing at real prices. */
+  pretendPct?: number;
   /** What World's traders think of the next minutes. Missing where World isn't available. */
   soon?: SoonQuote[];
 }

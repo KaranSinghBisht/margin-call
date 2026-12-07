@@ -302,7 +302,7 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   if (intent.kind === "advice" && asksSoon(text)) {
     // We never predict. What traders pay for it is a fact.
     const soon = oddsAnswer(facts, text, position?.symbol ?? null);
-    if (soon.startsWith("On World")) return tell(`${say.NO_PREDICTIONS} ${soon}`);
+    if (/\bon World\b/i.test(soon)) return tell(`${say.NO_PREDICTIONS} ${soon}`);
   }
   // Opening and adding only work where the account has markets to buy, which was handled before.
   const answer = answerQuestion(intent.kind === "order" ? { kind: "cantDo" } : intent, { facts, scope, position, named: named !== null });

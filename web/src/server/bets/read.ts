@@ -11,6 +11,7 @@ import { atMost, coverFor } from "./cover";
 import { ladderFor } from "./ladder";
 import { liveBet, sortBets } from "./facts";
 import { seePlayBets } from "./play";
+import { forPlay } from "./pretend";
 
 type Needed = Pick<Services, "store" | "phoenix" | "now" | "jupiter" | "world">;
 
@@ -36,7 +37,8 @@ async function betsOf(services: Needed, user: string, play: PlayAccount | null, 
 }
 
 /** The account with its bets, its cover and the odds of price levels. `play` is the play account when that's the one in question. */
-export async function withBets(services: Needed, user: string, facts: AccountFacts, play: PlayAccount | null, waitMs: number, onlyBets = false): Promise<AccountFacts> {
+export async function withBets(all: Needed, user: string, facts: AccountFacts, play: PlayAccount | null, waitMs: number, onlyBets = false): Promise<AccountFacts> {
+  const services = play ? forPlay(all, play, facts) : all;
   const { jupiter, world, now } = services;
   const extras = onlyBets
     ? Promise.resolve<[Cover[], OddsQuote[], SoonQuote[]]>([[], [], []])

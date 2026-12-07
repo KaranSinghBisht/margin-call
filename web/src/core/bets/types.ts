@@ -42,6 +42,8 @@ export interface Cover {
   level: number;
   /** What one YES contract costs now, from 0 to 1. */
   price: number;
+  /** Priced for a pretend crash. */
+  pretend?: true;
   /** The level comes before the liquidation price, so it pays out before the position would be liquidated. */
   beforeLiquidation: boolean;
   closesAt: number | null;

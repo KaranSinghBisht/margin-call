@@ -84,7 +84,7 @@ export function playFacts(account: PlayAccount, quotes: Quote[], owner: string, 
     };
   });
   positions.sort((a, b) => (a.distancePct ?? Infinity) - (b.distancePct ?? Infinity) || b.notionalUsd - a.notionalUsd);
-  return { source: "play", wallet: owner, asOf: now, collateralUsd: account.cashUsd, equityUsd, pnlUsd, maintenanceUsd, positions, markets };
+  return { source: "play", wallet: owner, asOf: now, collateralUsd: account.cashUsd, equityUsd, pnlUsd, maintenanceUsd, positions, markets, ...(account.pretendPct !== 0 && { pretendPct: account.pretendPct }) };
 }
 
 interface Fill {
