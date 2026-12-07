@@ -74,10 +74,10 @@ export interface ChainConfig {
 const READ_MS = 2_500;
 const SEND_MS = 5_000;
 /**
- * The replay measured about 160,000 for a cut with one position and a quiet book. More positions and a real book take more,
- * and spare units cost almost nothing.
+ * The most a transaction can have. Simulated on real accounts on mainnet, a cut took 350,000 to 700,000 with a few positions open and
+ * 1,100,000 with 97 of them. `pnpm rehearse` shows it for any wallet. Spare units cost almost nothing.
  */
-const CUT_UNITS = 1_000_000;
+const CUT_UNITS = 1_400_000;
 const HOLD_UNITS = 50_000;
 
 /** Node only takes whole milliseconds. */

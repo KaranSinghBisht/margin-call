@@ -4,6 +4,7 @@
 pnpm install
 pnpm dev           # http://localhost:3000
 pnpm typecheck && pnpm lint && pnpm test
+pnpm rehearse <wallet>   # simulates the guard on a real Phoenix account; signs and sends nothing
 pnpm watch         # looks at real accounts every 15 seconds and play money every minute; needs WATCH_SECRET
 ```
 
