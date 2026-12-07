@@ -21,10 +21,15 @@ export interface Model {
 
 export interface ModelConfig {
   apiKey: string;
+  /** OpenRouter takes the same requests as Anthropic and charges the same for this model. */
+  through: "anthropic" | "openrouter";
   dailyUsd: number;
 }
 
-const MODEL = "claude-haiku-5-5";
+const MODELS = { anthropic: "claude-haiku-5-5", openrouter: "anthropic/claude-haiku-5.5" };
+const OPENROUTER = "https://openrouter.ai/api";
+/** The question is about someone's money, so OpenRouter may only pass it to providers that don't store it. */
+const PRIVATELY = { provider: { data_collection: "deny" } };
 const MAX_TOKENS = 160;
 const MAX_LENGTH = 320;
 
@@ -53,9 +58,10 @@ export function readThought(text: string, facts: AccountFacts): Thought | null {
   return say ? { say } : null;
 }
 
-export function claudeModel({ apiKey, dailyUsd }: ModelConfig, store: Store, now: () => number = Date.now, send?: typeof fetch): Model {
+export function claudeModel({ apiKey, through, dailyUsd }: ModelConfig, store: Store, now: () => number = Date.now, send?: typeof fetch): Model {
+  const account = through === "openrouter" ? { apiKey: null, authToken: apiKey, baseURL: OPENROUTER } : { apiKey, authToken: null };
   // No retries: by the time one finished, the caller would have heard silence for too long.
-  const client = new Anthropic({ apiKey, authToken: null, maxRetries: 0, fetch: send });
+  const client = new Anthropic({ ...account, maxRetries: 0, fetch: send });
   return {
     async answer(asked, facts, timeoutMs, previous) {
       const content = question(asked, facts, previous);
@@ -66,7 +72,8 @@ export function claudeModel({ apiKey, dailyUsd }: ModelConfig, store: Store, now
       try {
         const message = await client.messages.create(
           {
-            model: MODEL,
+            model: MODELS[through],
+            ...(through === "openrouter" && PRIVATELY),
             max_tokens: MAX_TOKENS,
             thinking: { type: "disabled" },
             output_config: { effort: "low" },

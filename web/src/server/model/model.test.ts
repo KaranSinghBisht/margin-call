@@ -13,10 +13,10 @@ const reply = (text: string, change: object = {}) =>
     content: [{ type: "text", text }], usage: { input_tokens: 700, output_tokens: 30 }, ...change,
   });
 
-function setup(response: () => Response | Promise<Response>, dailyUsd = 1) {
+function setup(response: () => Response | Promise<Response>, dailyUsd = 1, through: "anthropic" | "openrouter" = "anthropic") {
   const store = memoryStore(() => NOW);
   const send = vi.fn<typeof fetch>(async () => response());
-  return { store, send, model: claudeModel({ apiKey: "test-key", dailyUsd }, store, () => NOW, send) };
+  return { store, send, model: claudeModel({ apiKey: "test-key", through, dailyUsd }, store, () => NOW, send) };
 }
 
 beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => undefined));
@@ -29,6 +29,17 @@ describe("the model's answer", () => {
     const body = JSON.parse(String(send.mock.calls[0][1]?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 160, thinking: { type: "disabled" } });
     expect(Object.keys(body)).not.toContain("tools");
+    expect(Object.keys(body)).not.toContain("provider");
+  });
+
+  it("can come through OpenRouter, with the key as a bearer token and only from providers that don't store it", async () => {
+    const { model, send } = setup(() => reply("Margin is the money behind your position."), 1, "openrouter");
+    expect(await model.answer("what is margin", oneLong, 2_000)).toEqual({ say: "Margin is the money behind your position." });
+    const [url, request] = send.mock.calls[0];
+    expect(String(url)).toBe("https://openrouter.ai/api/v1/messages");
+    const headers = new Headers(request?.headers);
+    expect([headers.get("authorization"), headers.get("x-api-key")]).toEqual(["Bearer test-key", null]);
+    expect(JSON.parse(String(request?.body))).toMatchObject({ model: "anthropic/claude-haiku-5.5", provider: { data_collection: "deny" } });
   });
 
   it.each([
@@ -69,7 +80,7 @@ describe("the model's answer", () => {
     const { store } = setup(() => reply(""));
     const never: typeof fetch = (_, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
     const started = performance.now();
-    expect(await claudeModel({ apiKey: "test-key", dailyUsd: 1 }, store, () => NOW, never).answer("what is margin", oneLong, 60)).toBeNull();
+    expect(await claudeModel({ apiKey: "test-key", through: "anthropic", dailyUsd: 1 }, store, () => NOW, never).answer("what is margin", oneLong, 60)).toBeNull();
     expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

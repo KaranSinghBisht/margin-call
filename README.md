@@ -85,7 +85,7 @@ We learned how to call Phoenix from its MIT-licensed examples in
 [rise-public](https://github.com/Ellipsis-Labs/rise-public), mainly `close-position-and-withdraw`. The guard's code is our own. The tests and
 the replay use Phoenix's published `phoenix-rise-*` crates.
 
-Also used: pinocchio, LiteSVM, Next.js, Solana Kit, Jupiter's prediction API for bets and odds, Twilio for calls, Claude for questions the built-in answers don't cover, and the Kokoro
+Also used: pinocchio, LiteSVM, Next.js, Solana Kit, Jupiter's prediction API for bets and odds, Twilio for calls, Claude for questions the built-in answers don't cover (directly or through OpenRouter), and the Kokoro
 voice (Apache 2.0) for the recordings on the site.
 
 ## Layout

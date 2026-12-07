@@ -20,7 +20,7 @@ export function YourData({ desk, onLeft }: { desk: Desk; onLeft: () => void }) {
   return (
     <>
       <p className={styles.prose}>
-        We keep this play account, your alerts and, if you connect one, your phone number in encrypted form. No name, no email address, no recordings of calls. An account nobody uses is deleted after 90 days.
+        We keep this play account, your alerts and, if you connect one, your phone number in encrypted form. No name, no email address, no recordings of calls. A question our own answers don’t cover goes to Claude, an AI model, with your positions and bets but never your phone number. An account nobody uses is deleted after 90 days.
       </p>
       <div className={phoneStyles.actions}>
         <button type="button" className={phoneStyles.quiet} disabled={busy} onClick={() => run(async () => void (await desk.apply(startAgain())))}>
