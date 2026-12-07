@@ -83,6 +83,8 @@ uniform float time;
 uniform float glow;
 uniform float alarm;
 uniform vec3 ground;
+uniform vec3 darkest;
+uniform float day;
 out vec4 pixel;
 ${DITHER}
 void main() {
@@ -92,14 +94,14 @@ void main() {
   float drift = clouds(vec2(at.x * 3.2 + time * 0.03, at.y * 2.2 - time * 0.02));
   float density = (drift * 1.25 - 0.28) * smoothstep(0.95, 0.0, at.y + (drift - 0.5) * 0.5) * glow;
   vec3 tint = mix(spectrum(at.x + (noise(cell * 0.31) - 0.5) * 0.16), vec3(0.92, 0.2, 0.26), alarm);
-  vec3 behind = density > threshold ? tint * 0.82 : ground;
+  vec3 behind = density > threshold ? mix(tint * 0.82, vec3(0.93, 0.97, 1.0), day) : ground;
   vec4 front = texelFetch(scene, ivec2(cell), 0);
   const float LEVELS = 6.0;
   vec3 stepped = floor(clamp(front.rgb, 0.0, 1.0) * LEVELS + threshold) / LEVELS;
-  vec3 color = front.a > threshold ? max(stepped, ground * 0.9) : behind;
+  vec3 color = front.a > threshold ? max(stepped, darkest) : behind;
   vec2 inside = mod(gl_FragCoord.xy, dot_);
   float seam = step(dot_ - 1.0, max(inside.x, inside.y)) * step(3.0, dot_);
-  pixel = vec4(mix(color, ground, seam * 0.34), 1.0);
+  pixel = vec4(mix(color, ground, seam * mix(0.34, 0.16, day)), 1.0);
 }`;
 
 /** Only the drifting dots, for bands of colour elsewhere on the site. */

@@ -1,6 +1,7 @@
 import type { Light } from "../gl/renderer";
 import type { Vec3 } from "../gl/view";
 import type { BoxList } from "./boxes";
+import { drive, SCREEN } from "./drive";
 import { phone, type PhoneState, ROOM, shell } from "./room";
 
 const SKIN = "#e8b58e";
@@ -20,21 +21,11 @@ export function gamerRoom(boxes: BoxList, call: PhoneState): void {
   phone(boxes, call);
 }
 
-/** A little runner jumping blocks, forever. */
 function television(boxes: BoxList, seconds: number): void {
-  boxes.add(0.2, 0, 5, 4, 3.4, 17, "#3a2560");
-  boxes.add(0.8, 3.4, 12, 1.6, 1, 3, "#120d20");
-  boxes.add(0.6, 4.4, 6, 0.9, 9, 15, "#120d20");
-  boxes.add(1.5, 4.9, 6.5, 0.15, 8, 14, "#123a7a", 1);
-  boxes.add(1.6, 4.9, 6.5, 0.15, 1.5, 14, "#17b877", 1);
-  const run = (seconds * 4.4) % 14;
-  for (let i = 0; i < 3; i++) {
-    const z = 6.5 + ((run + i * 4.7) % 13.2);
-    boxes.add(1.7, 6.4, z, 0.15, 1.5 + (i % 2) * 0.7, 0.9, "#ff5c7a", 1.1);
-    boxes.add(1.7, 10.4 + (i % 2) * 0.8, 6.5 + ((run * 0.4 + i * 4.4) % 11.6), 0.1, 0.7, 2.2, "#d9ecff", 1);
-  }
-  const jump = Math.abs(Math.sin(seconds * 2.95)) * 3;
-  boxes.add(1.8, 6.4 + jump, 16, 0.15, 1.3, 1.2, "#ffffff", 1.2);
+  const { bottom, from, wide, tall } = SCREEN;
+  boxes.add(0.2, 0, 4.4, 4, 2.6, 17, "#3a2560");
+  boxes.add(0.6, bottom - 0.4, from - 0.4, 0.9, tall + 0.8, wide + 0.8, "#120d20");
+  drive(boxes, seconds);
 }
 
 function cabinet(boxes: BoxList, seconds: number): void {
@@ -48,8 +39,9 @@ function cabinet(boxes: BoxList, seconds: number): void {
   // A strip of light along the top of the wall, and a poster.
   boxes.add(0, 14.4, 0, 18, 0.5, 0.4, "#b78bff", 1.1);
   boxes.add(6, 5.6, 0, 7, 7.4, 0.3, "#f1f3ff");
-  boxes.add(6.6, 6.2, 0.2, 5.8, 6.2, 0.3, "#19a9ed");
-  boxes.add(8, 7.4, 0.4, 3, 3, 0.3, "#f2c230");
+  boxes.add(6.6, 6.2, 0.2, 5.8, 6.2, 0.3, "#ff6f91");
+  boxes.add(6.6, 6.2, 0.3, 5.8, 1.6, 0.3, "#5f2fa4");
+  boxes.add(8, 7.8, 0.4, 3, 2.4, 0.3, "#fff0cf");
 }
 
 function person(boxes: BoxList, { lifted, seconds }: PhoneState): void {
@@ -79,7 +71,7 @@ function person(boxes: BoxList, { lifted, seconds }: PhoneState): void {
 }
 
 export const gamerLights = ({ ringing, lifted, seconds }: PhoneState): Light[] => [
-  { at: [6, 9, 13], reach: 26, color: [0.4 + Math.sin(seconds * 3.1) * 0.06, 0.72, 1.15] },
+  { at: [6, 9, 13], reach: 26, color: Math.floor(seconds * 3) % 2 ? [1.15, 0.5, 0.82] : [0.95, 0.5, 1] },
   { at: [10, 14, 4], reach: 26, color: [0.72, 0.36, 1.1] },
   { at: lifted > 0.5 ? [18, 12, 19] : [20, 8, 23], reach: ROOM, color: [1.4 * ringing, 0.9 * ringing, 0.28 * ringing] },
 ];

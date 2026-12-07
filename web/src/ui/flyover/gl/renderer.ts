@@ -24,9 +24,15 @@ export interface Picture {
   seconds: number;
   glow: number;
   alarm: number;
+  /** Daylight: a bright sky, and clouds instead of coloured dots. */
+  day?: boolean;
 }
 
-const GROUND: Vec3 = [0.02, 0.039, 0.133];
+/** What's behind everything, and the darkest a box can get. */
+const SKIES: Record<"night" | "day", { behind: Vec3; darkest: Vec3 }> = {
+  night: { behind: [0.02, 0.039, 0.133], darkest: [0.018, 0.035, 0.12] },
+  day: { behind: [0.49, 0.75, 0.95], darkest: [0.08, 0.125, 0.31] },
+};
 
 /** Position and normal of every corner of a cube. Only the three sides the camera can see. */
 function visibleCube(): Float32Array {
@@ -140,8 +146,9 @@ export class Renderer {
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 18, boxes.count);
   }
 
-  private drawDots({ seconds, glow, alarm }: Picture): void {
+  private drawDots({ seconds, glow, alarm, day = false }: Picture): void {
     const { gl, screenProgram: program, canvas } = this;
+    const sky = SKIES[day ? "day" : "night"];
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.disable(gl.DEPTH_TEST);
@@ -152,7 +159,9 @@ export class Renderer {
     gl.uniform1f(program.at("time"), seconds);
     gl.uniform1f(program.at("glow"), glow);
     gl.uniform1f(program.at("alarm"), alarm);
-    gl.uniform3fv(program.at("ground"), GROUND);
+    gl.uniform3fv(program.at("ground"), sky.behind);
+    gl.uniform3fv(program.at("darkest"), sky.darkest);
+    gl.uniform1f(program.at("day"), day ? 1 : 0);
     gl.bindVertexArray(this.screenArray);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

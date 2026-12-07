@@ -1,0 +1,111 @@
+.thief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 48px clamp(32px, 5vw, 80px);
+  padding: clamp(56px, 7vw, 104px) var(--margin);
+  background: var(--ground);
+  color: #fff;
+}
+
+.title {
+  max-width: 14ch;
+  font-size: clamp(2.25rem, 1.4rem + 3.2vw, 4.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+.attempts {
+  display: grid;
+  gap: 8px;
+  margin-top: 36px;
+}
+
+.attempts button {
+  width: 100%;
+  padding: 13px 18px 14px;
+  border: 0;
+  background: #142052;
+  color: #fff;
+  font-size: var(--size-lead);
+  font-weight: 520;
+  text-align: left;
+}
+
+.attempts button:hover {
+  background: #22337c;
+}
+
+.attempts button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+}
+
+.vault {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+/* Runs off the side of the page, so the world doesn't look framed. */
+.stack {
+  display: block;
+  width: calc(100% + var(--margin));
+  height: clamp(340px, 40vw, 560px);
+}
+
+.verdict {
+  min-height: 11em;
+}
+
+.verdict h3 {
+  font-size: var(--size-title);
+  font-weight: 640;
+  line-height: 1.12;
+}
+
+.vault[data-outcome="refused"] h3 {
+  color: #ff7d8b;
+}
+
+.verdict p {
+  max-width: 46ch;
+  margin-top: 10px;
+  color: #d5dcff;
+  font-size: var(--size-lead);
+  line-height: 1.4;
+}
+
+.verdict .test {
+  color: #aebbef;
+  font-size: var(--size-body);
+  overflow-wrap: anywhere;
+}
+
+.small {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px clamp(28px, 4vw, 64px);
+  color: #c9d4ff;
+}
+
+.small b {
+  color: #fff;
+}
+
+@media (max-width: 899px) {
+  .thief,
+  .small {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .thief {
+    gap: 28px;
+  }
+
+  .stack {
+    width: calc(100% + 2 * var(--margin));
+    height: 320px;
+    margin-left: calc(-1 * var(--margin));
+  }
+}

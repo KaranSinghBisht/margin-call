@@ -47,7 +47,8 @@ export function Hills({ positions, callLinePct = CALL_LINE_PCT }: { positions: P
       <canvas ref={canvas} className={styles.land} aria-hidden />
       {shown.length > 0 && (
         <p className={styles.callLine} style={{ "--height": altitudeOf(callLinePct) * CEILING } as React.CSSProperties}>
-          It calls you here, at {callLinePct}%
+          <span className={styles.long}>It calls you here, at {callLinePct}%</span>
+          <span className={styles.short}>Calls at {callLinePct}%</span>
         </p>
       )}
       <ul>

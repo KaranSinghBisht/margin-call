@@ -4,6 +4,7 @@ import { CALL_AT, pointAt } from "../night/replay";
 import { paintRift, type RiftSize } from "../rift/paint-rift";
 import { Renderer } from "./gl/renderer";
 import { pictureAt } from "./scene";
+import { morningScene } from "./scenes";
 import { BEATS, type BeatName, clockAt, speaking, within } from "./timeline";
 
 /** Screens of scrolling for the tear in, the flight and the tear out. The stylesheet has the sum. */
@@ -113,7 +114,9 @@ export class FlyoverStage {
     const tearOut = clamp((screens - TEAR_IN - FLIGHT) / TEAR_OUT);
     const at = this.settle(clamp((screens - TEAR_IN) / FLIGHT));
     const moment = momentAt(at, tearIn, tearOut, this.still);
-    if (moment.layer === "flight") this.renderer.draw(pictureAt(at, seconds, this.size.width / this.size.height));
+    const aspect = this.size.width / this.size.height;
+    if (moment.layer === "flight") this.renderer.draw(pictureAt(at, seconds, aspect));
+    if (moment.layer === "after") this.renderer.draw(morningScene({ seconds, aspect, still: this.still }));
     paintRift(context, this.size, this.still ? 1 : tearOut > 0 ? tearOut : tearIn, seconds);
     this.write(at);
     if (moment.beat === this.moment.beat && moment.lines === this.moment.lines && moment.layer === this.moment.layer) return;

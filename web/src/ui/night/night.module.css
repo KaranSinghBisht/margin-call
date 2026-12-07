@@ -24,8 +24,18 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  width: 100%;
-  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* The seams between the dots. */
+.night::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, transparent 2px, rgb(5 10 34 / 0.26) 2px) 0 0 / 3px 3px,
+    linear-gradient(transparent 2px, rgb(5 10 34 / 0.26) 2px) 0 0 / 3px 3px;
+  content: "";
 }
 
 /* Words in the sky */
@@ -37,6 +47,12 @@
 
 .night[data-phase="idle"] .words {
   inset: 14svh var(--margin) auto;
+  /* The words reach across the screen, but only the words themselves answer a click: the rest of it is the phone. */
+  pointer-events: none;
+}
+
+.night[data-phase="idle"] .words :is(button, a) {
+  pointer-events: auto;
 }
 
 .night[data-phase="ringing"] .words,
@@ -60,10 +76,58 @@
 }
 
 .lead {
-  max-width: 34ch;
+  max-width: 40ch;
   margin-top: 24px;
   font-size: var(--size-lead);
   line-height: 1.4;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  align-items: baseline;
+}
+
+.ways .quiet {
+  margin-top: 12px;
+  color: inherit;
+  font-size: var(--size-lead);
+}
+
+/* The city in front of the replay, until it's torn open */
+
+.opening,
+.city,
+.cityShade,
+.tear {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.opening {
+  z-index: 1;
+}
+
+.cityShade {
+  background: linear-gradient(90deg, rgb(5 10 34 / 0.96) 0%, rgb(5 10 34 / 0.86) 38%, transparent 64%);
+  pointer-events: none;
+}
+
+.opening[data-state="torn"] {
+  pointer-events: none;
+}
+
+.opening[data-state="torn"] :is(.city, .cityShade),
+.opening:not([data-state="whole"]) .legend,
+.opening[data-state="whole"] .tear {
+  visibility: hidden;
+}
+
+.tear {
+  pointer-events: none;
 }
 
 .start {
@@ -215,15 +279,13 @@
 
 .legend {
   position: absolute;
+  pointer-events: none;
   right: var(--margin);
-  bottom: 12px;
+  bottom: 16px;
   left: var(--margin);
   color: #c9d4ff;
+  text-shadow: 0 0 6px var(--ground), 0 0 6px var(--ground), 0 0 12px var(--ground);
   font-size: var(--size-small);
-}
-
-.night:not([data-phase="idle"]) .legend {
-  display: none;
 }
 
 /* After the call */
@@ -283,7 +345,19 @@
   margin-top: 0;
 }
 
+@media (max-aspect-ratio: 1) {
+  .cityShade {
+    background:
+      linear-gradient(transparent 88%, rgb(5 10 34 / 0.9) 96%),
+      linear-gradient(rgb(5 10 34 / 0.96) 0%, rgb(5 10 34 / 0.86) 56%, transparent 74%);
+  }
+}
+
 @media (max-width: 719px) {
+  .night::after {
+    display: none;
+  }
+
   .night[data-phase="idle"] .words {
     inset: 11svh var(--margin) auto;
   }

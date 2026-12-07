@@ -1,5 +1,6 @@
 import { NEW_YORK, sunPosition } from "../sky/astronomy";
 import { quietAreaOf, type QuietArea } from "../sky/projection";
+import { sizeForDots, toDots } from "../dots/to-dots";
 import { calendarDay, clockTime, percent, price } from "../format";
 import { buildCity, type City } from "./city";
 import { type Layout, makeLayout, priceToY, timeToX } from "./layout";
@@ -7,7 +8,6 @@ import { markAt, NIGHT_START } from "./night-data";
 import { type NightFrame, paintFrame } from "./paint-frame";
 import { LIQUIDATED } from "./replay";
 
-const MAX_PIXEL_RATIO = 2;
 /** Heights of the sun at which dark text reads better: first low in the sky, where dawn begins, then high up. */
 const DAWN_SUN = -8;
 const DAYLIGHT_SUN = 3;
@@ -26,6 +26,7 @@ export class NightStage {
   readonly frame: NightFrame = { now: NIGHT_START, ground: null, oldGround: null, showPrice: false, pulse: 0 };
 
   private canvas: HTMLCanvasElement | null = null;
+  private context: CanvasRenderingContext2D | null = null;
   private root: HTMLElement | null = null;
   private layout: Layout | null = null;
   private city: City = { buildings: [], windows: [] };
@@ -66,6 +67,7 @@ export class NightStage {
     this.texts.clear();
     this.root = null;
     this.canvas = null;
+    this.context = null;
   }
 
   /** Keeps the stars away from the words, which change as the night goes on. */
@@ -78,10 +80,7 @@ export class NightStage {
   private resize(): void {
     if (!this.root || !this.canvas) return;
     const { clientWidth, clientHeight } = this.root;
-    const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
-    this.canvas.width = Math.round(clientWidth * ratio);
-    this.canvas.height = Math.round(clientHeight * ratio);
-    this.canvas.getContext("2d")?.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.context = sizeForDots(this.canvas, clientWidth, clientHeight);
     this.layout = makeLayout(clientWidth, clientHeight);
     this.city = buildCity(this.layout);
     this.quiet = quietAreaOf(this.words, this.root);
@@ -95,9 +94,9 @@ export class NightStage {
 
   private paint(): void {
     this.queued = 0;
-    const context = this.canvas?.getContext("2d");
-    if (!context || !this.layout || !this.root) return;
-    paintFrame(context, { layout: this.layout, city: this.city, quiet: this.quiet }, this.frame);
+    if (!this.context || !this.layout || !this.root) return;
+    paintFrame(this.context, { layout: this.layout, city: this.city, quiet: this.quiet }, this.frame);
+    toDots(this.context);
     this.placeWords(this.root, this.layout);
   }
 

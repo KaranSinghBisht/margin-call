@@ -13,15 +13,19 @@ export interface SleeperState {
   phone: PhoneState;
   /** 1 with the bedside lamp on, 0 in the dark. */
   lamp: number;
+  /** 1 sitting up, 0 asleep. Left out, picking up the phone is what wakes them. */
+  awake?: number;
+  day?: boolean;
 }
 
-export function sleeperRoom(boxes: BoxList, { phone: call, lamp }: SleeperState): void {
+export function sleeperRoom(boxes: BoxList, { phone: call, lamp, awake = call.lifted, day = false }: SleeperState): void {
   shell(boxes, { floor: "#5a4a8f", board: "#443674", wall: "#4d5bb0", side: "#3f4b9a" });
   boxes.add(8, 0.02, 16, 17, 0.3, 9, "#7d6bd0");
   boxes.add(9, 0.3, 17, 15, 0.1, 7, "#9384dd");
   furniture(boxes, lamp);
+  view(boxes, day);
   bed(boxes);
-  person(boxes, call.lifted, call.seconds);
+  person(boxes, awake, call.seconds);
   phone(boxes, call);
 }
 
@@ -31,17 +35,21 @@ function furniture(boxes: BoxList, lamp: number): void {
   boxes.add(6.5, 3, 18.6, 0.2, 1.6, 4.8, "#6b4430");
   boxes.add(1.2, 5, 22, 1.2, 2.4, 1.2, "#d7cdf5");
   boxes.add(0.4, 7.2, 21.2, 2.8, 2.6, 2.8, "#ffe3a6", lamp);
-  // A window with the moon in it.
-  boxes.add(11, 5, 0, 10, 8, 0.3, "#c9d4ff");
-  boxes.add(11.6, 5.6, 0.2, 8.8, 6.8, 0.3, "#0b1845", 1);
-  boxes.add(17, 9.4, 0.4, 2, 2, 0.3, "#fff6d8", 1.1);
-  for (const [x, y] of [[12.6, 10.8], [14.4, 8], [13, 6.6], [18.8, 7]]) boxes.add(x, y, 0.4, 0.4, 0.4, 0.3, "#dfe6ff", 1);
   boxes.add(15.7, 5.6, 0.5, 0.5, 6.8, 0.3, "#c9d4ff");
   boxes.add(9.6, 4.4, 0.3, 1.6, 9.4, 0.8, "#8f7fe0");
   boxes.add(20.8, 4.4, 0.3, 1.6, 9.4, 0.8, "#8f7fe0");
   // Slippers.
   boxes.add(12, 0.4, 18.6, 2.4, 0.8, 1.1, "#e8718d");
   boxes.add(12.4, 0.4, 20.4, 2.4, 0.8, 1.1, "#e8718d");
+}
+
+/** A window with the moon or the sun in it. */
+function view(boxes: BoxList, day: boolean): void {
+  boxes.add(11, 5, 0, 10, 8, 0.3, "#c9d4ff");
+  boxes.add(11.6, 5.6, 0.2, 8.8, 6.8, 0.3, day ? "#bfe6ff" : "#0b1845", 1);
+  boxes.add(17, 9.4, 0.4, 2, 2, 0.3, "#fff6d8", 1.1);
+  if (day) for (const [x, y, wide] of [[12.2, 8.6, 3], [13, 9.2, 1.6], [17, 6.8, 2.6]]) boxes.add(x, y, 0.4, wide, 0.7, 0.3, "#ffffff", 1);
+  else for (const [x, y] of [[12.6, 10.8], [14.4, 8], [13, 6.6], [18.8, 7]]) boxes.add(x, y, 0.4, 0.4, 0.4, 0.3, "#dfe6ff", 1);
 }
 
 function bed(boxes: BoxList): void {

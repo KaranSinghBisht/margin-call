@@ -60,6 +60,20 @@
   text-shadow: 0 0 4px var(--ground), 0 0 4px var(--ground), 0 0 8px var(--ground);
 }
 
+.short {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
 .field li {
   position: absolute;
   bottom: calc(var(--height, 0) * 100% + 16px);

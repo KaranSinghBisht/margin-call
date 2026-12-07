@@ -11,8 +11,8 @@ import { SLEEPER_PHONE, sleeperLights, sleeperRoom, type SleeperState } from "./
 
 type Person = "sleeper" | "coder" | "gamer";
 
-const SOL = 56;
-const CLEARINGS: readonly Clearing[] = [
+export const SOL = 56;
+export const CLEARINGS: readonly Clearing[] = [
   ...Object.values(ROOMS).map(([x, , z]) => ({ x: x - 2, z: z - 2, width: ROOM + 4, depth: ROOM + 4 })),
   { x: STACK[0] - 2, z: STACK[2] - 2, width: 15, depth: 10 },
   { x: -30, z: -32, width: CHART_LENGTH + 16, depth: 8 },
@@ -35,7 +35,7 @@ function statesAt(at: number, seconds: number): { sleeper: SleeperState; coder: 
   };
 }
 
-const moved = (lights: Light[], [x, y, z]: Vec3): Light[] => lights.map((light) => ({ ...light, at: [light.at[0] + x, light.at[1] + y, light.at[2] + z] }));
+export const moved = (lights: Light[], [x, y, z]: Vec3): Light[] => lights.map((light) => ({ ...light, at: [light.at[0] + x, light.at[1] + y, light.at[2] + z] }));
 
 const boxes = new BoxList();
 
@@ -48,7 +48,7 @@ export function pictureAt(at: number, seconds: number, aspect: number): Picture 
   const reach = Math.max(92, framing.span * Math.max(1, aspect) * 1.25);
   boxes.clear();
   ground(boxes, framing.target, reach, at, CLEARINGS);
-  boxes.from(STACK, () => stack(boxes, SOL, 8 + between(within("position", at), 0, 0.8) * (SOL - 7), between(within("sleeper", at), 0.6, 0.85) * (SOL / 2 + 3) - 0.01));
+  boxes.from(STACK, () => stack(boxes, SOL, 8 + between(within("position", at), 0, 0.8) * (SOL - 7), between(within("sleeper", at), 0.6, 0.85) * (SOL / 2 + 3)));
   boxes.from(ROOMS.sleeper, () => sleeperRoom(boxes, sleeper));
   boxes.from(ROOMS.coder, () => coderRoom(boxes, coder));
   boxes.from(ROOMS.gamer, () => gamerRoom(boxes, gamer));

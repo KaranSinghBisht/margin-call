@@ -23,10 +23,10 @@ export function paintPrice(ctx: CanvasRenderingContext2D, layout: Layout, now: n
   ctx.lineCap = "round";
   tracePrice(ctx, layout, now);
   ctx.strokeStyle = css(colors.casing, 0.55);
-  ctx.lineWidth = 6.5;
+  ctx.lineWidth = 10;
   ctx.stroke();
   ctx.strokeStyle = css(colors.line);
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 4.5;
   ctx.stroke();
 }
 
@@ -39,9 +39,8 @@ export function paintGround(ctx: CanvasRenderingContext2D, layout: Layout, groun
 export function paintOldGround(ctx: CanvasRenderingContext2D, layout: Layout, price: number, from: number, strength: number, colors: SkyColors): void {
   const y = priceToY(layout, price);
   ctx.save();
-  ctx.setLineDash([2, 7]);
-  ctx.lineCap = "round";
-  ctx.lineWidth = 2;
+  ctx.setLineDash([3, 9]);
+  ctx.lineWidth = 3;
   ctx.strokeStyle = css(colors.line, 0.75 * strength);
   ctx.beginPath();
   ctx.moveTo(timeToX(layout, from), y);
@@ -72,7 +71,7 @@ export function paintNow(ctx: CanvasRenderingContext2D, layout: Layout, now: num
   const [x, y] = [timeToX(layout, now), priceToY(layout, markAt(now))];
   if (groundY !== null && groundY > y) {
     ctx.strokeStyle = css(colors.line, 0.6);
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x, groundY);
@@ -82,7 +81,7 @@ export function paintNow(ctx: CanvasRenderingContext2D, layout: Layout, now: num
     for (const delay of [0, 0.35]) {
       const spread = Math.max(0, (pulse - delay) / (1 - delay));
       ctx.strokeStyle = `rgb(255 210 122 / ${spread > 0 ? 0.95 * (1 - spread) : 0})`;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(x, y, 8 + spread * 52, 0, Math.PI * 2);
       ctx.stroke();
@@ -90,6 +89,6 @@ export function paintNow(ctx: CanvasRenderingContext2D, layout: Layout, now: num
   }
   ctx.fillStyle = css(colors.line);
   ctx.beginPath();
-  ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+  ctx.arc(x, y, 8, 0, Math.PI * 2);
   ctx.fill();
 }

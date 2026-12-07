@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { clockTime, dollars, quantity } from "../format";
 import { NIGHT_END } from "./night-data";
 import { type Choice, LIQUIDATED, pointAt } from "./replay";
@@ -29,9 +30,9 @@ export function Morning({ choice, onAgain }: Props) {
         </div>
       </dl>
       <div className={styles.next}>
-        <a className={styles.start} href="#call-it">
-          Call it yourself
-        </a>
+        <Link className={styles.start} href="/app">
+          Try it with play money
+        </Link>
         <button type="button" className={styles.quiet} onClick={onAgain}>
           Play it again and choose differently
         </button>

@@ -62,7 +62,8 @@ const STEP = 2.75;
 const PER_LAYER = 8;
 
 /**
- * One cube for every SOL in the position. `placed` is how many have landed, and `sold` how many have left again, from the top.
+ * One cube for every SOL in the position. `placed` is how many have landed, and `sold` how many have left again, from
+ * the top. Never more than half of them do.
  */
 export function stack(boxes: BoxList, size: number, placed: number, sold: number): void {
   const layers = Math.ceil(size / PER_LAYER);
@@ -70,7 +71,8 @@ export function stack(boxes: BoxList, size: number, placed: number, sold: number
   boxes.add(-1, 0, -1, 4 * STEP + 1.8, 0.3, 2 * STEP + 1.8, "#4d63cf", 0.3);
   for (let index = 0; index < size; index++) {
     const landing = Math.min(1, Math.max(0, placed - index));
-    const leaving = Math.min(1, Math.max(0, (sold - (size - 1 - index)) / 3));
+    const fromTop = size - 1 - index;
+    const leaving = fromTop < size / 2 ? Math.min(1, Math.max(0, (sold - fromTop) / 3)) : 0;
     if (landing <= 0 || leaving >= 1) continue;
     const layer = Math.floor(index / PER_LAYER);
     const spot = index % PER_LAYER;

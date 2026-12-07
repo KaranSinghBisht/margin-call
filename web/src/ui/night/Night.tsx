@@ -9,6 +9,7 @@ import { ChartLabels } from "./ChartLabels";
 import { IDLE, NightDirector, type Screen } from "./director";
 import { Intro } from "./Intro";
 import { Morning } from "./Morning";
+import { Opening } from "./Opening";
 import { NightStage } from "./stage";
 import { Watching } from "./Watching";
 import styles from "./night.module.css";
@@ -49,6 +50,7 @@ export function Night() {
       <canvas ref={canvas} className={styles.canvas} aria-hidden />
       <Header />
       <ChartLabels savedBy={savedBy(screen)} size={screen.size} />
+      <Opening gone={screen.phase !== "idle"} onPickUp={director.start} />
       <div className={styles.words} data-words>
         {screen.phase === "idle" && <Intro onStart={director.start} />}
         {screen.phase === "ringing" && <Ringing onAnswer={director.answer} onIgnore={director.letItRing} />}

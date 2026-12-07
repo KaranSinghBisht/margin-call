@@ -24,7 +24,7 @@ export const STORIES: Record<BeatName, Story> = {
   },
   sleep: { title: "Then you go to bed.", text: "The market stays open." },
   code: { title: "Or you’re shipping your next project.", text: "The chart is three tabs away. You’re in the other window." },
-  game: { title: "Or you’re one jump from a high score.", text: "Nobody checks a liquidation price mid-run." },
+  game: { title: "Or you’re finally playing GTA VI.", text: "Five stars, and the police right behind you. Nobody checks a liquidation price now." },
   crash: { title: "SOL starts to fall.", text: "This is the real price, every ten minutes. The red line is where your position gets liquidated." },
   ring: { title: "So it calls you.", text: "A phone call gets through when a notification doesn’t." },
   gamer: {

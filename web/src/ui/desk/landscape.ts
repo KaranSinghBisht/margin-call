@@ -1,12 +1,12 @@
 /** The account as a pixel landscape. Every position is a hill, and the valley floor is liquidation. */
 
+import { isDot } from "../dots/bayer";
+
 const CELL = 7;
 const DOT = 5;
 /** How fast hills move towards where they should be, per second. */
 const SPEED = 7;
 const SETTLED = 0.0015;
-/** An ordered pattern, so that edges dissolve into dots instead of fading. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((step) => (step + 0.5) / 16);
 
 type Colour = readonly [number, number, number];
 const VIOLET: Colour = [153, 69, 255];
@@ -120,7 +120,7 @@ export class Landscape {
       const at = (row + 0.5) / rows;
       // Dense at the top of the hill and loose towards the floor, so the outline carries it.
       const density = at > ridge ? 0.25 : 0.34 + 0.66 * (at / Math.max(ridge, 0.02)) ** 1.5;
-      if (density < BAYER[(column % 4) + 4 * (row % 4)]) continue;
+      if (!isDot(column, row, density)) continue;
       const calm = hill ? spectrum(at) : GROUND;
       const [red, green, blue] = mix(calm, warning, alarm);
       pen.fillStyle = `rgb(${red | 0} ${green | 0} ${blue | 0})`;

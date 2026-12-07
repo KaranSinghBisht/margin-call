@@ -25,7 +25,7 @@ export const BEATS: readonly Beat[] = [
   { name: "position", from: 0, to: 0.09, look: [-16, 7, 11], wide: 22, tall: 24 },
   { name: "sleep", from: 0.13, to: 0.19, look: [12, 5, 12], wide: 25, tall: 23 },
   { name: "code", from: 0.235, to: 0.285, look: [58, 6, 12], wide: 25, tall: 23 },
-  { name: "game", from: 0.33, to: 0.38, look: [104, 6, 12], wide: 25, tall: 23 },
+  { name: "game", from: 0.33, to: 0.38, look: [101, 6.6, 13], wide: 21.5, tall: 19.5 },
   { name: "crash", from: 0.43, to: 0.545, look: [0, 0, 0], wide: 40, tall: 36 },
   { name: "ring", from: 0.59, to: 0.64, look: [54, 2, 2], wide: 60, tall: 52 },
   { name: "gamer", from: 0.69, to: 0.755, look: [106, 7, 13], wide: 22, tall: 20 },
@@ -57,7 +57,7 @@ const lookOf = (one: Beat, at: number): Vec3 => {
 };
 
 /** A wide screen keeps its left side for words, a tall one its lower part. */
-function spanOf({ wide, tall }: Beat, aspect: number): number {
+export function spanOf({ wide, tall }: Pick<Beat, "wide" | "tall">, aspect: number): number {
   return aspect > 1 ? Math.max(tall, wide / (aspect * 0.58)) : Math.max(tall / 0.62, wide / (aspect * 0.96));
 }
 

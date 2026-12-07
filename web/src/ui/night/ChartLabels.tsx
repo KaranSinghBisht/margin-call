@@ -1,5 +1,5 @@
 import { clockTime, dollars, quantity } from "../format";
-import { LIQUIDATION_TIMES, NIGHT_END, NIGHT_START } from "./night-data";
+import { NIGHT_END, NIGHT_START } from "./night-data";
 import { ACCOUNT, LEVERAGE, LIQUIDATED } from "./replay";
 import styles from "./night.module.css";
 
@@ -53,9 +53,6 @@ export function ChartLabels({ savedBy, size }: Props) {
           ))}
         </ol>
       </div>
-      <p className={styles.legend}>
-        Each lit window is one of the {LIQUIDATION_TIMES.length} wallets liquidated on Phoenix that night. It goes dark when it happened.
-      </p>
     </>
   );
 }

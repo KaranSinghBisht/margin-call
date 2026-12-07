@@ -1,3 +1,4 @@
+import { dotSize } from "../dots/to-dots";
 import { LIQUIDATION_TIMES, NIGHT_END, NIGHT_START } from "./night-data";
 import { type Layout, timeToX } from "./layout";
 
@@ -39,22 +40,25 @@ export function buildCity(layout: Layout): City {
   const binMs = chooseBin(layout) * MINUTE;
   const bins = groupByBin(binMs);
   const width = timeToX(layout, NIGHT_START + binMs) - layout.left;
-  const spacing = layout.width < 720 ? 3 : 4;
+  const dot = dotSize(layout.width);
+  const onDots = (value: number) => Math.round(value / dot) * dot;
+  const spacing = dot * 2;
   const perRow = Math.max(3, Math.floor((width - 3) / spacing));
-  const pane = spacing * 0.6;
+  const pane = dot;
   const inset = (width - (perRow - 1) * spacing - pane) / 2;
   const tallest = Math.ceil(Math.max(...[...bins.values()].map((group) => group.length)) / perRow);
   const base = layout.height - layout.street;
-  const pitch = Math.max(2.6, Math.min(8, (base - layout.priceBottom) / (tallest + 1)));
+  // Whole dots, so that no window is smeared over two. Small ones touch before the towers reach the price.
+  const pitch = (tallest + 1) * dot * 2 < (layout.height - layout.priceTop) * 0.6 ? dot * 2 : dot;
   const city: City = { buildings: [], windows: [] };
   for (const [bin, group] of bins) {
-    const x = layout.left + bin * width;
+    const x = onDots(layout.left + bin * width);
     const rows = Math.ceil(group.length / perRow);
     city.buildings.push({ x, y: base - (rows + 0.7) * pitch, width, height: (rows + 0.7) * pitch });
     // Latest first, so a building goes dark from the top down.
     [...group].reverse().forEach((goesDarkAt, index) => {
       const y = base - (Math.floor(index / perRow) + 1) * pitch;
-      city.windows.push({ x: x + inset + (index % perRow) * spacing, y, width: pane, height: pitch * 0.56, goesDarkAt });
+      city.windows.push({ x: onDots(x + inset) + (index % perRow) * spacing, y: onDots(y), width: pane, height: pane, goesDarkAt });
     });
   }
   return city;

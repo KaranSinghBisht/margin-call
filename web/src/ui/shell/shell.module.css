@@ -66,13 +66,57 @@
 }
 
 .footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px 40px;
-  padding: 28px var(--margin) 36px;
-  background: #03061a;
+  display: grid;
+  gap: 40px;
+  padding: 56px var(--margin) 40px;
+  background: var(--ground);
   color: #aebbef;
+}
+
+.menu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 20px 28px;
+}
+
+.menu a {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: #fff;
+  font-size: var(--size-lead);
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+/* The same keys as everywhere else: square, with the corners knocked out. */
+.digit {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: #22337c;
+  font-size: 1.625rem;
+  font-weight: 560;
+  line-height: 1;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 6px 6px);
+}
+
+.press {
+  display: block;
+  color: #aebbef;
+  font-size: var(--size-body);
+}
+
+.menu a:hover .digit {
+  background: var(--window);
+  color: var(--ink);
+}
+
+.menu a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 6px;
 }
 
 /* The footer links to the code too. */

@@ -30,7 +30,7 @@
   visibility: hidden;
 }
 
-.flyover[data-layer="flight"] .world,
+.flyover:is([data-layer="flight"], [data-layer="after"]) .world,
 .flyover[data-layer="flight"] .shade {
   visibility: visible;
 }
@@ -129,7 +129,7 @@
   align-content: center;
   justify-items: start;
   padding: 0 var(--margin);
-  background: linear-gradient(#3f8ddb, #7cb8ec 55%, #9ccbf0);
+  background: linear-gradient(90deg, rgb(168 212 246 / 0.96) 0%, rgb(168 212 246 / 0.86) 30%, transparent 58%);
   color: var(--ink);
 }
 
@@ -138,14 +138,14 @@
 }
 
 .wakingTitle {
-  max-width: 11ch;
+  max-width: 9ch;
   font-size: var(--size-hero);
   line-height: 0.98;
   letter-spacing: -0.028em;
 }
 
 .wakingText {
-  max-width: 38ch;
+  max-width: 34ch;
   margin-top: 24px;
   font-size: var(--size-lead);
   line-height: 1.4;
@@ -162,6 +162,12 @@
     width: auto;
     max-width: 520px;
     transform: none;
+  }
+
+  .waking {
+    align-content: end;
+    padding-bottom: 132px;
+    background: linear-gradient(transparent 40%, rgb(168 212 246 / 0.9) 58%, rgb(168 212 246 / 0.97));
   }
 
   .text,
@@ -222,7 +228,8 @@
 .flyover[data-flat="true"] .waking {
   position: static;
   height: auto;
-  padding-block: 96px;
+  padding-block: 96px 160px;
+  background: #a8d4f6;
   visibility: visible;
 }
 
