@@ -19,6 +19,8 @@ export interface GuardedAccount {
   armed: boolean;
   delegate: "nobody" | "guard" | "someone else" | null;
   settings: GuardChoices | null;
+  /** When a hold ends, in milliseconds, or null when it isn't on hold. */
+  holdUntil: number | null;
   symbols: string[];
 }
 
