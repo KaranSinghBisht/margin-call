@@ -65,7 +65,7 @@ export function Opening({ gone, onPickUp }: Props) {
         onMouseMove={(event) => event.currentTarget.style.setProperty("cursor", isPhone(event) ? "pointer" : "auto")}
       />
       <div className={styles.cityShade} aria-hidden />
-      <p className={styles.legend}>Each lit window is one of the {LIQUIDATION_TIMES.length} wallets liquidated on Phoenix the night SOL crashed.</p>
+      <p className={styles.legend}>Each lit window is one of {LIQUIDATION_TIMES.length} wallets liquidated the night SOL crashed. Source: Phoenix&rsquo;s on-chain records.</p>
       <canvas ref={rift} className={styles.tear} aria-hidden />
     </div>
   );

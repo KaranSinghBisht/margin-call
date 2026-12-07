@@ -9,7 +9,7 @@ const commissioner = Commissioner({
   display: "swap",
 });
 
-const description = "It calls you before Phoenix liquidates your position. Press 1 and it cuts the position for you.";
+const description = "It watches your perps on Phoenix and calls you before you get liquidated. Press 1 and it cuts the position for you.";
 
 const address = process.env.PUBLIC_BASE_URL;
 

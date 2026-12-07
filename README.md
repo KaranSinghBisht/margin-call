@@ -1,7 +1,7 @@
 # Margin Call
 
-Your phone rings before Phoenix liquidates your position. Press 1 to cut it in half, 2 to close it, 3 to hold. If you sleep
-through it, a program on Solana makes the cut you chose in advance.
+Margin Call watches your perps on Phoenix, and your phone rings before you get liquidated. Press 1 to cut the position in
+half, 2 to close it, 3 to hold. If you sleep through it, a program on Solana makes the cut you chose in advance.
 
 You can also call it: "How am I doing?", "What if SOL drops to 60?", "Close it."
 

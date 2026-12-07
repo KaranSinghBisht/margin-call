@@ -115,7 +115,7 @@ export const marketPrice = (position: PositionFacts) => `${capital(position.spok
 
 export function distance(position: PositionFacts): string {
   if (position.liquidationPrice === null || position.distancePct === null) return `Right now there's no liquidation price for ${its(position)}.`;
-  if (position.distancePct <= 0) return `${Its(position)} is past its liquidation price of ${price(position.liquidationPrice)}. Phoenix can close it at any moment.`;
+  if (position.distancePct <= 0) return `${Its(position)} is past its liquidation price of ${price(position.liquidationPrice)}. It can be liquidated at any moment.`;
   const where = position.side === "long" ? "below" : "above";
   return `${Its(position)} gets liquidated at ${price(position.liquidationPrice)}. That's ${percent(position.distancePct)} ${where} the price now.`;
 }

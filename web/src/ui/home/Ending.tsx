@@ -2,13 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import liquidations from "../data/liquidations.json";
 import { PixelEdge } from "../dots/PixelEdge";
 import { lastScene } from "../flyover/scenes";
 import { World } from "../flyover/World";
 import styles from "./ending.module.css";
-
-const { wallets } = liquidations.untilNoon;
 
 /** Rings louder and softer instead of switching on and off. */
 function makeBell() {
@@ -31,7 +28,7 @@ export function Ending() {
       <div className={styles.shade} aria-hidden />
       <div className={styles.words}>
         <h2 className={`voice ${styles.title}`}>A margin call used to be a phone call.</h2>
-        <p className={styles.text}>Your broker rang before closing your trade. Perps just close it: {wallets} wallets on Phoenix, the night SOL crashed. Now your phone rings first.</p>
+        <p className={styles.text}>Your broker rang before closing your trade. An exchange on Solana knows your wallet, not your phone number. So Margin Call rings you.</p>
         <Link className={styles.go} href="/app" onPointerEnter={bell.ring} onPointerLeave={bell.hush} onFocus={bell.ring} onBlur={bell.hush}>
           Open the dashboard
         </Link>

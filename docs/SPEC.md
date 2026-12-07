@@ -1,6 +1,6 @@
 # Margin Call — build spec
 
-**One line:** your phone rings before Phoenix liquidates you. Press 1 to cut the position. You can also call it and ask
+**One line:** it watches your perps on Phoenix, and your phone rings before you get liquidated. Press 1 to cut the position. You can also call it and ask
 how you're doing.
 
 Phoenix is an on-chain perps exchange on Solana (mainnet only). Every fact below about Phoenix comes from its docs or its
