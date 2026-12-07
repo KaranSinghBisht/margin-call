@@ -1,0 +1,129 @@
+/** Turns a heard sentence into an intent. Order matters: the first rule that matches wins. */
+
+import { CUT_VERB, cutAmount, holdTime, priceTarget, type CutAmount, type PriceTarget } from "./amounts";
+import { numbersIn } from "./numbers";
+
+/** Intents that carry nothing but their name. */
+type Plain =
+  | "summary" | "pnl" | "price" | "distance" | "entry" | "size" | "funding" | "balance" | "positions" | "leverage"
+  | "stopLoss" // "do I have a stop loss?"
+  | "advice" // "should I close?", "will it go up?"
+  | "cantDo" // opening, adding, deposits: things the guard can never do
+  | "laterOrder" // "close it when it hits 80"
+  | "howToCut" // "how do I close it?"
+  | "leave" // "no", "don't touch it"
+  | "pause" // "hang on"
+  | "present" // "hello?", "yes, I'm here"
+  | "voicemail" // a machine picked up
+  | "thanks" // "okay", "cool": ends a chat, but means nothing in a ring
+  | "repeat" | "help" | "goodbye" | "unknown";
+
+export type Intent =
+  | { kind: Plain }
+  | { kind: "cut"; amount: CutAmount }
+  | { kind: "cutPreview"; amount: CutAmount }
+  | { kind: "hold"; minutes: number; capped: boolean }
+  | { kind: "whatIf"; target: PriceTarget };
+
+/** Lowercase, no apostrophes ("what's" → "whats"), single spaces. Keeps $, % and the dots and commas inside numbers. */
+export function normalize(heard: string): string {
+  return heard
+    .toLowerCase()
+    .replace(/[‘’ʼ'`]/g, "")
+    .replace(/[^a-z0-9$%.,\s]/g, " ")
+    .replace(/(?<!\d)[.,]|[.,](?!\d)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+type Rule = (text: string) => Intent | null;
+const when = (pattern: RegExp, kind: Plain): Rule => (text) => (pattern.test(text) ? { kind } : null);
+
+const QUESTION = /^((so|and|ok|okay|but|well|hey) )*(what|whats|where|wheres|when|why|how|hows|which|who|did|has|have|is|was|am|are|do i|does|can i)\b/;
+const IF = /\b(if|suppose|imagine|what happens|lets say|say it)\b/;
+const HAS_NUMBER = /\d|\b(ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\b/;
+
+/** Who or what is on the line, and requests to wait, repeat or stop. */
+const MANNERS: Rule[] = [
+  when(/\b(leave (a|your|me a) (message|name)|(after|at) the (tone|beep)|voice ?mail|mailbox|youve reached|you have reached|cant (come to|take your|get to)|(not|is un|currently un)available|person you are (calling|trying)|number you (have|are)|switched off|not reachable|record your message)\b/, "voicemail"),
+  when(/^((hi|hello|hey|yo|yes|yeah|yep|yup|yea|who is this|whos this|who is it|whos calling|speaking|im here|i am here|here|good (morning|evening|afternoon)|there|margin call)\s?)+$/, "present"),
+  when(/^(what|sorry|pardon|huh|excuse me|come again|again|one more time|repeat)( (me|please|sorry))*$/, "repeat"),
+  when(/\b(repeat (that|it)|say (that|it) again|what (did you|was that|were you)( just)?( say(ing)?)?$|didnt (hear|catch|get) (that|you|it))/, "repeat"),
+  when(/\b(hold (on|up|the line|please)|hang on|wait a (second|sec|minute|moment)|one (second|sec|moment)|(just|give me) a (second|sec|minute|moment)|let me think)\b|^(wait|hm+|um+|uh+|er+)$/, "pause"),
+  when(/\b(dont|do not|never) (you )?(cut|sell|close|exit|touch|do (it|that|anything)|trade|reduce)\b/, "leave"),
+  when(/^(no|nope|nah|cancel|stop|never ?mind|forget it|dont)( (no|nope|thanks|thank you|it|that|please|dont|stop))*$/, "leave"),
+  when(/\b(not now|not right now|not yet|ignore it|do nothing|maybe later)\b|^later$/, "leave"),
+];
+
+/** Trades, and questions that mention one. Anything unclear must not come out of here as a cut. */
+const TRADING: Rule[] = [
+  when(/\b(should i|should we|shall i|would you (do|close|sell|cut|hold|recommend)|what do you (think|suggest|recommend)|is it (a )?(good|bad|worth|smart)|(your|any) (advice|opinion|recommendation)|better to|recommend)\b/, "advice"),
+  when(/\b(will (it|\w+|the price|the market) (go|drop|fall|rise|recover|bounce|crash|dump|pump|moon|keep|come)|predict\w*|forecast|(going|gonna) (to )?(go up|go down|drop|fall|recover|bounce|crash)|(going|headed|heading) (next|tomorrow|tonight))\b/, "advice"),
+  (text) => {
+    if (!/\bstop ?loss(es)?\b|\btake ?profits?\b|\ba stop\b/.test(text)) return null;
+    return { kind: /\b(set|put|place|add|move|change|make|create|cancel|remove)\b/.test(text) && !/^do i|^have i|^did i/.test(text) ? "cantDo" : "stopLoss" };
+  },
+  when(/\b(deposit|withdraw|transfer|limit order|add (more |some )?(collateral|margin|money|funds|size|to (it|my|the))|top (it |me |up)+|open (a|an|another|up a)|buy (more|some|another|the dip)|go (long|short)|double down|average down|increase (it|my|the)|send (me|it|my))\b/, "cantDo"),
+  (text) => {
+    if (!/\bif (i|you|we|id|we were to) (just |were to )?(cut|trim|reduce|sell|sold|close|closed|exit|get out|got out)\b/.test(text)) return null;
+    return { kind: "cutPreview", amount: cutAmount(text) };
+  },
+  (text) => {
+    const later = CUT_VERB.test(text) && !QUESTION.test(text) && /\b(when|once|if|at|until|before|after|tomorrow|later|tonight)\b/.test(text);
+    return later && (HAS_NUMBER.test(text) || /\b(tomorrow|later|tonight|when|once|if)\b/.test(text)) ? { kind: "laterOrder" } : null;
+  },
+];
+
+const whatIfRules: Rule[] = [
+  (text) => {
+    const asksPrice = IF.test(text) || /^((and|so|ok|okay) )*(what|how) about\b/.test(text) || /\b(at|hits?|reaches?) \$?\d/.test(text);
+    const aboutEntry = /\b(bought|buy|got in|get in|entry|entered|opened|open|shorted|sold)\b/.test(text);
+    const target = asksPrice && !aboutEntry && !CUT_VERB.test(text.replace(/\bdumps?\b/g, "")) ? priceTarget(text) : null;
+    return target ? { kind: "whatIf", target } : null;
+  },
+];
+
+const CUTTING: Rule[] = [
+  when(/\b(how close|how far|(too|getting) close|how much room|liquidat\w*|margin called|blow(n)? up|rekt|wiped( out)?|am i safe|is it safe|are we safe|danger|at risk|how safe|how risky|safe right now)\b/, "distance"),
+  (text) => {
+    if (!CUT_VERB.test(text)) return null;
+    if (/^((so|and|ok|okay) )*(how (do|can|would) (i|you)|how to|can (i|you) (still )?)\b/.test(text) && !/^can you\b/.test(text)) return { kind: "howToCut" };
+    return QUESTION.test(text) || /\bhow much\b|\bclosed\b/.test(text) ? null : { kind: "cut", amount: cutAmount(text) };
+  },
+  (text) => {
+    const wantsHold = /\b(hold( it| off)?|leave (it|them|that)( alone| be| open)?|let it (ride|run|be)|keep it( open)?|wait it out|sit tight)\b/.test(text);
+    return wantsHold && !QUESTION.test(text) ? { kind: "hold", ...holdTime(text) } : null;
+  },
+];
+
+const ANSWERS: Rule[] = [
+  when(/\bfunding\b/, "funding"),
+  when(/\bleverag\w*\b/, "leverage"),
+  when(/\b(entry|entered|(get|got|getting|come|came) in|bought( in)?|buy in|did i (buy|sell|short|open|go)|average (price|cost)|cost basis|opened)\b/, "entry"),
+  when(/\b((what|which|list|all|my|open|how many) (are )?(my )?(open )?positions|what (am i|do i) (holding|hold|own|have)|what have i got)\b/, "positions"),
+  when(/\b(balance|equity|collateral|net worth|account (value|worth)|how much money|(in|is) my account|worth in total)\b/, "balance"),
+  when(/\b(size|how (big|large|many)|how much (\w+ )?(do i have|have i got|am i holding)|(did|is|has) (it|you|that) (close|closed|sell|sold|cut|done|go through|gone through|work))\b/, "size"),
+  when(/\b(profit\w*|loss(es)?|los(e|ing)|lost|making|made|pnl|p and l|p l|gains?|gained|up or down|in the (green|red|money)|(am i|are we|is it|was i|im|it) (still )?(up|down)|(up|down) (on|by how))\b/, "pnl"),
+  when(/\b(price|trading( at)?|whats? (\w+ )?at|wheres? (\w+ )?(at|now)|where is \w+|how much is|whats \w+ worth|quote|mark)\b/, "price"),
+  when(/\b(how am i|how(s| is| are) (it|my|we|everything|things?|the|that|this|\w+ (doing|looking|going|holding))|whats \w+ doing|status|update|overview|summary|whats (up|happening|going on|the (situation|story|damage))|check (on )?my|tell me (about|how))\b/, "summary"),
+  when(/\b(help|what can (you|i) (do|ask|say)|options|menu|choices|how does this work|what are you)\b/, "help"),
+  when(/\b(bye|goodbye|good bye|hang up|thats (all|it)|thatll be all|were done|im (done|good)|all good|nothing else|talk later|see you|good ?night)\b/, "goodbye"),
+  when(/^((ok|okay|thanks|thank you|cool|great|perfect|got it|alright|nothing|good|nice|sure|fine)\s?)+$/, "thanks"),
+];
+
+const RULES: Rule[] = [...MANNERS, ...TRADING, ...whatIfRules, ...CUTTING, ...ANSWERS];
+
+export function classify(text: string): Intent {
+  for (const rule of RULES) {
+    const intent = rule(text);
+    if (intent) return intent;
+  }
+  return { kind: "unknown" };
+}
+
+/** "One", "press two", "option 3": a key said out loud. */
+export function spokenKey(text: string): 1 | 2 | 3 | null {
+  const said = /^(?:(?:press|number|option|key|ill take|i choose) )*(one|two|three|[123])(?: please)?$/.exec(text)?.[1];
+  const value = said ? numbersIn(said)[0]?.value : undefined;
+  return value === 1 || value === 2 || value === 3 ? value : null;
+}
