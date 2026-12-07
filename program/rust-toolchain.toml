@@ -1,0 +1,4 @@
+# For the tests and the replay: Phoenix's test kit needs Rust 1.93. `cargo build-sbf` brings its own compiler.
+[toolchain]
+channel = "1.93.0"
+profile = "minimal"

@@ -1,0 +1,5 @@
+# Tests and the replay run against Phoenix's own mainnet binaries. The test kit downloads them (public data, read-only)
+# and keeps them here for 24 hours.
+[env]
+PHOENIX_MAINNET_BPF_PROGRAMS          = "1"
+PHOENIX_MAINNET_BPF_PROGRAM_CACHE_DIR = { value = "target/deploy/.cache", relative = true }

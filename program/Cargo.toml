@@ -1,0 +1,42 @@
+[workspace]
+members = ["replay", "sim"]
+
+[package]
+description  = "Margin Call guard: shrinks a Phoenix position before Phoenix liquidates it"
+edition      = "2024"
+license      = "MIT"
+name         = "margin-call-guard"
+publish      = false
+rust-version = "1.89"
+version      = "0.1.0"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+pinocchio        = "0.9.3"
+pinocchio-pubkey = "0.3.0"
+
+[dev-dependencies]
+margin-call-sim           = { path = "sim" }
+phoenix-rise-ix           = { version = "0.17.0", default-features = false, features = ["solana"] }
+phoenix-rise-litesvm-test = "0.17.0"
+solana-instruction        = { version = "3.4", default-features = false, features = ["std"] }
+solana-pubkey             = "4.2"
+
+[lints.rust.unexpected_cfgs]
+check-cfg = ['cfg(target_os, values("solana"))']
+level     = "warn"
+
+# Every byte on mainnet costs rent, so the release profile is built for size.
+[profile.release]
+codegen-units   = 1
+lto             = "fat"
+opt-level       = "s"
+overflow-checks = true
+panic           = "abort"
+strip           = true
+
+# LiteSVM interprets every instruction of Phoenix's programs, so build the dependencies fast even in tests.
+[profile.dev.package."*"]
+opt-level = 3

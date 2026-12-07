@@ -1,0 +1,16 @@
+[package]
+description  = "A real Phoenix exchange in LiteSVM, with a client for the Margin Call guard"
+edition      = "2024"
+license      = "MIT"
+name         = "margin-call-sim"
+publish      = false
+rust-version = "1.89"
+version      = "0.1.0"
+
+[dependencies]
+base64                          = "0.22"
+phoenix-rise-ix                 = { version = "0.17.0", default-features = false, features = ["solana"] }
+phoenix-rise-litesvm-test       = "0.17.0"
+solana-compute-budget-interface = "3.0"
+solana-instruction              = { version = "3.4", default-features = false, features = ["std"] }
+solana-pubkey                   = "4.2"
