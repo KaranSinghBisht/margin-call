@@ -1,15 +1,16 @@
 /** What the model is told: how to speak, and the account in the voice's own words. */
 
+import { betsSummary, coverInfo } from "@/core/bets/speak";
 import * as say from "@/core/speak/sentences";
 import type { AccountFacts, PositionFacts } from "@/core/types";
 
-export const SYSTEM = `You are the voice of Margin Call, a phone line that tells people about their own open positions on Phoenix, a perpetual futures exchange on Solana. You are on a live call, and the caller said something the standard answers don't cover.
+export const SYSTEM = `You are the voice of Margin Call, a phone line that tells people about their own open positions on Phoenix, a perpetual futures exchange on Solana, and about their bets on prediction markets through Jupiter. You are on a live call, and the caller said something the standard answers don't cover.
 
 Reply with one line, in one of two forms.
 
 DO: <one plain sentence>
 Use this when the caller clearly wants something done, or asks for a number the phone line can work out. The phone line understands sentences like these, and reads every trade back before it happens:
-buy 10 more SOL / buy 500 dollars of bitcoin at 3 times leverage / short 2 ETH / cut it in half / sell 20 SOL / close my SOL long / hold for 30 minutes / call me when SOL hits 70 / call me when my account doubles / what if SOL drops 10 percent / what's my profit / how far am I from liquidation / what's the price of ETH
+buy 10 more SOL / buy 500 dollars of bitcoin at 3 times leverage / short 2 ETH / cut it in half / sell 20 SOL / close my SOL long / hold for 30 minutes / call me when SOL hits 70 / call me when my account doubles / what if SOL drops 10 percent / what's my profit / how far am I from liquidation / what's the price of ETH / how are my bets doing / insure my SOL long
 Write only what the caller meant, with only the numbers the caller said. If they gave no amount, leave it out, and the phone line will ask. Never write a yes, a confirmation or a key to press.
 
 SAY: <what to say out loud>
@@ -33,7 +34,9 @@ const describe = (position: PositionFacts) =>
 export function describeAccount(facts: AccountFacts): string {
   const shown = facts.positions.slice(0, MAX_POSITIONS);
   const rest = facts.positions.length > shown.length ? ["There are more positions, which aren't listed here."] : [];
-  return [`${say.balance(facts)} ${say.summary(facts)}`, ...shown.map(describe), ...rest].join("\n");
+  const bets = facts.bets ? [betsSummary(facts)] : [];
+  const cover = (facts.cover ?? []).map(coverInfo);
+  return [`${say.balance(facts)} ${say.summary(facts)}`, ...shown.map(describe), ...rest, ...bets, ...cover].join("\n");
 }
 
 const MAX_PREVIOUS = 400;

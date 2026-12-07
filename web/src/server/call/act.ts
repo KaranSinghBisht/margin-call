@@ -5,6 +5,7 @@ import { MAX_HOLD_SLOTS } from "@/core/guard";
 import type { SendResult } from "../guard/chain";
 import type { ChainOutcome } from "../guard/outcome";
 import { addAlert } from "../alerts";
+import { buyCover } from "../bets/play";
 import { reportError } from "../log";
 import { actOnPlay } from "../play/play";
 import type { Services } from "../services";
@@ -36,6 +37,7 @@ export async function act(services: Services, call: OpenCall, scene: Scene, deci
   const { action, state } = decided;
   if (!scene.live) return practise(call, decided);
   if (action.kind === "alert") return rememberAlert(services, call, scene, { ...decided, action });
+  if (action.kind === "cover") return cover(services, call, scene, { ...decided, action });
   if (scene.live.play) return play(services, call, scene, { ...decided, action }, deadline);
   const started = await start(services, call, scene.live, decided, deadline);
   if ("signature" in started) {
@@ -93,14 +95,22 @@ async function rememberAlert({ store }: Services, call: OpenCall, scene: Scene, 
   return { kind: "talk", output: afterAction(scene.facts, scene.facts, action, state, saved ? undefined : "failed"), counts: scene.counts, practice: call.practice };
 }
 
-type OnPlay = Decided & { action: Exclude<Action, { kind: "alert" }> };
+/** Cover is play money only, and bought at once. */
+async function cover(services: Services, call: OpenCall, scene: Scene, { action, state, say }: Decided & { action: Extract<Action, { kind: "cover" }> }): Promise<Step> {
+  const problem = scene.live?.play ? await buyCover(services, call.user, action.cover, action.usd, "call") : "failed";
+  const settled = afterAction(scene.facts, scene.facts, action, state, problem);
+  return { kind: "talk", output: { ...settled, say: problem ? settled.say : `${say} ${settled.say}` }, counts: scene.counts, practice: call.practice };
+}
+
+type OnPlay = Decided & { action: Exclude<Action, { kind: "alert" | "cover" }> };
 
 /** Play money trades at once, so the result comes in the same breath. */
 async function play(services: Services, call: OpenCall, scene: Scene, { action, state, say }: OnPlay, deadline: number): Promise<Step> {
   const { store, now } = services;
   const { facts, problem } = await actOnPlay(services, call.user, action, "call", Math.max(100, deadline - now()));
   if (!problem) await reportOutcome(store, call.callId, 0, action.kind === "hold" ? { holdMinutes: action.minutes } : { cut: "done" });
-  const settled = afterAction(scene.facts, facts, action, state, problem);
+  // Cover was found for the account as it was. A hold doesn't change what would cover it.
+  const settled = afterAction(scene.facts, { ...facts, cover: scene.facts.cover }, action, state, problem);
   return { kind: "talk", output: { ...settled, say: problem ? settled.say : `${say} ${settled.say}` }, counts: {}, practice: call.practice };
 }
 

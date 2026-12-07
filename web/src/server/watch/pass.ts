@@ -10,6 +10,7 @@ import { ring } from "../call/place";
 import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
+import { warmCover } from "../bets/cover";
 import { allUsers, getLine, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
 import { isRefused } from "../phone/twilio";
@@ -76,6 +77,8 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
   const { account } = line.settings;
   const seen = await lookAt(services, user, account);
   const state = await stateOf(services, user);
+  // A call may be next. Its cover should be ready by then.
+  if (seen) warmCover(services.jupiter, seen.facts);
   const input = { ...(await readings(services, line, seen, state)), state, backstop: seen && dueBackstop(seen) };
   let next = stepWatch(input);
   if (next.decision.kind === "backstop" && seen) {

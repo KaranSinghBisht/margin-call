@@ -1,6 +1,7 @@
 /** Questions: which sentence answers which intent. Nothing in here can trade. */
 
 import type { Intent } from "./hear/intent";
+import { betsSummary } from "./bets/speak";
 import { resolveTarget, whatIf } from "./maths/whatIf";
 import * as say from "./speak/sentences";
 import { BUY_HELP } from "./speak/orders";
@@ -25,6 +26,8 @@ function aboutAccount(kind: Intent["kind"], { facts, scope, position }: Question
       return say.balance(facts);
     case "positions":
       return say.positionList(facts);
+    case "bets":
+      return betsSummary(facts);
     case "leverage":
       return facts.positions.length ? say.leverage(facts) : say.noPositions(facts);
     case "advice":

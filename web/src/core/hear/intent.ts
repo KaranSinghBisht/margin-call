@@ -8,6 +8,8 @@ import { type OrderAsk, orderIn } from "./orders";
 /** Intents that carry nothing but their name. */
 type Plain =
   | "summary" | "pnl" | "price" | "distance" | "entry" | "size" | "funding" | "balance" | "positions" | "leverage"
+  | "bets" // "how are my bets doing?"
+  | "cover" // "hedge it", "can you insure me?"
   | "stopLoss" // "do I have a stop loss?"
   | "advice" // "should I close?", "will it go up?"
   | "cantDo" // deposits, stop losses: things nobody can do by phone
@@ -80,6 +82,7 @@ const PRESENT: Record<string, string> = { bought: "buy", added: "add", doubled: 
 
 /** Trades, and questions that mention one. Anything unclear must not come out of here as a cut. */
 const TRADING: Rule[] = [
+  when(/\b(insur\w*|hedg\w*|cover (me|it|this|that|my( \w+)? (long|short|position))|protect (me|it|my)( \w+)?( (long|short|position))?)\b/, "cover"),
   (text) => {
     const ask = alertIn(text);
     return ask === undefined ? null : { kind: "alert", ask };
@@ -125,6 +128,7 @@ const CUTTING: Rule[] = [
 ];
 
 const ANSWERS: Rule[] = [
+  when(/\b(bets?|betting|wagers?|predictions?|prediction markets?|polymarket|jupiter predict\w*)\b/, "bets"),
   when(/\bfunding\b/, "funding"),
   when(/\bleverag\w*\b/, "leverage"),
   when(/\b(entry|entered|(get|got|getting|come|came) in|bought( in)?|buy in|did i (buy|sell|short|open|go)|average (price|cost)|cost basis|opened)\b/, "entry"),

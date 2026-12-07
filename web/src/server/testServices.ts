@@ -5,6 +5,9 @@ import { vi } from "vitest";
 import { signedSize, type AccountFacts, type PositionFacts, type Quote } from "@/core";
 import type { Guard, MarketAccounts } from "@/core/guard";
 import { account, solLong } from "@/core/testFacts";
+import type { PriceMarket } from "@/core/bets/cover";
+import type { Jupiter } from "./bets/jupiter";
+import type { JupMarket, JupPosition } from "./bets/schema";
 import { pickedUp } from "./call/open";
 import { settled } from "./call/result";
 import { callStatus } from "./call/status";
@@ -53,6 +56,22 @@ export interface World {
   rpcDown: boolean;
   /** Runs when a transaction has been sent, for example to shrink the position. */
   onSent: () => void;
+  /** Jupiter's price markets, the markets by id, and the wallet's real bets. */
+  priceMarkets: PriceMarket[];
+  markets: Record<string, JupMarket>;
+  bets: JupPosition[];
+}
+
+function fakeJupiter(world: World) {
+  return {
+    positions: vi.fn<Jupiter["positions"]>(async () => world.bets),
+    market: vi.fn<Jupiter["market"]>(async (id) => {
+      const found = world.markets[id];
+      if (!found) throw new Error("no such market");
+      return found;
+    }),
+    priceMarkets: vi.fn<Jupiter["priceMarkets"]>(async (asset) => world.priceMarkets.filter((market) => market.event.includes(asset))),
+  };
 }
 
 const market = { assetId: 0, orderbook: KEY, splines: KEY, perpAssetMap: KEY, globalTraderIndex: [KEY], activeTraderBuffer: [KEY] } satisfies MarketAccounts;
@@ -91,13 +110,14 @@ function fakeGuard(world: World) {
 
 export function testServices(change: Partial<World> = {}) {
   let time = START;
-  const world: World = { positions: [solLong], quotes: [SOL, BTC], guard: GUARD, slot: 1000n, send: () => ({ sent: true, signature: "signature" }), outcome: { kind: "done" }, phoenixDown: false, rpcDown: false, onSent: () => undefined, ...change };
+  const world: World = { positions: [solLong], quotes: [SOL, BTC], guard: GUARD, slot: 1000n, send: () => ({ sent: true, signature: "signature" }), outcome: { kind: "done" }, phoenixDown: false, rpcDown: false, onSent: () => undefined, priceMarkets: [], markets: {}, bets: [], ...change };
   const now = () => time;
   const advance = (ms: number) => void (time += ms);
   const store = memoryStore(now);
   const dialled: OutgoingCall[] = [];
   const work: (() => Promise<void>)[] = [];
   const guard = fakeGuard(world);
+  const jupiter = fakeJupiter(world);
   const placeCall = vi.fn(async (call: OutgoingCall) => void dialled.push(call));
   const model = { answer: vi.fn(async (): Promise<Thought | null> => null) };
   const services = {
@@ -116,6 +136,7 @@ export function testServices(change: Partial<World> = {}) {
       }),
       marketAccounts: vi.fn(async () => market),
     },
+    jupiter,
     guard,
     model,
     desk: { baseUrl: SITE, twilio: { placeCall, number: "+15550001111", authToken: TOKEN }, tokens: sealer("a token secret that is long enough"), vault: phoneVault("a phone secret that is long enough"), voice: null, liveVoice: null as string | null },
@@ -135,7 +156,7 @@ export function testServices(change: Partial<World> = {}) {
     await connectLine(store, wallet, line);
     return line;
   };
-  return { services, world, dialled, guard, model, placeCall, advance, finishWork, connect };
+  return { services, world, dialled, guard, model, placeCall, advance, finishWork, connect, jupiter };
 }
 
 const HANDLERS = { voice: pickedUp, turn: answered, result: settled, status: callStatus, code: takeCode, after: afterLive };

@@ -35,6 +35,7 @@ export function preview({ position, size, bps }: CutPlan): string {
 }
 
 export function doing(action: Action, position: PositionFacts | null): string {
+  if (action.kind === "cover") return "Okay. Buying the cover now.";
   if (action.kind !== "cut" || !position) return "Okay.";
   if (action.bps >= 10_000) return `Okay. Closing ${its(position)} now.`;
   if (action.bps === 5000) return `Okay. Cutting ${its(position)} in half now.`;

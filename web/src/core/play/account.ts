@@ -1,5 +1,6 @@
 /** A play-money account at Phoenix's live prices. Pure: every change returns a new account. */
 
+import type { BetResult, PlayBet } from "../bets/wallet";
 import type { AccountFacts, PositionFacts, Quote, Side } from "../types";
 import { distancePct, liquidationPrice, mostToAdd, signOf, toLots } from "./margin";
 
@@ -35,6 +36,11 @@ export interface PlayAccount {
   pretendPct: number;
   /** The play guard leaves the account alone until then. */
   holdUntil: number;
+  /** Play money for prediction markets, apart from the margin. Missing on accounts from before bets. */
+  betCashUsd?: number;
+  bets?: PlayBet[];
+  /** The latest bets that were decided, newest first. */
+  betResults?: BetResult[];
 }
 
 export const newPlayAccount = (): PlayAccount => ({ cashUsd: START_USD, positions: {}, trades: [], pretendPct: 0, holdUntil: 0 });

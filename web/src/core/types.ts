@@ -1,5 +1,7 @@
 /** Account facts and call types from SPEC section 3. Pure data: no I/O anywhere in `core`. */
 
+import type { BetFacts, Cover } from "./bets/types";
+
 export interface PositionFacts {
   symbol: string;
   /** How to say the market's name out loud. */
@@ -54,6 +56,10 @@ export interface AccountFacts {
   positions: PositionFacts[];
   /** What can be bought or shorted by voice. Missing where the voice can only make positions smaller. */
   markets?: Quote[];
+  /** Prediction-market bets, open ones first. Missing where they couldn't be read. */
+  bets?: BetFacts[];
+  /** A bet that would cover each position in danger, where one was found. */
+  cover?: Cover[];
 }
 
 export type Side = PositionFacts["side"];
@@ -70,7 +76,9 @@ export type Action =
   /** Opens a position or adds to one. `price` is the one that was read out. Only where `AccountFacts.markets` has it. */
   | { kind: "add"; symbol: string; side: Side; size: number; price: number }
   | { kind: "alert"; rule: AlertRule }
-  | { kind: "hold"; minutes: number };
+  | { kind: "hold"; minutes: number }
+  /** Buys a bet that pays if the price gets to `cover.level`. Play money only. */
+  | { kind: "cover"; cover: Cover; usd: number };
 
 export interface CallState {
   mode: "ring" | "ask";

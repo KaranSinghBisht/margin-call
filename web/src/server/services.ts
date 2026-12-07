@@ -9,6 +9,7 @@ import { deriveKey, sealer, type Sealer } from "./crypto/seal";
 import { guardClient, type GuardClient } from "./guard/chain";
 import { operatorFrom } from "./guard/operator";
 import { KnownError, reportError } from "./log";
+import { jupiterReader, type Jupiter } from "./bets/jupiter";
 import { claudeModel, type Model } from "./model/claude";
 import { twilioPhone, type Phone } from "./phone/twilio";
 import { phoenixReader, type Phoenix } from "./phoenix/reader";
@@ -35,6 +36,8 @@ export interface Services {
   later: (work: () => Promise<void>) => void;
   store: Store;
   phoenix: Phoenix;
+  /** Prediction markets: anyone's bets, and the markets they're on. */
+  jupiter: Jupiter;
   /** Null without GUARD_PROGRAM_ID, OPERATOR_SECRET_KEY and SOLANA_RPC_URL. Nothing can trade then. */
   guard: GuardClient | null;
   model: Model | null;
@@ -76,6 +79,7 @@ async function build(): Promise<Services> {
     later: (work) => after(() => work().catch((error: unknown) => reportError("work after a response", error))),
     store,
     phoenix: phoenixReader(config.phoenixUrl, Date.now),
+    jupiter: jupiterReader(config.jupiter),
     guard: await guardFrom(config.guard),
     // Without shared storage there is no daily limit to keep, so no model either.
     model: config.model && (config.upstash || !config.serverless) ? claudeModel(config.model, store) : null,

@@ -52,8 +52,11 @@ export const forgetPlay = (store: Services["store"], user: string) => store.dele
 
 export const seePlay = (services: Needed, user: string, timeoutMs?: number): Promise<SeenPlay> => update(services, user, () => null, timeoutMs);
 
+/** Any other change to a play account, such as its bets. `change` returns null when it isn't possible. */
+export const changePlay = (services: Needed, user: string, change: (account: PlayAccount) => PlayAccount | null) => update(services, user, (account) => change(account));
+
 export type Played = { facts: AccountFacts; problem?: ActionProblem };
-type PlayAction = Exclude<Action, { kind: "alert" }>;
+type PlayAction = Exclude<Action, { kind: "alert" | "cover" }>;
 
 /** Carries out what someone decided, at the price of this moment. */
 export async function actOnPlay(services: Needed, user: string, action: PlayAction, by: TradedBy, timeoutMs?: number): Promise<Played> {

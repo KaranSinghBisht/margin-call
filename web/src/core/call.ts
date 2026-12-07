@@ -1,6 +1,7 @@
 /** The call, as a pure state machine. Same facts, state and input always give the same answer. */
 
 import { answerQuestion } from "./answers";
+import { afterCover, afterHold, offerCover } from "./bets/offer";
 import { afterBuying, answerHowMuch, openAlert, performOrder, proposeOrder, repeatOrder, setAlert } from "./buying";
 import type { CutAmount } from "./hear/amounts";
 import { classify, normalize, spokenKey, type Intent } from "./hear/intent";
@@ -61,9 +62,10 @@ export function afterAction(
   const finish = (text: string, end = false) =>
     reply(state, { say: end ? text : `${text} ${say.ANYTHING_ELSE}`, state: { mode: "ask", misses: 1, warning: undefined }, end });
   if (action.kind === "add" || action.kind === "alert") return finish(afterBuying(after, action, problem !== undefined));
+  if (action.kind === "cover") return finish(afterCover(action.cover, action.usd, problem !== undefined));
   if (problem === "stale" && after) return finish(trade.guardActedFirst(held(after, action.kind === "cut" ? action.symbol : state.focus), action.kind));
   // Only promise to leave it alone when the guard is certainly paused.
-  if (action.kind === "hold") return finish(problem === "unsure" ? trade.HOLD_UNSURE : problem ? trade.HOLD_FAILED : trade.holding(action.minutes));
+  if (action.kind === "hold") return problem ? finish(problem === "unsure" ? trade.HOLD_UNSURE : trade.HOLD_FAILED) : afterHold(after, action.minutes, state);
   if (problem === "failed") return finish(trade.FAILED);
   if (problem === "moved") return finish(trade.MOVED_AWAY);
   if (problem === "closed") return finish(trade.ALREADY_CLOSED);
@@ -241,7 +243,7 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
 
 /** Intents that mean the same whichever market is mentioned. */
 const ABOUT_NOBODY = new Set<Intent["kind"]>([
-  "balance", "positions", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
+  "balance", "positions", "bets", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
 ]);
 
 function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, text = ""): TurnOutput {
@@ -250,6 +252,7 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   // A ring stays about the position it rang for, so the keys can't slide onto another market.
   const state = turn.state.mode === "ask" && named ? { ...turn.state, focus: named.symbol } : turn.state;
   const tell = (sentence: string) => reply(state, { say: `${sentence} ${nextPrompt(state, facts, position)}` });
+  if (intent.kind === "cover") return offerCover({ ...turn, state }, position);
   // Opening and adding only work where the account has markets to buy, which was handled before.
   const answer = answerQuestion(intent.kind === "order" ? { kind: "cantDo" } : intent, { facts, scope, position, named: named !== null });
   if (answer) return tell(answer);

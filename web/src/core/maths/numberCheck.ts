@@ -30,7 +30,12 @@ function factValues(facts: AccountFacts): number[] {
     position.distancePct,
     position.fundingUsd,
   ]);
-  return [...account, ...positions].filter((value): value is number => value !== null && Number.isFinite(value));
+  // Titles of bets carry numbers too: "Solana dips to $50 in 2026".
+  const inTitle = (spoken: string) => numbersIn(spoken).map(({ value }) => value);
+  const bets = (facts.bets ?? []).flatMap((bet) => [bet.contracts, bet.costUsd, bet.valueUsd, bet.pnlUsd, bet.payoutUsd, bet.price, bet.avgPrice, ...inTitle(bet.spoken)]);
+  const cover = (facts.cover ?? []).flatMap((one) => [one.level, one.price, ...inTitle(one.spoken)]);
+  const counts = facts.bets ? [facts.bets.length] : [];
+  return [...account, ...positions, ...bets, ...cover, ...counts].filter((value): value is number => value !== null && Number.isFinite(value));
 }
 
 /** The value itself and every rounding a listener would accept as the same number. */
