@@ -38,6 +38,8 @@ export interface ResultTicket extends Ticket {
   state: CallState;
   action: Action;
   signature: string;
+  /** The trader account that the transaction is about. */
+  account: number;
   /** The position as it was before a cut. */
   before: PositionFacts | null;
 }

@@ -46,8 +46,12 @@ export interface CallState {
   /** A spoken trade that has been read back and is waiting for a clear yes. */
   pending: Action | null;
   turns: number;
-  /** Silent turns in a row. */
+  /** Silent turns in a row. Below zero while we wait for someone to come to the phone. */
   misses: number;
+  /** The position that this call warns about, until it has been dealt with. Set in both modes. */
+  warning?: string;
+  /** A practice warning isn't real, so voicemail and call screeners mustn't hear it as one. */
+  practice?: boolean;
 }
 
 /**

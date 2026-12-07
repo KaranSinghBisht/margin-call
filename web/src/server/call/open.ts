@@ -43,5 +43,6 @@ async function open(services: Services, { ticket, desk, deadline }: Webhook<"voi
   const symbol = ticket.symbol ?? danger?.symbol;
   const { scope, callLinePct } = (symbol && scopes[symbol]) || { scope: "none" as const };
   const opening = symbol ? openCall(facts, "ring", symbol, scope, callLinePct) : openCall(facts, "ask");
-  return reply(desk, now(), ticket, ticket.practice ? { ...opening, say: `${PRACTICE} ${opening.say}` } : opening, counts);
+  if (!ticket.practice) return reply(desk, now(), ticket, opening, counts);
+  return reply(desk, now(), ticket, { ...opening, say: `${PRACTICE} ${opening.say}`, state: { ...opening.state, practice: true } }, counts);
 }

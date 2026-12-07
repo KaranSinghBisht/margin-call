@@ -25,11 +25,21 @@ export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: s
   if (mode === "ask") return reply(state, { say: say.askOpening(facts), end: facts.positions.length === 0 });
   const position = held(facts, state.focus);
   if (!position) return reply(state, { say: say.ringWithoutPosition(facts), state: { mode: "ask", focus: nearest }, end: nearest === null });
+  state.warning = position.symbol;
   if (scope === "danger" && callLinePct !== undefined && !inside(position, callLinePct)) {
     return reply(state, { say: say.earlyOpening(position, callLinePct), state: { mode: "ask" } });
   }
   // Without a guard the opening doesn't offer the keys, so the rest is an ordinary call.
   return reply(state, { say: say.ringOpening(position, scope), state: { mode: scope === "none" ? "ask" : "ring" } });
+}
+
+/** Says from the start what the call is about, for someone who has only just come to the phone. */
+function startOver(turn: TurnInput, misses = 0): TurnOutput {
+  const { state, facts, scopes } = turn;
+  const { warning } = state;
+  const { scope, callLinePct } = (warning && scopes?.[warning]) || turn;
+  const opening = warning ? openCall(facts, "ring", warning, scope, callLinePct) : openCall(facts, "ask");
+  return { ...opening, state: { ...state, ...opening.state, turns: state.turns, misses } };
 }
 
 /** Handles one key press, sentence or silence. */
@@ -52,14 +62,14 @@ export function afterAction(
 ): TurnOutput {
   // One silent turn after this ends the call, because the job is done.
   const finish = (text: string, end = false) =>
-    reply(state, { say: end ? text : `${text} ${say.ANYTHING_ELSE}`, state: { mode: "ask", misses: 1 }, end });
+    reply(state, { say: end ? text : `${text} ${say.ANYTHING_ELSE}`, state: { mode: "ask", misses: 1, warning: undefined }, end });
+  if (problem === "stale" && after) return finish(trade.guardActedFirst(held(after, action.kind === "cut" ? action.symbol : state.focus), action.kind));
   // Only promise to leave it alone when the guard is certainly paused.
   if (action.kind === "hold") return finish(problem === "unsure" ? trade.HOLD_UNSURE : problem ? trade.HOLD_FAILED : trade.holding(action.minutes));
   if (problem === "failed") return finish(trade.FAILED);
   if (problem === "moved") return finish(trade.MOVED_AWAY);
   if (problem === "closed") return finish(trade.ALREADY_CLOSED);
   if (problem === "lagging") return finish(trade.DONE_NO_NUMBERS);
-  if (problem === "stale" && after) return finish(trade.guardActedFirst(held(after, action.symbol)));
   const was = held(before, action.symbol);
   const now = after && held(after, action.symbol);
   if (problem || !after || !was || (now && now.size >= was.size)) return finish(trade.UNSURE, true);
@@ -73,8 +83,7 @@ export function outOfTime(output: TurnOutput): TurnOutput {
   if (output.state.pending) {
     return { ...output, say: `${say.NO_TIME_TO_CONFIRM} ${say.OUT_OF_TIME}`, state: { ...output.state, pending: null }, end: true };
   }
-  const last = [say.ANYTHING_ELSE, say.CHOICES, trade.OFFER_HOLD].reduce((text, prompt) => text.replace(prompt, ""), output.say);
-  return { ...output, say: `${last.trim()} ${say.OUT_OF_TIME}`, end: true };
+  return { ...output, say: `${say.withoutPrompts(output.say.replace(trade.OFFER_HOLD, ""))} ${say.OUT_OF_TIME}`.trim(), end: true };
 }
 
 /** Answers one typed question, without a call around it. It never trades. `say` is null when the rules have no answer. */
@@ -98,8 +107,8 @@ function nextPrompt(state: CallState, facts: AccountFacts, about: PositionFacts 
   return about === ringing ? say.CHOICES : say.choicesFor(ringing);
 }
 
-/** Voicemail, switchboards and call screeners say these too, at any point in a call. */
-const MAYBE_A_MACHINE = new Set<Intent["kind"]>(["unknown", "present", "voicemail", "pause", "hold"]);
+/** Voicemail, switchboards and call screeners say these too, at any point in a call: "Thank you. Goodbye." */
+const MAYBE_A_MACHINE = new Set<Intent["kind"]>(["unknown", "present", "voicemail", "screener", "pause", "hold", "goodbye", "thanks", "repeat", "help"]);
 
 /** True when a person certainly took part. If in doubt it's false, because a second call does less harm than silence. */
 export function tookPart({ heard, digits }: Pick<TurnInput, "heard" | "digits">): boolean {
@@ -136,6 +145,7 @@ function silence(turn: TurnInput): TurnOutput {
   const { state, facts } = turn;
   const misses = state.misses + 1;
   const ring = state.mode === "ring";
+  if (state.misses < 0 && !state.pending) return startOver(turn, misses);
   if (misses >= 2) return reply(state, { say: ring ? say.HEARD_NOTHING : say.BYE, state: { misses }, end: true });
   const prompt = ring ? nextPrompt(state, facts, held(facts, state.focus)) : say.ASK_ANYTHING;
   return reply(state, { say: `${state.pending ? say.NOTHING_CHANGED : say.STILL_THERE} ${prompt}`, state: { misses } });
@@ -156,8 +166,10 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
     case "cut":
     case "hold":
       return spoken(turn, text);
-    case "goodbye":
-      return reply(state, { say: `Okay. ${say.NOTHING_CHANGED} Bye.`, end: true });
+    case "goodbye": {
+      const ringing = state.mode === "ring" ? held(facts, state.focus) : null;
+      return ringing ? leaveIt(turn, ringing, true) : reply(state, { say: `Okay. ${say.NOTHING_CHANGED} Bye.`, end: true });
+    }
     case "leave":
     case "pause":
       return unchanged(`Okay. ${say.NOTHING_CHANGED}`);
@@ -165,6 +177,7 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
     case "thanks":
     case "present":
     case "voicemail":
+    case "screener":
       return unchanged(trade.NOT_A_CLEAR_YES);
     default: {
       const answered = spoken(turn, text);
@@ -198,7 +211,7 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
 
 /** Intents that mean the same whichever market is mentioned. */
 const ABOUT_NOBODY = new Set<Intent["kind"]>([
-  "balance", "positions", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "goodbye", "thanks", "advice", "cantDo", "unknown",
+  "balance", "positions", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "unknown",
 ]);
 
 function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, text = ""): TurnOutput {
@@ -209,8 +222,10 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   const tell = (sentence: string) => reply(state, { say: `${sentence} ${nextPrompt(state, facts, position)}` });
   const answer = answerQuestion(intent, { facts, scope, position, named: named !== null });
   if (answer) return tell(answer);
+  // While we wait to be put through, this is either the machine again or someone who hasn't heard what it's about.
+  if (state.misses < 0 && (intent.kind === "unknown" || intent.kind === "thanks")) return startOver(turn, state.misses);
   if (intent.kind === "unknown") return { ...tell(say.DIDNT_CATCH), needsModel: true };
-  const manners = mind({ ...turn, state }, intent.kind, position);
+  const manners = mind({ ...turn, state }, intent.kind);
   if (manners) return manners;
   if (intent.kind === "hold") return propose(turn, { kind: "hold", minutes: intent.minutes }, intent.capped ? trade.HOLD_LIMIT : "");
   if (!position) return tell(say.noPositions(facts));
@@ -220,10 +235,14 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   return propose(turn, { kind: "cut", symbol: position.symbol, bps: plan(position, intent.amount).bps }, everything ? trade.ONE_AT_A_TIME : "");
 }
 
-/** Greetings, pauses, repeats and goodbyes. */
-function mind(turn: TurnInput, kind: Intent["kind"], position: PositionFacts | null): TurnOutput | null {
+/** "Hello?" in the middle of a call is someone new on the line. "Yes" isn't. */
+const justArrived = ({ heard }: TurnInput) => /\b(hello|hi|hey|who|whos)\b/.test(normalize(heard ?? ""));
+
+/** Greetings, pauses, repeats, goodbyes and machines. */
+function mind(turn: TurnInput, kind: Intent["kind"]): TurnOutput | null {
   const { state, facts, scope } = turn;
   const ringing = state.mode === "ring" ? held(facts, state.focus) : null;
+  const warned = state.practice ? null : held(facts, state.warning ?? null);
   switch (kind) {
     case "goodbye":
     case "leave":
@@ -231,15 +250,16 @@ function mind(turn: TurnInput, kind: Intent["kind"], position: PositionFacts | n
     case "thanks":
       return ringing ? reply(state, { say: say.CHOICES }) : reply(state, { say: `Okay. ${say.BYE}`, end: true });
     case "pause":
-      return reply(state, { say: say.PAUSED });
+      return reply(state, { say: say.PAUSED, state: { misses: Math.min(-1, state.misses) } });
     case "present":
-      if (ringing) return reply(state, { say: say.ringOpening(ringing, scope) });
-      return reply(state, { say: state.turns <= 1 ? say.askOpening(facts) : say.GO_AHEAD });
+      return ringing || state.turns <= 1 || state.misses < 0 || (state.warning && justArrived(turn)) ? startOver(turn) : reply(state, { say: say.GO_AHEAD });
+    case "screener":
+      return reply(state, { say: say.putMeThrough(warned), state: { misses: -2 } });
     case "repeat":
       return reply(state, { say: ringing ? say.ringOpening(ringing, scope) : `${say.summary(facts)} ${say.ANYTHING_ELSE}` });
     case "voicemail":
-      if (state.turns > 1) return { ...reply(state, { say: `${say.DIDNT_CATCH} ${nextPrompt(state, facts)}` }), needsModel: true };
-      return reply(state, { say: say.voicemail(ringing ?? (state.mode === "ring" ? position : null)), end: true });
+      if (state.turns > 1 && state.misses >= 0) return { ...reply(state, { say: `${say.DIDNT_CATCH} ${nextPrompt(state, facts)}` }), needsModel: true };
+      return reply(state, { say: say.voicemail(warned), end: true });
     default:
       return null;
   }

@@ -39,5 +39,5 @@ export function reply(desk: PhoneDesk, now: number, ticket: Ticket, output: Turn
   const { say, state, end } = outOfHops(ticket) ? outOfTime(output) : output;
   const voice = voiceIn(language, desk.voice);
   if (end) return sayAndHangUp(say, voice);
-  return listen(say, voice, link(desk, "turn", { callId, wallet, since, language, practice, hop: hop + 1, nonce: newId(), state, counts }, now));
+  return listen(say, voice, link(desk, "turn", { callId, wallet, since, language, practice, hop: hop + 1, nonce: newId(), state, counts }, now), state.misses < 0);
 }

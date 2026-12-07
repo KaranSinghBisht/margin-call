@@ -185,13 +185,62 @@ describe("the watcher", () => {
     expect((await watchPass(test.services)).rang).toBe(1);
   });
 
-  it("stops at 40 warning calls a day for one phone", async () => {
-    const { services, dialled, advance } = await ringing();
-    for (let pass = 0; pass < 23 * 60; pass++) {
-      advance(MINUTE);
-      await watchPass(services);
+  it("stops at 30 warning calls a day for one phone, but keeps more for when it gets much worse", async () => {
+    const { services, world, dialled, advance } = await ringing();
+    const minutes = async (count: number) => {
+      for (let pass = 0; pass < count; pass++) {
+        advance(MINUTE);
+        await watchPass(services);
+      }
+    };
+    await minutes(18 * 60);
+    expect(dialled).toHaveLength(30);
+    world.positions = [{ ...solLong, distancePct: 3.9 }];
+    await minutes(60);
+    expect(dialled).toHaveLength(30);
+    world.positions = [{ ...solLong, distancePct: 2.5 }];
+    await minutes(10);
+    expect(dialled).toHaveLength(33);
+  });
+
+  it("stays on the line for a call screener, and warns the person it puts on", async () => {
+    for (const guard of [undefined, null]) {
+      const { someone } = await ringing(guard === null ? { guard } : {});
+      await someone.pickUp();
+      const asked = await someone.say("Hi, if you record your name and reason for calling, I'll see if this person is available.");
+      expect(asked).toMatch(/^It's Margin Call\. Your Sol long is .* from liquidation\. Please put me through\.$/);
+      await someone.say("Thanks. Please stay on the line.");
+      expect(await someone.silence()).toMatch(/^It's Margin Call\. Your Sol long is/);
+      expect(await someone.say("Hello?")).toMatch(/^It's Margin Call\. Your Sol long is/);
     }
-    expect(dialled).toHaveLength(40);
+  });
+
+  it("leaves the warning itself on voicemail, also without a guard", async () => {
+    const { someone } = await ringing({ guard: null });
+    await someone.pickUp();
+    expect(await someone.say("Please leave a message after the tone")).toMatch(/Your Sol long is .* from liquidation\. I'll try you again\./);
+    expect(someone.next).toBeNull();
+  });
+
+  it("rings again after a machine that says thank you and goodbye", async () => {
+    const { services, dialled, advance, someone } = await ringing();
+    await someone.pickUp();
+    await someone.say("Thank you for calling. Goodbye.");
+    await someone.hangUp();
+    await watchPass(services);
+    advance(MINUTE);
+    await watchPass(services);
+    expect(dialled).toHaveLength(2);
+  });
+
+  it("gives someone who is still thinking a minute before the backstop", async () => {
+    const { services, world, guard, advance, someone } = await ringing();
+    await someone.pickUp();
+    await someone.say("hang on, let me think");
+    world.positions = [critical];
+    advance(40_000);
+    await watchPass(services);
+    expect(guard.backstop).not.toHaveBeenCalled();
   });
 
   it("uses the phone's line when it's further out than the guard's, without offering keys yet", async () => {
@@ -239,6 +288,15 @@ describe("the watcher", () => {
 });
 
 describe("other calls", () => {
+  it("never leaves a practice warning on a machine", async () => {
+    const { services, dialled, connect } = testServices({ positions: null });
+    await ringPractice(services, WALLET, await connect());
+    const someone = person(services, dialled[0]);
+    await someone.pickUp();
+    expect(await someone.say("Please say your name and why you're calling")).toBe("It's Margin Call. You asked for this call. Please put me through.");
+    expect(await someone.say("They're not available. Please leave a message.")).not.toContain("liquidation");
+  });
+
   it("practises the whole night without trading", async () => {
     const { services, guard, dialled, connect } = testServices({ positions: null });
     await ringPractice(services, WALLET, await connect());

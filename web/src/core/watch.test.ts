@@ -5,25 +5,31 @@ import type { CallReport, Danger, WatchInput, WatchState } from "./watch";
 const T = 1_796_300_000_000;
 const sol = (distancePct: number): Danger => ({ symbol: "SOL", distancePct, account: 0 });
 const eth = (distancePct: number): Danger => ({ symbol: "ETH (isolated 1)", distancePct, account: 1 });
-const near = (distancePct: number) => ({ nearestPct: distancePct, dangers: distancePct <= 5 ? [sol(distancePct)] : [] });
+/** What a pass sees. Anything inside 5% is in danger, closest first. */
+const sees = (...positions: Danger[]) => ({
+  distances: Object.fromEntries([...positions].reverse().map(({ account, distancePct }) => [account, distancePct])),
+  dangers: positions.filter(({ distancePct }) => distancePct <= 5),
+});
+const near = (distancePct: number) => sees(sol(distancePct));
+const quiet = (pct: number | null, until = T + QUIET_MS): WatchState => ({ phase: "quiet", told: { 0: { pct, until } } });
 const step = (state: WatchState, change: Partial<WatchInput> = {}) =>
   stepWatch({ state, now: T, ...near(4.9), call: null, backstop: null, ...change });
 
-const ringing = (tries = 1): WatchState => ({ phase: "ringing", callId: "call", tries, placedAt: T, symbol: "SOL", account: 0 });
-const report = (change: Partial<CallReport> = {}): CallReport => ({ answeredAt: T + 5_000, engaged: true, outcome: null, endedAt: null, ...change });
+const ringing = (tries = 1) => ({ phase: "ringing" as const, callId: "call", tries, placedAt: T, symbol: "SOL", account: 0, told: {} });
+const report = (change: Partial<CallReport> = {}): CallReport => ({ answeredAt: T + 5_000, talking: true, engaged: true, outcome: null, endedAt: null, ...change });
 const ended = (change: Partial<CallReport> = {}) => report({ endedAt: T + 40_000, ...change });
 const NOTHING = { kind: "none" };
 
 describe("ringing", () => {
   it("rings once when a position enters the call line", () => {
     const first = step(IDLE);
-    expect(first).toEqual({ state: { ...ringing(), callId: "" }, decision: { kind: "ring", symbol: "SOL", tries: 1 } });
+    expect(first).toEqual({ state: { ...ringing(), callId: "" }, decision: { kind: "ring", symbol: "SOL", tries: 1, urgent: true } });
     expect(step(first.state, { now: T + 15_000 }).decision).toEqual(NOTHING);
   });
 
   it("stays quiet while nothing is in danger", () => {
     expect(step(IDLE, near(8))).toEqual({ state: IDLE, decision: NOTHING });
-    expect(step(IDLE, { nearestPct: null, dangers: [] })).toEqual({ state: IDLE, decision: NOTHING });
+    expect(step(IDLE, sees())).toEqual({ state: IDLE, decision: NOTHING });
   });
 });
 
@@ -34,14 +40,14 @@ describe("a missed call", () => {
     ["no report ever came", { call: null, now: T + RING_TIMEOUT_MS + 1 }],
   ])("rings again after 60 seconds: %s", (_, change) => {
     const missed = step(ringing(), change);
-    expect(missed).toEqual({ state: { phase: "missed", tries: 1, ringAgainAt: change.now + RETRY_AFTER_MS }, decision: NOTHING });
+    expect(missed).toEqual({ state: { phase: "missed", tries: 1, ringAgainAt: change.now + RETRY_AFTER_MS, told: {} }, decision: NOTHING });
     expect(step(missed.state, { now: change.now + RETRY_AFTER_MS - 1 }).decision).toEqual(NOTHING);
-    expect(step(missed.state, { now: change.now + RETRY_AFTER_MS }).decision).toEqual({ kind: "ring", symbol: "SOL", tries: 2 });
+    expect(step(missed.state, { now: change.now + RETRY_AFTER_MS }).decision).toMatchObject({ kind: "ring", symbol: "SOL", tries: 2 });
   });
 
   it("gives up after three tries and goes quiet", () => {
     const state = step(ringing(3), { call: ended({ engaged: false }) }).state;
-    expect(state).toEqual({ phase: "quiet", until: T + QUIET_MS, baselinePct: 4.9, known: [0] });
+    expect(state).toEqual(quiet(4.9));
     expect(step(state, { now: T + QUIET_MS - 1 }).decision).toEqual(NOTHING);
     expect(step(state, { now: T + QUIET_MS }).decision).toMatchObject({ kind: "ring", tries: 1 });
   });
@@ -59,7 +65,7 @@ describe("after a finished call", () => {
   it.each(["acted", "held", null] as const)("is quiet for 30 minutes: %s", (outcome) => {
     const { state, decision } = step(ringing(), { call: ended({ outcome }) });
     expect(decision).toEqual(NOTHING);
-    expect(state).toEqual({ phase: "quiet", until: T + QUIET_MS, baselinePct: 4.9, known: [0] });
+    expect(state).toEqual(quiet(4.9));
     expect(step(state, { ...near(4), now: T + 60_000 }).decision).toEqual(NOTHING);
     expect(step(state, { now: T + QUIET_MS }).decision).toMatchObject({ kind: "ring" });
   });
@@ -71,8 +77,8 @@ describe("after a finished call", () => {
 
   it("keeps a longer hold for as long as it promised", () => {
     const until = (holdMinutes: number) => step(ringing(), { call: ended({ outcome: "held", holdMinutes }) }).state;
-    expect(until(60)).toMatchObject({ phase: "quiet", until: T + 60 * 60_000 });
-    expect(until(10)).toMatchObject({ phase: "quiet", until: T + QUIET_MS });
+    expect(until(60)).toEqual(quiet(4.9, T + 60 * 60_000));
+    expect(until(10)).toEqual(quiet(4.9));
   });
 
   it("rings early once the distance falls by another third", () => {
@@ -83,7 +89,7 @@ describe("after a finished call", () => {
 
   it("measures from where the cut left it, even outside the call line", () => {
     const { state } = step(ringing(), { call: ended({ outcome: "acted" }), ...near(13) });
-    expect(state).toMatchObject({ baselinePct: 13 });
+    expect(state).toEqual(quiet(13));
     expect(step(state, { ...near(4.9), now: T + 60_000 }).decision).toMatchObject({ kind: "ring" });
     const justOutside = step(ringing(), { call: ended({ outcome: "acted" }), ...near(5.5) }).state;
     expect(step(justOutside, { ...near(4.9), now: T + 60_000 }).decision).toEqual(NOTHING);
@@ -111,65 +117,111 @@ describe("after a finished call", () => {
 
 describe("a second account in danger", () => {
   const held = () => step(ringing(), { call: ended({ outcome: "held", holdMinutes: 60 }), ...near(4.5) }).state;
+  const HOLD = { pct: 4.5, until: T + 60 * 60_000 };
+  const answered = (state: WatchState, now: number, seen = sees(eth(3.05), sol(3.1))) => step({ ...state, callId: "second" } as WatchState, { ...seen, now, call: ended() }).state;
 
   it("rings although the first one is on hold, and keeps that hold afterwards", () => {
-    const both = { nearestPct: 3.1, dangers: [eth(3.1), sol(4.5)], now: T + 60_000 };
+    const both = { ...sees(eth(3.1), sol(4.5)), now: T + 60_000 };
     const { state, decision } = step(held(), both);
-    expect(decision).toEqual({ kind: "ring", symbol: "ETH (isolated 1)", tries: 1 });
-    const after = step({ ...state, callId: "second" } as WatchState, { ...both, call: ended() }).state;
-    expect(after).toMatchObject({ phase: "quiet", until: T + 60 * 60_000, known: [0, 1] });
+    expect(decision).toEqual({ kind: "ring", symbol: "ETH (isolated 1)", tries: 1, urgent: true });
+    const after = answered(state, T + 60_000, sees(eth(3.1), sol(4.5)));
+    expect(after).toEqual({ phase: "quiet", told: { 0: HOLD, 1: { pct: 3.1, until: T + 60_000 + QUIET_MS } } });
     expect(step(after, { ...both, now: T + 120_000 }).decision).toEqual(NOTHING);
   });
 
   it("rings even when it's further away than the first", () => {
-    expect(step(held(), { nearestPct: 4.4, dangers: [sol(4.4), eth(4.8)], now: T + 60_000 }).decision).toMatchObject({ symbol: "ETH (isolated 1)" });
+    expect(step(held(), { ...sees(sol(4.4), eth(4.8)), now: T + 60_000 }).decision).toMatchObject({ symbol: "ETH (isolated 1)" });
+  });
+
+  it("doesn't move the line that was promised for the first", () => {
+    const now = T + 60_000;
+    const drifted = sees(eth(3.05), sol(3.1));
+    const rung = step(held(), { ...drifted, now }).state;
+    const missed = { ...rung, tries: 3 } as WatchState;
+    for (const after of [answered(rung, now), step(missed, { ...drifted, now: now + RING_TIMEOUT_MS + 1 }).state]) {
+      expect(after.told[0]).toEqual(HOLD);
+      expect(step(after, { ...sees(sol(3), eth(3.05)), now: now + 120_000 }).decision).toMatchObject({ kind: "ring", symbol: "SOL", urgent: true });
+    }
   });
 
   it("leaves the hold alone while it tries again", () => {
-    const both = { nearestPct: 4.4, dangers: [sol(4.4), eth(4.8)], now: T + 60_000 };
+    const both = { ...sees(sol(4.4), eth(4.8)), now: T + 60_000 };
     const rung = step(held(), both).state;
     const missed = step(rung, { ...both, call: ended({ answeredAt: null, engaged: false }) }).state;
     const again = T + 60_000 + RETRY_AFTER_MS;
-    expect(step(missed, { ...both, now: again }).decision).toEqual({ kind: "ring", symbol: "ETH (isolated 1)", tries: 2 });
+    expect(step(missed, { ...both, now: again }).decision).toMatchObject({ kind: "ring", symbol: "ETH (isolated 1)", tries: 2 });
     expect(step(missed, { ...near(4.4), now: again }).decision).toEqual(NOTHING);
     expect(step(missed, { ...near(3), now: again }).decision).toMatchObject({ kind: "ring", symbol: "SOL" });
   });
 
   it("isn't another position in the same account, because those go together", () => {
-    expect(step(held(), { nearestPct: 4.4, dangers: [{ ...eth(4.4), account: 0 }, sol(4.5)], now: T + 60_000 }).decision).toEqual(NOTHING);
+    expect(step(held(), { ...sees({ ...eth(4.4), account: 0 }, sol(4.5)), now: T + 60_000 }).decision).toEqual(NOTHING);
+  });
+
+  it("keeps the first one's hold when a cut in the second has no known result", () => {
+    const state = { ...ringing(), symbol: "ETH (isolated 1)", account: 1, told: { 0: HOLD } };
+    expect(step(state, { ...sees(sol(4.4), eth(4.8)), call: ended({ outcome: "unsure", account: 1 }) }).decision).toMatchObject({ kind: "ring", symbol: "ETH (isolated 1)" });
   });
 });
 
 describe("a call that couldn't be placed", () => {
   it("doesn't use up a try", () => {
-    const state = notPlaced(1, T);
+    const state = notPlaced(ringing(), T);
     expect(step(state, { now: T + RETRY_AFTER_MS - 1 }).decision).toEqual(NOTHING);
     expect(step(state, { now: T + RETRY_AFTER_MS }).decision).toMatchObject({ kind: "ring", tries: 1 });
   });
 });
 
-describe("the backstop", () => {
-  const backstop = { symbol: "SOL" };
-  const acts = { kind: "backstop", symbol: "SOL" };
+describe("an urgent call", () => {
+  it("is one they haven't heard, or one that got much closer, also after the quiet is over", () => {
+    const later = T + 5 * 3600_000;
+    const urgent = (state: WatchState, pct: number, now = later) => step(state, { ...near(pct), now }).decision;
+    expect(urgent(IDLE, 4.5)).toMatchObject({ kind: "ring", urgent: true });
+    expect(urgent(quiet(4.5), 4)).toMatchObject({ kind: "ring", urgent: false });
+    expect(urgent(quiet(4.5), 3)).toMatchObject({ kind: "ring", urgent: true });
+    expect(urgent(quiet(4.5), 4, T + QUIET_MS + 24 * 3600_000)).toMatchObject({ kind: "ring", urgent: true });
+  });
+});
 
-  it("acts whenever the guard allows it, also in a quiet period", () => {
-    for (const state of [IDLE, ringing(), { phase: "missed", tries: 2, ringAgainAt: T + 1 }, { phase: "quiet", until: T + 1, baselinePct: 4 }] as WatchState[]) {
-      expect(step(state, { ...near(1.9), backstop })).toEqual({ state: { phase: "quiet", until: T + QUIET_MS, baselinePct: null }, decision: acts });
+describe("the backstop", () => {
+  const backstop = { symbol: "SOL", account: 0 };
+  const acts = { kind: "backstop", symbol: "SOL" };
+  const toldLater = { 0: { pct: null, until: T + QUIET_MS } };
+
+  it("acts whenever the guard allows it, and leaves a call or a retry in place", () => {
+    for (const state of [IDLE, ringing(), { phase: "missed", tries: 2, ringAgainAt: T + 1, told: {} }, quiet(4, T + 1)] as WatchState[]) {
+      expect(step(state, { ...near(1.9), backstop })).toEqual({ state: { ...state, told: toldLater }, decision: acts });
     }
   });
 
   it("then measures from the next reading", () => {
     const { state } = step(IDLE, { ...near(1.9), backstop });
     const next = step(state, { ...near(9), now: T + 15_000 });
-    expect(next).toEqual({ state: { phase: "quiet", until: T + QUIET_MS, baselinePct: 9, known: [] }, decision: NOTHING });
+    expect(next).toEqual({ state: quiet(9), decision: NOTHING });
     expect(step(next.state, { ...near(4.9), now: T + 30_000 }).decision).toMatchObject({ kind: "ring" });
   });
 
-  it("waits a moment for someone on the line, then acts anyway", () => {
+  it("doesn't ring again about what it has just cut when that call ends", () => {
+    const { state } = step(ringing(), { ...near(1.9), backstop });
+    const missed = step(state, { ...near(4.8), now: T + RING_TIMEOUT_MS + 1 }).state;
+    expect(step(missed, { ...near(4.8), now: T + RING_TIMEOUT_MS + RETRY_AFTER_MS + 2 }).decision).toEqual(NOTHING);
+  });
+
+  it("still rings about an account nobody has heard of, and keeps a hold on another", () => {
+    const cutsEth = { symbol: "ETH (isolated 1)", account: 1 };
+    const hold = { pct: 4.5, until: T + 60 * 60_000 };
+    const fresh = step(IDLE, { ...sees(eth(1.9), sol(4.2)), backstop: cutsEth }).state;
+    expect(step(fresh, { ...sees(sol(4.2), eth(9)), now: T + 15_000 }).decision).toMatchObject({ kind: "ring", symbol: "SOL" });
+    const onHold = step({ phase: "quiet", told: { 0: hold } }, { ...sees(eth(1.9), sol(4.2)), backstop: cutsEth }).state;
+    expect(onHold.told[0]).toEqual(hold);
+    expect(step(onHold, { ...sees(sol(4.2), eth(9)), now: T + 15_000 }).decision).toEqual(NOTHING);
+  });
+
+  it("waits a moment after a pickup, longer if there's a voice, then acts anyway", () => {
     const at = (ms: number, change: Partial<CallReport>) => step(ringing(), { ...near(1.9), backstop, now: T + ms, call: report({ answeredAt: T, ...change }) }).decision;
-    expect(at(PICKED_UP_MS - 1, { engaged: false })).toEqual(NOTHING);
-    expect(at(PICKED_UP_MS, { engaged: false })).toEqual(acts);
-    expect(at(TALKING_MS - 1, {})).toEqual(NOTHING);
+    expect(at(PICKED_UP_MS - 1, { talking: false, engaged: false })).toEqual(NOTHING);
+    expect(at(PICKED_UP_MS, { talking: false, engaged: false })).toEqual(acts);
+    expect(at(TALKING_MS - 1, { engaged: false })).toEqual(NOTHING);
     expect(at(TALKING_MS, {})).toEqual(acts);
     expect(at(1_000, { endedAt: T + 900 })).toEqual(acts);
   });
@@ -190,24 +242,24 @@ describe("a chat the person asked for", () => {
   ])("doesn't silence the next warning: %s", (_, change) => {
     expect(step(chat, { ...near(8), ...change })).toEqual({ state: IDLE, decision: NOTHING });
     expect(step(joinCall(ringing(), other), { ...near(8), ...change })).toEqual({ state: IDLE, decision: NOTHING });
-    expect(step(chat, change).decision).toEqual({ kind: "ring", symbol: "SOL", tries: 1 });
+    expect(step(chat, change).decision).toMatchObject({ kind: "ring", symbol: "SOL", tries: 1 });
   });
 
   it("leaves an hour's hold as it was", () => {
-    const hold: WatchState = { phase: "quiet", until: T + 50 * 60_000, baselinePct: 4.9 };
+    const hold = quiet(4.9, T + 50 * 60_000);
     expect(step(joinCall(hold, other), { ...near(5.5), call: ended() }).state).toEqual(hold);
-    const inDanger = joinCall(joinCall(hold, other), { ...other, symbol: "SOL", chat: false });
-    expect(step(inDanger, { call: ended() }).state).toMatchObject({ phase: "quiet", until: T + 50 * 60_000 });
+    const inDanger = joinCall(joinCall(hold, other), { ...other, symbol: "SOL", account: 0, chat: false });
+    expect(step(inDanger, { call: ended() }).state).toEqual(hold);
   });
 
   it("doesn't use up a try when someone rings in after a miss but doesn't pick up", () => {
     const missed = step(ringing(2), { call: ended({ engaged: false }) }).state;
-    const calledBack = joinCall(missed, { ...other, symbol: "SOL", chat: false });
+    const calledBack = joinCall(missed, { ...other, symbol: "SOL", account: 0, chat: false });
     expect(step(calledBack, { call: ended({ engaged: false }) }).state).toEqual(missed);
   });
 
-  it("counts like any other call once they act or hold", () => {
-    expect(step(chat, { call: ended({ outcome: "held", holdMinutes: 60 }) }).state).toMatchObject({ phase: "quiet", until: T + 60 * 60_000 });
-    expect(step(chat, { call: ended({ outcome: "acted" }) }).state).toMatchObject({ phase: "quiet", until: T + QUIET_MS });
+  it("counts for the account they act on or hold, and no other", () => {
+    expect(step(chat, { ...near(6), call: ended({ outcome: "held", holdMinutes: 60, account: 0 }) }).state).toEqual(quiet(6, T + 60 * 60_000));
+    expect(step(chat, { ...sees(sol(6), eth(7)), call: ended({ outcome: "acted", account: 0 }) }).state).toEqual(quiet(6));
   });
 });

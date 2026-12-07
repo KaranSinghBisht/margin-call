@@ -24,8 +24,9 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
 ## How it works
 
 1. **A watcher** reads your Phoenix positions from public data every 15 seconds. It never needs your private key. It's a script that has to
-   keep running: if it stops, no phone rings.
+   keep running: if it stops, no phone rings, and somebody else has to ask for the backstop.
 2. **The phone** rings when a position comes within 5% of liquidation, or the line you set. Up to three times, a minute apart.
+   One phone gets at most 30 warning calls a day, plus 10 kept for when things get much worse.
 3. **The guard**, a Solana program, holds the trade-only key of your Phoenix account. It reads the position and Phoenix's price
    on-chain, then sends one reduce-only order. If the position wouldn't end up smaller, the whole transaction fails.
 4. **The backstop**: at 2% from liquidation, unless you said hold, anyone may ask the guard to make the cut you chose. It doesn't depend on

@@ -55,6 +55,10 @@ export interface Guarded {
   market: string;
 }
 
+/** The trader account that a position is in. */
+export const accountOf = ({ facts, holdings }: Look, symbol: string | null): number | undefined =>
+  holdings[facts.positions.findIndex((position) => position.symbol === symbol)]?.subaccount;
+
 /** The armed guard of a position, or null. */
 export function guardOf({ facts, holdings, reading }: Look, symbol: string | null): Guarded | null {
   const holding = holdings[facts.positions.findIndex((position) => position.symbol === symbol)];
@@ -77,6 +81,15 @@ export function scopesOf(seen: Look): Record<string, PositionScope> {
 /** How often each guard has acted, by subaccount. */
 export const countsOf = ({ reading }: Look): Record<string, string> =>
   Object.fromEntries((reading?.guards ?? []).flatMap(({ subaccount, guard }) => (guard ? [[String(subaccount), String(guard.actions)]] : [])));
+
+/** How close each trader account is to liquidation. Positions come closest first, so the first one of an account counts. */
+export function distancesIn({ facts, holdings }: Look): Record<number, number> {
+  const distances: Record<number, number> = {};
+  facts.positions.forEach(({ distancePct }, index) => {
+    if (distancePct !== null) distances[holdings[index].subaccount] ??= distancePct;
+  });
+  return distances;
+}
 
 /** The positions inside their call line, closest first. The phone and the guard each have one, and the wider one counts. */
 export function dangersIn(seen: Look, callLinePct: number): Danger[] {

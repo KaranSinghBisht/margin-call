@@ -76,9 +76,9 @@ export function cutDone(before: PositionFacts, after: PositionFacts | null, fact
 }
 
 /** The guard refused because it had already acted since the last prompt, for example the backstop. */
-export function guardActedFirst(after: PositionFacts | null): string {
+export function guardActedFirst(after: PositionFacts | null, wanted: Action["kind"]): string {
   const now = after ? whatIsLeft(after) : "The position is closed.";
-  return `The guard already acted while we were talking, so I didn't cut again. ${now}`;
+  return `The guard already acted while we were talking, so ${wanted === "cut" ? "I didn't cut again" : "it isn't on hold"}. ${now}`;
 }
 
 export const DONE_NO_NUMBERS = "Done, the cut went through. I don't have the new numbers yet, so ask me again in a moment.";

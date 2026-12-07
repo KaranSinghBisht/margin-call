@@ -14,9 +14,11 @@ export const WORSE_BY = 2 / 3;
 export const RING_TIMEOUT_MS = 90_000;
 /** Twilio trial calls end after 10 minutes. */
 export const CALL_TIMEOUT_MS = 11 * 60_000;
-/** How long the backstop waits for someone who has just picked up, and for someone who is talking. */
+/** How long the backstop waits after a pickup, and how long if there's a voice on the line. */
 export const PICKED_UP_MS = 20_000;
 export const TALKING_MS = 60_000;
+/** How long the last warning still counts when deciding whether a new one is urgent. Daily limits last as long. */
+const REMEMBER_MS = 24 * 3600_000;
 /** Stands in for "no liquidation price", since JSON has no Infinity. */
 const FAR_PCT = 1_000_000;
 
@@ -27,11 +29,16 @@ export interface Danger {
   account: number;
 }
 
-/**
- * `baselinePct` is how close it was when the quiet began. Null means: take the next reading. `known` lists the trader accounts the
- * person has heard about; another one in danger still rings.
- */
-type Quiet = { phase: "quiet"; until: number; baselinePct: number | null; known?: number[] };
+/** What the person last heard about one trader account. */
+interface Told {
+  /** How close it was then. Null means: take the next reading. */
+  pct: number | null;
+  /** Before this, it only rings again if it gets much closer. */
+  until: number;
+}
+
+/** By trader account. One that isn't here hasn't been talked about, so it rings as soon as it's in danger. */
+type Memory = Record<number, Told>;
 
 /** A call the watcher didn't place: the person rang in, or asked to be rung. */
 export interface OtherCall {
@@ -45,17 +52,21 @@ export interface OtherCall {
 }
 
 export type WatchState =
-  | Quiet
-  /** `before` is the quiet period that this call interrupted. */
-  | { phase: "ringing"; callId: string; tries: number; placedAt: number; symbol: string; account?: number; chat?: boolean; before?: Quiet }
-  | { phase: "missed"; tries: number; ringAgainAt: number; before?: Quiet };
+  | { phase: "quiet"; told: Memory }
+  | { phase: "ringing"; callId: string; tries: number; placedAt: number; symbol: string; account?: number; chat?: boolean; told: Memory }
+  | { phase: "missed"; tries: number; ringAgainAt: number; told: Memory };
+type Ringing = Extract<WatchState, { phase: "ringing" }>;
 
 /** What the phone webhooks recorded about a call. */
 export interface CallReport {
   answeredAt: number | null;
-  /** The person pressed a key or said something that made sense. Voicemail never does. */
+  /** There was a voice or a key press, from a person or a machine. */
+  talking: boolean;
+  /** A person certainly took part: a key, or words that no machine says. */
   engaged: boolean;
   outcome: "acted" | "held" | "unsure" | null;
+  /** The trader account that the outcome is about. */
+  account?: number;
   /** How long the person asked it to hold. The quiet lasts at least that long, because the voice promised it. */
   holdMinutes?: number;
   /** Set once the call is over, however it ended. */
@@ -65,19 +76,20 @@ export interface CallReport {
 export interface WatchInput {
   state: WatchState;
   now: number;
-  /** Distance of the position closest to liquidation, in danger or not. Null when nothing can be liquidated. */
-  nearestPct: number | null;
+  /** The distance of each trader account's closest position, in danger or not. Accounts that can't be liquidated are missing. */
+  distances: Record<number, number>;
   /** Every position inside its call line, closest first. */
   dangers: Danger[];
   /** The report for `state.callId` while ringing. */
   call: CallReport | null;
   /** A position the guard would let the backstop cut right now: inside the act line, not on hold, backstop on. */
-  backstop: { symbol: string } | null;
+  backstop: { symbol: string; account: number } | null;
 }
 
 export type WatchDecision =
   | { kind: "none" }
-  | { kind: "ring"; symbol: string; tries: number }
+  /** `urgent`: they haven't heard about this account yet, or it's much closer than when they did. */
+  | { kind: "ring"; symbol: string; tries: number; urgent: boolean }
   | { kind: "backstop"; symbol: string };
 
 export interface WatchStep {
@@ -85,77 +97,103 @@ export interface WatchStep {
   decision: WatchDecision;
 }
 
-export const IDLE: WatchState = { phase: "quiet", until: 0, baselinePct: null };
+export const IDLE: WatchState = { phase: "quiet", told: {} };
 
 const stay = (state: WatchState): WatchStep => ({ state, decision: { kind: "none" } });
-const accountsOf = (dangers: Danger[]) => [...new Set(dangers.map(({ account }) => account))];
+const muchCloser = (last: Told, { distancePct }: Danger) => last.pct !== null && distancePct <= last.pct * WORSE_BY;
+
+function isDue(told: Memory, danger: Danger, now: number): boolean {
+  const last = told[danger.account];
+  return !last || now >= last.until || muchCloser(last, danger);
+}
 
 /** The phone company refused the call, so it doesn't count as a try. */
-export const notPlaced = (tries: number, now: number, before?: Quiet): WatchState => ({ phase: "missed", tries: tries - 1, ringAgainAt: now + RETRY_AFTER_MS, before });
+export const notPlaced = ({ tries, told }: Ringing, now: number): WatchState => ({ phase: "missed", tries: tries - 1, ringAgainAt: now + RETRY_AFTER_MS, told });
+
+/** No calls are left today. Nobody heard this one, so the next urgent one is still measured from the last one they did hear. */
+export function noCallsLeft({ account, told }: Ringing, now: number): WatchState {
+  const last = account === undefined ? undefined : told[account];
+  return { phase: "quiet", told: account === undefined || !last ? told : { ...told, [account]: { ...last, until: now + QUIET_MS } } };
+}
 
 /** Lets another call take over the line, so the watcher doesn't ring over the top of it. */
 export function joinCall(state: WatchState, call: OtherCall): WatchState {
-  const before = state.phase === "quiet" ? state : state.before;
-  return { phase: "ringing", ...call, tries: state.phase === "quiet" ? 1 : state.tries, before };
+  return { phase: "ringing", ...call, tries: state.phase === "quiet" ? 1 : state.tries, told: state.told };
 }
 
 /** Advances one line by one pass. Safe to run as often as you like: it only acts when something is due. */
-export function stepWatch(input: WatchInput): WatchStep {
-  if (input.backstop && !someoneDeciding(input)) {
-    return { state: { phase: "quiet", until: input.now + QUIET_MS, baselinePct: null }, decision: { kind: "backstop", symbol: input.backstop.symbol } };
+export function stepWatch(asked: WatchInput): WatchStep {
+  const input = { ...asked, state: { ...asked.state, told: refreshed(asked) } };
+  const { state, now, backstop } = input;
+  if (backstop && !someoneDeciding(input)) {
+    // Only this account is dealt with. A call that is under way and everything known about the others stay as they are.
+    const told = { ...state.told, [backstop.account]: { pct: null, until: now + QUIET_MS } };
+    return { state: { ...state, told }, decision: { kind: "backstop", symbol: backstop.symbol } };
   }
-  const state = settleCall(input);
-  if (state.phase === "ringing") return stay(state);
-  return state.phase === "missed" ? afterMiss(state, input) : whileQuiet(state, input);
+  const settled = settleCall(input);
+  if (settled.phase === "ringing") return stay(settled);
+  return settled.phase === "missed" ? afterMiss(settled, input) : whileQuiet(settled, input);
+}
+
+/** Fills in the readings that were left for later, and forgets what is more than a day old. */
+function refreshed({ state, now, distances }: WatchInput): Memory {
+  const recent = Object.entries(state.told).filter(([, { until }]) => now < until + REMEMBER_MS);
+  return Object.fromEntries(recent.map(([account, last]) => [account, { ...last, pct: last.pct ?? distances[Number(account)] ?? FAR_PCT }]));
 }
 
 /** Moves a ringing line on once its call has ended or timed out. */
-function settleCall({ state, now, call, nearestPct, dangers }: WatchInput): WatchState {
+function settleCall(input: WatchInput): WatchState {
+  const { state, now, call, dangers } = input;
   if (state.phase !== "ringing") return state;
   const limit = call?.answeredAt ? CALL_TIMEOUT_MS : RING_TIMEOUT_MS;
   if (!call?.endedAt && now - state.placedAt <= limit) return state;
+  const { tries, told } = state;
+  const discussed = [state.account, call?.account].filter((account) => account !== undefined);
   // When nobody knows whether a cut went through, look again now instead of going quiet.
-  if (call?.outcome === "unsure") return IDLE;
-  if (state.chat && !call?.outcome) return state.before ?? IDLE;
-  const { tries, account, before } = state;
+  if (call?.outcome === "unsure") {
+    return { phase: "quiet", told: Object.fromEntries(Object.entries(told).filter(([account]) => !discussed.includes(Number(account)))) };
+  }
+  if (state.chat && !call?.outcome) return { phase: "quiet", told };
   const reached = call !== null && (call.engaged || call.outcome !== null);
-  if (!reached && tries < MAX_TRIES) return { phase: "missed", tries, ringAgainAt: now + RETRY_AFTER_MS, before };
-  const told = reached && account !== undefined ? [account] : accountsOf(dangers);
-  return {
-    phase: "quiet",
-    until: Math.max(now + QUIET_MS, now + (call?.holdMinutes ?? 0) * 60_000, before?.until ?? 0),
-    baselinePct: nearestPct ?? FAR_PCT,
-    known: [...new Set([...(before?.known ?? []), ...told])],
-  };
+  if (!reached && tries < MAX_TRIES) return { phase: "missed", tries, ringAgainAt: now + RETRY_AFTER_MS, told };
+  // Nobody picks up, so the tries stood for everything that was due.
+  const given = reached ? [] : dangers.filter((danger) => isDue(told, danger, now)).map(({ account }) => account);
+  return { phase: "quiet", told: { ...told, ...hearAbout([...discussed, ...given], input) } };
 }
 
-/** The backstop gives a person on the line a moment to choose for themselves. */
+/** From now on, these accounts stay quiet for a while. A hold lasts as long as it was promised, also when another call follows. */
+function hearAbout(accounts: number[], { state, now, call, distances }: WatchInput): Memory {
+  const onHold = call?.account ?? (state.phase === "ringing" ? state.account : undefined);
+  const until = (account: number) =>
+    Math.max(now + QUIET_MS, state.told[account]?.until ?? 0, account === onHold ? now + (call?.holdMinutes ?? 0) * 60_000 : 0);
+  return Object.fromEntries(accounts.map((account) => [account, { pct: distances[account] ?? FAR_PCT, until: until(account) }]));
+}
+
+/** The backstop gives a person on the line a moment to choose. Any voice counts here, because a machine only delays it by 40 seconds. */
 function someoneDeciding({ state, now, call }: WatchInput): boolean {
   if (state.phase !== "ringing" || !call?.answeredAt || call.endedAt || call.outcome) return false;
-  return now - call.answeredAt < (call.engaged ? TALKING_MS : PICKED_UP_MS);
+  return now - call.answeredAt < (call.talking ? TALKING_MS : PICKED_UP_MS);
 }
-
-const unheard = ({ known }: Quiet, { account }: Danger) => known !== undefined && !known.includes(account);
-const muchCloser = ({ baselinePct }: Quiet, { distancePct }: Danger) => baselinePct !== null && distancePct <= baselinePct * WORSE_BY;
 
 /** Keeps the count of tries while the price hovers around the line, so it can't ring over and over. */
 function afterMiss(state: Extract<WatchState, { phase: "missed" }>, { now, dangers }: WatchInput): WatchStep {
-  const { before, ringAgainAt, tries } = state;
-  const due = dangers.find((danger) => !before || now >= before.until || unheard(before, danger) || muchCloser(before, danger));
-  if (!due) return stay(now > ringAgainAt + QUIET_MS ? (before ?? IDLE) : state);
-  return now < ringAgainAt ? stay(state) : ring(due, tries + 1, now, before);
+  const { told, ringAgainAt, tries } = state;
+  const due = dangers.find((danger) => isDue(told, danger, now));
+  if (!due) return stay(now > ringAgainAt + QUIET_MS ? { phase: "quiet", told } : state);
+  return now < ringAgainAt ? stay(state) : ring(due, tries + 1, now, told);
 }
 
-function whileQuiet(state: Extract<WatchState, { phase: "quiet" }>, { now, dangers, nearestPct }: WatchInput): WatchStep {
-  const [nearest] = dangers;
-  if (now >= state.until) return nearest ? ring(nearest, 1, now) : stay(IDLE);
-  if (state.baselinePct === null) return stay({ ...state, baselinePct: nearestPct ?? FAR_PCT, known: accountsOf(dangers) });
-  if (nearest && muchCloser(state, nearest)) return ring(nearest, 1, now);
-  const other = dangers.find((danger) => unheard(state, danger));
-  return other ? ring(other, 1, now, state) : stay(state);
+function whileQuiet(state: Extract<WatchState, { phase: "quiet" }>, { now, dangers }: WatchInput): WatchStep {
+  const due = dangers.find((danger) => isDue(state.told, danger, now));
+  return due ? ring(due, 1, now, state.told) : stay(state);
 }
 
 /** The server fills in the call id when it places the call. */
-function ring({ symbol, account }: Danger, tries: number, now: number, before?: Quiet): WatchStep {
-  return { state: { phase: "ringing", callId: "", tries, placedAt: now, symbol, account, ...(before && { before }) }, decision: { kind: "ring", symbol, tries } };
+function ring(danger: Danger, tries: number, now: number, told: Memory): WatchStep {
+  const { symbol, account } = danger;
+  const last = told[account];
+  return {
+    state: { phase: "ringing", callId: "", tries, placedAt: now, symbol, account, told },
+    decision: { kind: "ring", symbol, tries, urgent: !last || muchCloser(last, danger) },
+  };
 }

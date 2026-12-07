@@ -205,8 +205,11 @@ export function afterAction(before: AccountFacts, after: AccountFacts | null, ac
 - One action per call leg is enforced on-chain by `expected_actions`, so a retried webhook can't cut twice.
 
 **Watch states, per line:** quiet → ringing → answered (acted, held) or missed → ring again after 60 seconds, three tries → the
-backstop, if the position reaches the act line. After a held or finished call, stay quiet for 30 minutes unless the distance
-falls by another third.
+backstop, if the position reaches the act line. After a held or finished call, stay quiet about that trader account for 30
+minutes unless its distance falls by another third. Each account has its own quiet period, so news about one never moves another's.
+
+**Machines:** only a key or words that no machine says count as a person. Voicemail gets the warning as a message. Call screeners, like
+the one on iPhones, are told what the call is about, and the line waits about a minute to be put through.
 
 ## 5. Privacy and safety
 

@@ -8,7 +8,7 @@ import { reportError } from "../log";
 import { sayThenGo } from "../phone/twiml";
 import { voiceIn } from "../phone/voice";
 import type { Services } from "../services";
-import { guardOf, type Guarded, type Look } from "./look";
+import { accountOf, guardOf, type Guarded, type Look } from "./look";
 import { practiceFacts, practiceStep } from "./practice";
 import { reportOutcome } from "./reports";
 import { reply, type Scene } from "./scene";
@@ -17,7 +17,7 @@ import type { Webhook } from "./webhook";
 
 type Decided = TurnOutput & { action: Action };
 /** Either on its way to the network, or settled already: with a problem, or because nothing had to be sent. */
-type Started = { signature: string } | { problem: ActionProblem | undefined };
+type Started = { signature: string; account: number } | { problem: ActionProblem | undefined };
 
 const SLOTS_PER_MINUTE = 150;
 /** Don't start a transaction that couldn't be reported in time. */
@@ -33,7 +33,7 @@ export async function act(services: Services, webhook: Webhook<"turn">, scene: S
   if ("signature" in started) {
     const before = action.kind === "cut" ? (scene.facts.positions.find((position) => position.symbol === action.symbol) ?? null) : null;
     const { callId, wallet, since, language, practice, hop } = ticket;
-    const waiting = { callId, wallet, since, language, practice, hop: hop + 1, state, action, signature: started.signature, before };
+    const waiting = { callId, wallet, since, language, practice, hop: hop + 1, state, action, ...started, before };
     return sayThenGo(decided.say, voiceIn(language, desk.voice), link(desk, "result", waiting, services.now()));
   }
   const settled = afterAction(scene.facts, scene.facts, action, state, started.problem);
@@ -43,19 +43,21 @@ export async function act(services: Services, webhook: Webhook<"turn">, scene: S
 
 async function start(services: Services, { ticket, deadline }: Webhook<"turn">, live: Look, { action, state }: Decided): Promise<Started> {
   const { store, now } = services;
-  const guarded = guardOf(live, action.kind === "cut" ? action.symbol : state.focus);
+  const symbol = action.kind === "cut" ? action.symbol : state.focus;
+  const guarded = guardOf(live, symbol);
+  const account = accountOf(live, symbol);
   if (action.kind === "hold") {
     // The watcher keeps quiet whatever happens to the transaction, because the voice is about to promise it.
-    await reportOutcome(store, ticket.callId, { outcome: "held", holdMinutes: action.minutes });
+    await reportOutcome(store, ticket.callId, { outcome: "held", holdMinutes: action.minutes, account });
     if (!guarded) return { problem: undefined };
   }
   const expected = guarded && ticket.counts[guarded.status.subaccount];
   if (!guarded || !expected || deadline - now() < LEAST_MS) return { problem: "failed" };
   // Written before sending, so that a crash in between leaves the watcher looking again instead of going quiet.
-  if (action.kind === "cut") await reportOutcome(store, ticket.callId, { outcome: "unsure" });
+  if (action.kind === "cut") await reportOutcome(store, ticket.callId, { outcome: "unsure", account });
   try {
     const result = await send(services, guarded, action, BigInt(expected), () => deadline - now());
-    if (result.sent) return { signature: result.signature };
+    if (result.sent) return { signature: result.signature, account: guarded.status.subaccount };
     return { problem: problemOf(result.outcome) };
   } catch (error) {
     reportError(`sending a ${action.kind}`, error);

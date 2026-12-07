@@ -27,7 +27,7 @@ async function tell(services: Services, { ticket, desk, deadline }: Webhook<"res
   }
   const problem = outcome ? problemOf(outcome) : "unsure";
   // After a "stale" the watcher looks again: what the guard did before could have been a hold.
-  if (ticket.action.kind === "cut" && !problem) await reportOutcome(store, ticket.callId, { outcome: "acted" });
+  if (ticket.action.kind === "cut" && !problem) await reportOutcome(store, ticket.callId, { outcome: "acted", account: ticket.account });
   const scene = await fresh(services, ticket, problem, deadline);
   const before = { positions: ticket.before ? [ticket.before] : [] };
   const shown = !problem && ticket.action.kind === "cut" && !(scene && changed(ticket, scene)) ? "lagging" : problem;

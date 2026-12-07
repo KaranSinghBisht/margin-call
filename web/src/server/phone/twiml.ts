@@ -20,12 +20,16 @@ const redirect = (url: string) => `<Redirect method="POST">${escapeXml(url)}</Re
 /** Phrases to expect. Short, because Twilio caps the list. */
 const HINTS = "cut it in half, close it, hold, yes, no, how am I doing, what's my profit, liquidation, funding, what if it goes to, percent, dollars, SOL, bitcoin";
 
+/** How many seconds of silence count as no answer, and how many while someone is being fetched to the phone. */
+const SILENCE = 6;
+const FETCHING = 20;
+
 /** Speaks, then listens for one key or one sentence. Silence is also sent to `next`. Either can interrupt the speech. */
-export function listen(text: string, voice: Voice, next: string): string {
+export function listen(text: string, voice: Voice, next: string, patient = false): string {
   const attributes = [
     'input="dtmf speech"',
     'numDigits="1"',
-    'timeout="6"',
+    `timeout="${patient ? FETCHING : SILENCE}"`,
     'speechTimeout="auto"',
     `language="${voice.language}"`,
     `hints="${escapeXml(HINTS)}"`,

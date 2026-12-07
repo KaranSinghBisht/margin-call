@@ -66,6 +66,14 @@ export function askOpening(facts: AccountFacts): string {
   return `${NAME} You have ${positionCount(facts)}, and you're ${upOrDown(facts.pnlUsd)} overall.${danger} What would you like to know?`;
 }
 
+/** Takes the keys and invitations out of an answer that can't be answered any more. */
+export const withoutPrompts = (text: string) => text.replace(ANYTHING_ELSE, "").replace(/Press 1 to cut [^.]* or 3 to hold\./, "").trim();
+
+/** For whoever decides whether the phone rings. Some show these words on the person's screen. */
+export function putMeThrough(position: PositionFacts | null): string {
+  return `${NAME} ${position ? `${Its(position)} is ${fromLiquidation(position)}.` : "You asked for this call."} Please put me through.`;
+}
+
 export function voicemail(position: PositionFacts | null): string {
   return position ? `${NAME} ${Its(position)} is ${fromLiquidation(position)}. I'll try you again.` : `${NAME} I called you back. Call me again any time.`;
 }

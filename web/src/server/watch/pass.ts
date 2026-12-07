@@ -1,9 +1,9 @@
 /** One look at every connected line: ring, ring again, or let the backstop act. Meant to run every 15 seconds or so. */
 
-import { joinCall, notPlaced, stepWatch, type WatchInput, type WatchState } from "@/core";
+import { joinCall, noCallsLeft, notPlaced, stepWatch, type WatchInput, type WatchState } from "@/core";
 import type { Guard } from "@/core/guard";
-import { mayWarn, neverRang } from "../call/budget";
-import { dangersIn, guardOf, look, PATIENT, type Look } from "../call/look";
+import { neverRang, takeWarning } from "../call/budget";
+import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look } from "../call/look";
 import { ring } from "../call/place";
 import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
@@ -86,22 +86,26 @@ async function step(services: Services, wallet: string, line: Line): Promise<Did
     await saveWatch(store, wallet, next.state);
     return null;
   }
-  await warn(services, wallet, line, next.state);
+  await warn(services, wallet, line, next.state, next.decision.urgent);
   return "rang";
 }
 
-async function warn(services: Services, wallet: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>): Promise<void> {
+async function warn(services: Services, wallet: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>, urgent: boolean): Promise<void> {
   const { store, now } = services;
+  const taken = await takeWarning(store, line, urgent);
+  if (!taken) {
+    await saveWatch(store, wallet, noCallsLeft(state, now()));
+    throw new KnownError("this phone has had all its warning calls for today");
+  }
   const callId = newId();
   // Saved before dialling: if this process dies now, the worst case is one call that counts as missed.
   await saveWatch(store, wallet, { ...state, callId });
-  if (!(await mayWarn(store, line))) throw new KnownError("this phone has had all its warning calls for today");
   try {
     await ring(services, wallet, line, { callId, symbol: state.symbol, practice: null });
   } catch (error) {
     if (error instanceof CallRefused) {
-      await saveWatch(store, wallet, notPlaced(state.tries, now(), state.before));
-      await neverRang(store, line);
+      await saveWatch(store, wallet, notPlaced(state, now()));
+      await neverRang(store, line, taken);
     }
     throw error;
   }
@@ -114,7 +118,7 @@ async function gather({ store, now }: Services, wallet: string, line: Line, seen
   return {
     state,
     now: now(),
-    nearestPct: seen?.facts.positions[0]?.distancePct ?? null,
+    distances: seen ? distancesIn(seen) : {},
     dangers: seen && !line.settings.paused ? dangersIn(seen, line.settings.callLinePct) : [],
     call: state.phase === "ringing" ? await readReport(store, state.callId) : null,
     backstop: seen && dueBackstop(seen),
@@ -122,13 +126,13 @@ async function gather({ store, now }: Services, wallet: string, line: Line, seen
 }
 
 /** The nearest position whose guard would let the backstop cut it now. The guard checks all of this again on-chain. */
-export function dueBackstop(seen: Look): { symbol: string } | null {
+export function dueBackstop(seen: Look): WatchInput["backstop"] {
   const slot = seen.reading?.slot ?? BigInt(0);
   const ready = ({ backstopCutBps, actLineBps, holdUntilSlot, lastActionSlot }: Guard, distancePct: number) =>
     backstopCutBps > 0 && distancePct * 100 <= actLineBps && slot > holdUntilSlot && slot - lastActionSlot >= COOLDOWN_SLOTS;
   for (const { symbol, distancePct } of seen.facts.positions) {
     const guarded = guardOf(seen, symbol);
-    if (guarded && distancePct !== null && ready(guarded.guard, distancePct)) return { symbol };
+    if (guarded && distancePct !== null && ready(guarded.guard, distancePct)) return { symbol, account: guarded.status.subaccount };
   }
   return null;
 }
