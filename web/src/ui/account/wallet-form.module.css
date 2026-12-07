@@ -1,0 +1,40 @@
+.form {
+  display: flex;
+  max-width: 620px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.form:focus-within {
+  outline: 3px solid var(--window);
+  outline-offset: 2px;
+}
+
+.form input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  outline: none;
+}
+
+.form input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.form button {
+  padding: 0 24px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 620;
+}
+
+.form button:hover {
+  background: #26367a;
+}

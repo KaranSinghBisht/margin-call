@@ -1,0 +1,242 @@
+.panel {
+  --call-text: #fff;
+  --call-soft: #c9d4ff;
+  --call-link: var(--window);
+  --call-disc: rgb(255 255 255 / 0.14);
+  position: relative;
+  display: grid;
+  gap: 28px;
+  justify-items: start;
+  color: var(--call-text);
+}
+
+.panel[data-tone="day"],
+[data-daylight="true"] .panel[data-tone="sky"] {
+  --call-text: var(--ink);
+  --call-soft: #3a4780;
+  --call-link: var(--ink);
+  --call-disc: rgb(20 32 80 / 0.12);
+}
+
+.caption {
+  font-size: var(--size-voice);
+  min-height: 2.2em;
+  max-width: 19ch;
+}
+
+.heard {
+  margin-bottom: -16px;
+  font-size: var(--size-lead);
+  color: var(--call-soft);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+}
+
+.control {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  min-width: 96px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--size-body);
+  font-weight: 500;
+}
+
+.control:focus-visible {
+  outline: none;
+}
+
+.control:focus-visible .disc {
+  outline: 3px solid var(--call-text);
+  outline-offset: 4px;
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-size: 2.5rem;
+  font-weight: 480;
+  line-height: 1;
+  transition: transform 140ms var(--ease);
+}
+
+.control:active .disc {
+  transform: scale(0.93);
+}
+
+.control[data-kind="key"] .disc {
+  background: var(--window);
+  color: var(--ink);
+}
+
+.control[data-kind="key"]:hover .disc {
+  background: #ffe0a1;
+}
+
+.control[data-kind="answer"] .disc,
+.control[data-kind="ignore"] .disc {
+  font-size: 3.5rem;
+}
+
+.control[data-kind="answer"] .disc {
+  background: var(--answer);
+}
+
+.control[data-kind="answer"]:hover .disc {
+  background: #24b062;
+}
+
+.control[data-kind="answer"] .disc,
+.control[data-kind="hang-up"] .disc {
+  color: #fff;
+}
+
+.control[data-kind="ignore"] .disc {
+  background: var(--call-disc);
+}
+
+.control[data-kind="ignore"]:hover .disc {
+  filter: brightness(1.25);
+}
+
+.control[data-kind="hang-up"] {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.control[data-kind="hang-up"] .disc {
+  width: 48px;
+  height: 48px;
+  background: var(--danger);
+  font-size: 2rem;
+}
+
+.ask {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 520px);
+}
+
+.questions {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.questions button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: var(--call-link);
+  font-size: var(--size-lead);
+  font-variation-settings: "FLAR" 100;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.questions button:hover {
+  text-decoration-color: currentColor;
+}
+
+.type {
+  display: flex;
+  border-bottom: 2px solid color-mix(in srgb, var(--call-text) 55%, transparent);
+}
+
+.type:focus-within {
+  border-color: var(--call-link);
+}
+
+.type input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-size: var(--size-lead);
+  outline: none;
+}
+
+.type input::placeholder {
+  color: var(--call-soft);
+  opacity: 1;
+}
+
+.type button {
+  padding: 10px 0 10px 18px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.type button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 719px) {
+  .panel {
+    gap: 18px;
+  }
+
+  .caption {
+    min-height: 0;
+  }
+
+  .heard {
+    margin-bottom: -12px;
+    font-size: var(--size-body);
+  }
+
+  .controls {
+    gap: 16px 20px;
+  }
+
+  .control {
+    min-width: 84px;
+    font-size: 0.9375rem;
+  }
+
+  .disc {
+    width: 76px;
+    height: 76px;
+    font-size: 2.125rem;
+  }
+
+  .ask {
+    gap: 8px;
+  }
+
+  .questions {
+    gap: 0;
+  }
+
+  .questions button {
+    font-size: 1.125rem;
+  }
+
+  /* Beside the clock, so the questions and the chart both keep their space. */
+  .control[data-kind="hang-up"] {
+    position: absolute;
+    top: -112px;
+    right: 0;
+    grid-auto-flow: row;
+    gap: 4px;
+    font-size: var(--size-small);
+  }
+}

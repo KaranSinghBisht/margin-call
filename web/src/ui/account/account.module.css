@@ -1,0 +1,228 @@
+.sky {
+  --sky-text: #ffffff;
+  --low-text: #ffffff;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: max(86svh, 620px);
+  padding-bottom: 84px;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--sky-text);
+}
+
+.sky[data-daylight="true"] {
+  --sky-text: var(--ink);
+}
+
+.sky[data-dawn="true"] {
+  --low-text: var(--ink);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(24px, 4vw, 64px);
+  padding: clamp(20px, 5svh, 56px) var(--margin) 0;
+}
+
+.headline {
+  max-width: 13ch;
+  font-size: clamp(2.375rem, 1.5rem + 3.2vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: -0.024em;
+}
+
+.detail {
+  max-width: 34ch;
+  margin-top: 20px;
+  font-size: var(--size-lead);
+  line-height: 1.4;
+}
+
+.call {
+  margin-top: 28px;
+  padding: 15px 26px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--window);
+  color: var(--ink);
+  font-size: var(--size-lead);
+  font-weight: 620;
+}
+
+.call:hover {
+  background: #ffe0a1;
+}
+
+.lookup {
+  margin: 28px 0 18px;
+}
+
+/* Positions flying above the ground */
+
+.flight {
+  position: relative;
+  min-height: 320px;
+  color: var(--low-text);
+}
+
+.line {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--altitude) * 100%);
+  left: 0;
+  padding-bottom: 4px;
+  border-bottom: 2px dotted currentColor;
+  font-size: var(--size-small);
+  text-align: right;
+}
+
+.flight li {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--place) * 88%);
+  height: calc(var(--altitude) * 100%);
+  border-left: 1.5px solid currentColor;
+}
+
+.dot {
+  position: absolute;
+  top: -7px;
+  left: -7.75px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.name {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: -7px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.name b {
+  display: block;
+  font-size: var(--size-lead);
+  font-weight: 640;
+}
+
+.floor {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  color: #fff;
+}
+
+/* The same in words */
+
+.details {
+  display: grid;
+  gap: 32px;
+  max-width: 1440px;
+  padding: 56px var(--margin) 88px;
+}
+
+.owner {
+  margin-bottom: 6px;
+  font-size: var(--size-title);
+  font-weight: 560;
+  letter-spacing: -0.012em;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 14px 20px 14px 0;
+  border-top: 1px solid #b8cbe0;
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.table thead th {
+  border: 0;
+  color: var(--ink-soft);
+  font-size: var(--size-small);
+  font-weight: 500;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table tbody th {
+  font-weight: 620;
+}
+
+.table tbody th span {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--size-small);
+  font-weight: 400;
+}
+
+@media (max-width: 719px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(300px, 1fr);
+    gap: 44px;
+  }
+
+  .flight li:nth-child(n + 4) {
+    display: none;
+  }
+
+  .table thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 20px;
+    padding: 18px 0;
+    border-top: 1px solid #b8cbe0;
+  }
+
+  .table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .table tbody th,
+  .table td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .table td::before {
+    display: block;
+    color: var(--ink-soft);
+    font-size: var(--size-small);
+    content: attr(data-label);
+  }
+}

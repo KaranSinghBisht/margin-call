@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { SoundSwitch } from "./SoundSwitch";
+import styles from "./shell.module.css";
+
+export const REPOSITORY = "https://github.com/KaranSinghBisht/margin-call";
+
+export function Wordmark() {
+  return (
+    <Link href="/" className={styles.wordmark}>
+      <span className={styles.key} aria-hidden>
+        1
+      </span>
+      Margin Call
+    </Link>
+  );
+}
+
+export function Header() {
+  return (
+    <header className={styles.header}>
+      <Wordmark />
+      <nav className={styles.links} aria-label="Main">
+        <Link href="/account">Account</Link>
+        <Link href="/phone">Phone</Link>
+        <a href={REPOSITORY} data-minor>
+          Code
+        </a>
+        <SoundSwitch />
+      </nav>
+    </header>
+  );
+}

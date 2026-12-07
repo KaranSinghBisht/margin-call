@@ -1,0 +1,27 @@
+import type { AccountFacts } from "@/core";
+import { percent, price } from "../format";
+import { priceAtLine } from "./altitude";
+import styles from "./account.module.css";
+
+function words(facts: AccountFacts, callLinePct: number): { title: string; detail: string } {
+  const [nearest] = facts.positions;
+  if (!nearest) return { title: "No open positions.", detail: "Nothing can be liquidated, so nobody would call you." };
+  if (nearest.distancePct === null) {
+    return { title: "Nothing here can be liquidated right now.", detail: "Margin Call would keep watching, in case that changes." };
+  }
+  const title = `Your ${nearest.symbol} ${nearest.side} is ${percent(nearest.distancePct)} from liquidation.`;
+  if (nearest.distancePct <= callLinePct) return { title, detail: "That’s close enough for your phone to ring." };
+  const ringsAt = priceAtLine(nearest, callLinePct);
+  const moves = nearest.side === "long" ? "falls" : "rises";
+  return { title, detail: ringsAt === null ? "" : `Your phone would ring if ${nearest.symbol} ${moves} to ${price(ringsAt)}.` };
+}
+
+export function Headline({ facts, callLinePct }: { facts: AccountFacts; callLinePct: number }) {
+  const { title, detail } = words(facts, callLinePct);
+  return (
+    <>
+      <h1 className={`voice ${styles.headline}`}>{title}</h1>
+      <p className={styles.detail}>{detail}</p>
+    </>
+  );
+}

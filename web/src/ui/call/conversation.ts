@@ -1,0 +1,138 @@
+import { type AccountFacts, type Action, afterAction, type CallState, menu, openCall, type Scope, takeTurn, type TurnOutput } from "@/core";
+import type { PhoneAudio } from "./phone-audio";
+import { toSentences } from "./sentences";
+
+/** What the call is about, and what it's allowed to do. */
+export interface CallHost {
+  facts: () => AccountFacts;
+  scope: Scope;
+  /** Carries out a cut or a hold. Resolves with the account afterwards, or null if that isn't known. */
+  act: (action: Action) => Promise<AccountFacts | null>;
+  /** Answers questions the built-in ones don't cover. Null means it couldn't. */
+  think: (question: string, facts: AccountFacts) => Promise<string | null>;
+  /** Something this call can't do that a real one could. Returns what to say instead. */
+  refuse?: (action: Action) => string | null;
+}
+
+export interface CallView {
+  status: "speaking" | "listening" | "working" | "ended";
+  /** The sentence being said, or the last one said. */
+  caption: string;
+  heard: string | null;
+  /** `ring`: keys 1, 2 and 3 act at once. `ask`: an ordinary conversation. */
+  mode: CallState["mode"];
+  /** A spoken trade was read back and needs a yes. */
+  confirming: boolean;
+  /** The trade carried out on this call, if any. */
+  done: Action | null;
+}
+
+const BEFORE: CallView = { status: "working", caption: "", heard: null, mode: "ask", confirming: false, done: null };
+
+/** One phone call in the browser. The words and rules come from `core`, the same code that answers the real phone. */
+export class Conversation {
+  private view = BEFORE;
+  private state: CallState | null = null;
+  private speech = new AbortController();
+  private busy = false;
+  private readonly listeners = new Set<() => void>();
+  private readonly end = Promise.withResolvers<Action | null>();
+
+  constructor(
+    private readonly audio: PhoneAudio,
+    private readonly host: CallHost,
+  ) {}
+
+  /** Settles when either side hangs up, with whatever was done on the call. */
+  get ended(): Promise<Action | null> {
+    return this.end.promise;
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  readonly getView = (): CallView => this.view;
+
+  open(mode: CallState["mode"], focus?: string): void {
+    void this.deliver(openCall(this.host.facts(), mode, focus, this.host.scope));
+  }
+
+  readonly press = (key: string): void => {
+    if (this.busy || this.view.status === "ended") return;
+    this.audio.press(key);
+    void this.take(null, key);
+  };
+
+  readonly hear = (words: string): void => {
+    const heard = words.trim().slice(0, 200);
+    if (heard && !this.busy) void this.take(heard, null);
+  };
+
+  readonly hangUp = (): void => {
+    if (this.view.status === "ended") return;
+    this.speech.abort();
+    this.show({ status: "ended" });
+    this.end.resolve(this.view.done);
+  };
+
+  private show(change: Partial<CallView>): void {
+    this.view = { ...this.view, ...change };
+    for (const listener of this.listeners) listener();
+  }
+
+  private async take(heard: string | null, digits: string | null): Promise<void> {
+    if (!this.state || this.view.status === "ended") return;
+    this.speech.abort();
+    const facts = this.host.facts();
+    const turn = takeTurn({ facts, state: this.state, heard, digits, scope: this.host.scope });
+    this.show({ heard });
+    const refusal = turn.action && this.host.refuse?.(turn.action);
+    if (refusal) return this.deliver({ ...turn, say: refusal, action: null });
+    if (turn.action) return this.perform(facts, turn, turn.action);
+    return this.deliver(turn.needsModel && heard ? await this.askModel(heard, facts, turn) : turn);
+  }
+
+  private async askModel(question: string, facts: AccountFacts, fallback: TurnOutput): Promise<TurnOutput> {
+    this.busy = true;
+    this.show({ status: "working" });
+    const answer = await this.host.think(question, facts).catch(() => null);
+    this.busy = false;
+    return answer ? { ...fallback, say: `${answer}${menu(fallback.state, facts)}` } : fallback;
+  }
+
+  /** Acts while saying so, then reports what the account looks like now. */
+  private async perform(before: AccountFacts, turn: TurnOutput, action: Action): Promise<void> {
+    this.busy = true;
+    this.state = turn.state;
+    this.show({ status: "working", confirming: false });
+    const [after] = await Promise.all([this.host.act(action).catch(() => null), this.speak(turn.say)]);
+    this.busy = false;
+    if (after) this.show({ done: action });
+    await this.deliver(afterAction(before, after, action, turn.state));
+  }
+
+  private async deliver(turn: TurnOutput): Promise<void> {
+    if (this.view.status === "ended") return;
+    this.state = turn.state;
+    this.show({ mode: turn.state.mode, confirming: turn.state.pending !== null });
+    const finished = await this.speak(turn.say);
+    if (!finished) return;
+    if (turn.end) this.hangUp();
+    else this.show({ status: "listening" });
+  }
+
+  /** Resolves false if it was interrupted. */
+  private async speak(text: string): Promise<boolean> {
+    const speech = new AbortController();
+    this.speech = speech;
+    this.audio.prepare(text);
+    for (const sentence of toSentences(text)) {
+      if (speech.signal.aborted) return false;
+      this.show({ status: this.busy ? "working" : "speaking", caption: sentence });
+      await this.audio.say(sentence, speech.signal);
+    }
+    return !speech.signal.aborted;
+  }
+}

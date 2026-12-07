@@ -1,0 +1,164 @@
+.form {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  max-width: 480px;
+  margin-top: 28px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  font-weight: 560;
+}
+
+.field input,
+.inline input {
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.field input {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: var(--size-lead);
+  font-weight: 400;
+}
+
+.field input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.inline input {
+  width: 5em;
+  margin: 0 4px 0 10px;
+  padding: 8px 10px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.main,
+.dark {
+  padding: 14px 24px 15px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--window);
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.main:hover:enabled {
+  background: #ffe0a1;
+}
+
+.dark {
+  background: var(--ink);
+  color: #fff;
+}
+
+.dark:hover:enabled {
+  background: #26367a;
+}
+
+.main:disabled,
+.dark:disabled,
+.quiet:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.quiet {
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.problem:empty,
+.form [role="status"]:empty,
+.guard [role="status"]:empty {
+  display: none;
+}
+
+/* A solid background, because the sky behind it can be any colour. */
+.problem {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--danger);
+  color: #fff;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 56px clamp(32px, 5vw, 96px);
+  max-width: 1440px;
+  padding: 56px var(--margin) 88px;
+}
+
+.title {
+  font-size: var(--size-title);
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+}
+
+.prose {
+  max-width: 56ch;
+  margin-top: 14px;
+}
+
+.guard {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #b8cbe0;
+}
+
+.guard h3 {
+  font-size: var(--size-lead);
+  font-weight: 620;
+}
+
+.guard h3 span {
+  margin-left: 8px;
+  color: var(--ink-soft);
+  font-size: var(--size-body);
+  font-weight: 400;
+}
+
+.guard fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.guard legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.guard input {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0 8px 0 0;
+  accent-color: var(--ink);
+  vertical-align: -0.15em;
+}
