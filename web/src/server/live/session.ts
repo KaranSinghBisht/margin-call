@@ -41,6 +41,10 @@ const LET_ME_SEE = "Let me see. ";
 /** Roughly how long it takes to say something. Rather too long, because nobody tells us when the voice stops. */
 export const speakingMs = (words: string) => 900 + words.split(/[\s-]+/).length * 400;
 
+/** Said quickly, a word takes this long. */
+const QUICK_WORD_MS = 300;
+const wordsBeforeKey = (words: string) => words.slice(0, Math.max(0, words.lastIndexOf("Press "))).split(/[\s-]+/).filter(Boolean).length;
+
 export class LiveCall {
   private id = "";
   private saved: SavedCall | null = null;
@@ -52,6 +56,8 @@ export class LiveCall {
   private busy = false;
   private askedAt = 0;
   private talkingUntil = 0;
+  /** When "press one" can have been heard. A 1 before that was for the menu. */
+  private confirmAt = 0;
   /** Twilio stopped our voice because it heard something. */
   private cutOff = false;
 
@@ -142,8 +148,11 @@ export class LiveCall {
     const { saved, keeper } = this;
     if (!saved || !keeper || this.busy) return Promise.resolve();
     const { now } = this.services;
+    // Real money has its own key, which can't be meant for anything else.
+    const real = saved.call.account === "phoenix" && !saved.call.practice;
     // They can't have heard what they'd be agreeing to, so read it back again.
-    const tooSoon = saved.call.state.pending && now() - this.askedAt < TOO_SOON_MS && soundsLikeYes(said);
+    const heardBy = said.digits ? this.confirmAt : this.askedAt + TOO_SOON_MS;
+    const tooSoon = !real && saved.call.state.pending && now() < heardBy && soundsLikeYes(said);
     if (tooSoon && said.digits && saved.call.state.mode === "ring") {
       // The key was for the menu before. An echo of that menu may have asked this question, so only go on if both mean the same.
       if (!keyAgrees(saved.call.state, said.digits)) return this.work(() => this.readKeys());
@@ -214,6 +223,7 @@ export class LiveCall {
     this.askedAt = this.services.now();
     const ms = speakingMs(token);
     this.talkingUntil = this.askedAt + ms;
+    this.confirmAt = this.askedAt + Math.max(TOO_SOON_MS, wordsBeforeKey(token) * QUICK_WORD_MS);
     this.cutOff = false;
     clearTimeout(this.quiet);
     if (end) this.ending = setTimeout(() => this.wire.send({ type: "end" }), ms);

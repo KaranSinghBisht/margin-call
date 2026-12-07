@@ -4,7 +4,8 @@ import { z } from "zod";
 import { mayAsk } from "../call/budget";
 import { openToday, secondsLeft } from "../call/credits";
 import { ringBack, ringPractice } from "../call/place";
-import { briefNow, isTimeZone } from "../watch/briefing";
+import { briefNow, isTimeZone, startTomorrowIfPast } from "../watch/briefing";
+import { clearWatch } from "../watch/memory";
 import { HttpError, json, readJson } from "../http/http";
 import type { Services } from "../services";
 import { kindOf } from "../user/session";
@@ -27,6 +28,9 @@ export async function saveSettings(request: Request, services: Services): Promis
   if (change.account === "phoenix" && kindOf(user) !== "wallet") throw new HttpError(400, "no-account");
   const changed = await changeSettings(services.store, user, line.since, change);
   if (!changed) throw new HttpError(404, "no-line");
+  // What was said about the old account doesn't hold for the new one: the watcher numbers both from 0, and a hold would keep it quiet.
+  if (changed.settings.account !== line.settings.account) await clearWatch(services.store, user);
+  if (change.briefing) await startTomorrowIfPast(services, user, change.briefing);
   return json({ line: await viewOf(services.store, changed, desk) });
 }
 
@@ -46,7 +50,7 @@ export async function ringMe(request: Request, services: Services): Promise<Resp
   const { user, line } = await needLine(request, services);
   const { practice, briefing: brief } = await readJson(request, ringBody);
   if ((await secondsLeft(services.store, line)) === 0) throw new HttpError(402, "no-minutes");
-  if (!(await openToday(services))) throw new HttpError(429, "full-today");
+  if (!(await openToday(services, "play"))) throw new HttpError(429, "full-today");
   if (!(await mayAsk(services.store, line, [RINGS, RINGS_PER_DAY]))) throw new HttpError(429, "too-many");
   await (practice ? ringPractice : brief ? briefNow : ringBack)(services, user, line).catch(refused);
   return json({ ringing: true, phone: line.masked });

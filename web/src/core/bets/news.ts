@@ -11,8 +11,6 @@ export interface BetNotes {
   told: string[];
 }
 
-export const NO_NOTES: BetNotes = { prices: {}, told: [] };
-
 /** A move this large in a contract's price, in dollars, is worth a call. */
 export const SWING = 0.2;
 const KEPT_TOLD = 50;
@@ -27,7 +25,9 @@ const swung = (bet: BetFacts, from: number) =>
   `Your bet on ${bet.spoken} has moved from ${price(from)} to ${price(bet.price ?? from)} a contract. It's worth ${money(bet.valueUsd ?? 0)} now, ${upOrDown(bet.pnlUsd ?? 0)}.`;
 
 /** One piece of news at a time, a win first. Bets seen for the first time are only noted. */
-export function betNews(bets: BetFacts[], notes: BetNotes): BetNews {
+export function betNews(bets: BetFacts[], before: BetNotes | null): BetNews {
+  // At the first look, old wins aren't news.
+  const notes = before ?? { prices: {}, told: bets.filter((bet) => bet.status === "won").map((bet) => bet.id) };
   const win = bets.find((bet) => bet.status === "won" && !notes.told.includes(bet.id));
   const prices = { ...notes.prices };
   for (const bet of bets) if (bet.price !== null && prices[bet.id] === undefined) prices[bet.id] = bet.price;

@@ -76,19 +76,19 @@ describe("placing a call", () => {
   const refused = (code: number, status = 400) => Response.json({ code, message: "The number +919876543210 is unverified." }, { status });
   const fields = (init?: RequestInit) => Object.fromEntries(init!.body as URLSearchParams);
 
-  it("sends only the fields a trial accepts", async () => {
+  it("sends few fields, and has Twilio end a call that never would", async () => {
     const send = vi.fn<typeof fetch>(async () => created());
     await twilioPhone(config, send).placeCall(call);
     expect(send).toHaveBeenCalledTimes(1);
     const [url, init] = send.mock.calls[0];
     expect(url).toBe("https://api.twilio.com/2010-04-01/Accounts/AC123/Calls.json");
-    expect(fields(init)).toEqual({ To: call.to, From: config.from, Twiml: goTo(call.url), StatusCallback: call.statusCallback });
+    expect(fields(init)).toEqual({ To: call.to, From: config.from, Twiml: goTo(call.url), StatusCallback: call.statusCallback, TimeLimit: "600" });
   });
 
   it("tries a URL when Twilio refuses inline TwiML", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValueOnce(refused(20001)).mockResolvedValueOnce(created());
     await twilioPhone(config, send).placeCall(call);
-    expect(fields(send.mock.calls[1][1])).toEqual({ To: call.to, From: config.from, Url: call.url, StatusCallback: call.statusCallback });
+    expect(fields(send.mock.calls[1][1])).toEqual({ To: call.to, From: config.from, Url: call.url, StatusCallback: call.statusCallback, TimeLimit: "600" });
   });
 
   it.each([

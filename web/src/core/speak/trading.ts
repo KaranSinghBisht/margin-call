@@ -12,6 +12,9 @@ export interface CutPlan {
 }
 
 export const CONFIRM = "Press 1 or say yes to confirm.";
+/** The line can hear its own voice, so with real money no word counts as a yes, and the key is one that no menu uses. */
+export const CONFIRM_REAL = "This is real money, so press 9 to confirm.";
+export const NEEDS_THE_KEY = "With real money I need the key. Press 9 to confirm.";
 export const NOT_A_CLEAR_YES = "I need a clear yes, so nothing was changed.";
 export const ONE_AT_A_TIME = "I can only do one at a time.";
 export const CHANGED = "Your position has changed since I asked.";

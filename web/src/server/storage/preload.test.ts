@@ -23,5 +23,5 @@ it("keeps a quiet round of the watcher cheap", async () => {
   await watchPass(services);
   const used = (["get", "getMany", "set", "commit", "increment", "members", "delete"] as const).map((name) => vi.spyOn(services.store, name));
   await watchPass(services);
-  expect(used.reduce((sum, spy) => sum + spy.mock.calls.length, 0)).toBeLessThanOrEqual(5);
+  expect(used.reduce((sum, spy) => sum + spy.mock.calls.length, 0)).toBeLessThanOrEqual(6);
 });

@@ -3,8 +3,14 @@ import type { DeskView } from "@/server/app/desk";
 import { type Changed, readDesk } from "./api";
 
 const EVERY_MS = 3_000;
-/** Browsers slow down hidden pages anyway. */
+/** Browsers slow down hidden pages anyway. Still often enough for the page to ring. */
 const EVERY_HIDDEN_MS = 15_000;
+/** After this long without a touch, a forgotten tab looks far less often, because every look costs us. */
+const FORGOTTEN_AFTER_MS = 20 * 60_000;
+const EVERY_FORGOTTEN_MS = 60_000;
+const TOUCHES = ["pointerdown", "pointermove", "keydown", "scroll"] as const;
+
+const pause = (touchedAt: number) => (Date.now() - touchedAt > FORGOTTEN_AFTER_MS ? EVERY_FORGOTTEN_MS : document.hidden ? EVERY_HIDDEN_MS : EVERY_MS);
 
 export interface Desk {
   view: DeskView;
@@ -32,25 +38,33 @@ export function useDesk(first: DeskView): Desk {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let gone = false;
+    let touchedAt = Date.now();
     const look = async () => {
       const before = changes.current;
       const next = await readDesk().catch(() => null);
       if (gone) return;
       if (!next) setStale(true);
       else if (changes.current === before) show(next);
-      timer = setTimeout(look, document.hidden ? EVERY_HIDDEN_MS : EVERY_MS);
+      timer = setTimeout(look, pause(touchedAt));
     };
     timer = setTimeout(look, EVERY_MS);
-    const onShow = () => {
-      if (document.hidden) return;
+    const lookNow = () => {
+      touchedAt = Date.now();
       clearTimeout(timer);
       void look();
     };
+    const onShow = () => !document.hidden && lookNow();
+    const onTouch = () => {
+      if (pause(touchedAt) === EVERY_FORGOTTEN_MS) lookNow();
+      else touchedAt = Date.now();
+    };
     document.addEventListener("visibilitychange", onShow);
+    for (const touch of TOUCHES) window.addEventListener(touch, onTouch, { passive: true });
     return () => {
       gone = true;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onShow);
+      for (const touch of TOUCHES) window.removeEventListener(touch, onTouch);
     };
   }, [show]);
 

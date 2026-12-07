@@ -2,7 +2,7 @@
 
 import { hangUp } from "../phone/twiml";
 import type { Services } from "../services";
-import { countTalked, spend } from "./credits";
+import { countEnded, spend } from "./credits";
 import { reportEnded } from "./reports";
 import { onThePhone } from "./webhook";
 
@@ -13,8 +13,10 @@ export const callStatus = (request: Request, services: Services) =>
     const { store, now } = services;
     // Twilio can send the same report twice, and only the first one counts.
     if (OVER.has(fields.get("CallStatus") ?? "") && (await reportEnded(store, ticket.callId, now()))) {
-      const seconds = Number(fields.get("CallDuration"));
-      if (seconds > 0) await Promise.all([countTalked(services, seconds), ticket.phoneIndex && spend(store, ticket.phoneIndex, seconds)]);
+      const seconds = Number(fields.get("CallDuration")) || 0;
+      // A warning about real money doesn't use up the free minutes.
+      const counts = seconds > 0 && ticket.pool !== "real" ? ticket.phoneIndex : null;
+      await Promise.all([countEnded(services, ticket.pool, seconds), counts && spend(store, counts, seconds)]);
     }
     return hangUp();
   });

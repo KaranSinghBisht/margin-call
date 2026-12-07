@@ -41,11 +41,12 @@ async function open(services: Services, ticket: OpeningTicket, deadline: number)
   }
   if (!scene) return { kind: "bye", say: NO_ACCOUNT };
   const { facts, scopes, counts, live } = scene;
-  if (ticket.because) {
+  // Whatever it rang about, a position in danger comes first.
+  const danger = ticket.symbol || !live ? undefined : dangersIn(live, line.settings.callLinePct)[0];
+  if (ticket.because && !danger) {
     const canTrade = Object.values(scopes).some(({ scope }) => scope === "anytime");
     return { kind: "talk", output: openAlert(facts, ticket.because, canTrade), counts, practice };
   }
-  const danger = ticket.symbol || !live ? undefined : dangersIn(live, line.settings.callLinePct)[0];
   // They asked for this call, but it turns out to be a warning too. The watcher should treat it as one.
   if (danger) await noteCall(store, user, { callId, placedAt: now(), symbol: danger.symbol, account: danger.account, chat: false });
   const symbol = ticket.symbol ?? danger?.symbol;

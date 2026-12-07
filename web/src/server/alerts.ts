@@ -56,9 +56,10 @@ export async function nextAlert(store: Store, user: string, account: AccountKind
       if (alertDue(alert.rule, facts)) return alert;
       continue;
     }
-    const { talking, endedAt } = await readReport(store, alert.callId);
+    const { engaged, endedAt } = await readReport(store, alert.callId);
     const over = endedAt !== null || now - alert.rungAt > 10 * AGAIN_AFTER_MS;
-    if (talking || (over && alert.tries >= MAX_TRIES)) await removeAlert(store, user, alert.id);
+    // A voicemail greeting isn't an answer.
+    if (engaged || (over && alert.tries >= MAX_TRIES)) await removeAlert(store, user, alert.id);
     else if (over && now - alert.rungAt >= AGAIN_AFTER_MS) return alert;
   }
   return null;

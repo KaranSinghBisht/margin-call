@@ -49,6 +49,9 @@ export class CallRefused extends KnownError {
 /** By name, because the site and a script can each have their own copy of the class in one process. */
 export const isRefused = (error: unknown): error is CallRefused => error instanceof Error && error.name === "CallRefused";
 
+/** Twilio hangs up after this, whatever our side does. Calls say goodbye after eight minutes. */
+const LONGEST_CALL_S = 10 * 60;
+
 export function twilioPhone({ accountSid, authToken, from }: TwilioConfig, send: typeof fetch = fetch): Phone {
   const endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Calls.json`;
   const authorization = `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`;
@@ -72,7 +75,7 @@ export function twilioPhone({ accountSid, authToken, from }: TwilioConfig, send:
     authToken,
     /** Sends only fields a trial knows. Its docs contradict themselves on Twiml and Url, so a refusal of one tries the other. */
     async placeCall({ to, url, statusCallback }) {
-      const call = { To: to, From: from, StatusCallback: statusCallback };
+      const call = { To: to, From: from, StatusCallback: statusCallback, TimeLimit: String(LONGEST_CALL_S) };
       try {
         await create({ ...call, Twiml: goTo(url) });
       } catch (error) {

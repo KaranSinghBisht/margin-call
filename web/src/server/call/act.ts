@@ -108,7 +108,8 @@ type OnPlay = Decided & { action: Exclude<Action, { kind: "alert" | "cover" }> }
 async function play(services: Services, call: OpenCall, scene: Scene, { action, state, say }: OnPlay, deadline: number): Promise<Step> {
   const { store, now } = services;
   const { facts, problem } = await actOnPlay(services, call.user, action, "call", Math.max(100, deadline - now()));
-  if (!problem) await reportOutcome(store, call.callId, 0, action.kind === "hold" ? { holdMinutes: action.minutes } : { cut: "done" });
+  // Buying more settles nothing about the danger.
+  if (!problem && action.kind !== "add") await reportOutcome(store, call.callId, 0, action.kind === "hold" ? { holdMinutes: action.minutes } : { cut: "done" });
   // Cover was found for the account as it was. A hold doesn't change what would cover it.
   const settled = afterAction(scene.facts, { ...facts, cover: scene.facts.cover }, action, state, problem);
   return { kind: "talk", output: { ...settled, say: problem ? settled.say : `${say} ${settled.say}` }, counts: {}, practice: call.practice };

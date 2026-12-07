@@ -7,7 +7,7 @@ import type { AccountFacts, CallState, TurnInput } from "../types";
 import { bestCover, type PriceMarket } from "./cover";
 import type { OddsQuote } from "./odds";
 import { betName, strikeOf } from "./names";
-import { betNews, NO_NOTES } from "./news";
+import { betNews } from "./news";
 import { betsSummary } from "./speak";
 import type { BetFacts, Cover } from "./types";
 import { placeBet, playBetFacts, settleBets, type BetMarket } from "./wallet";
@@ -119,7 +119,7 @@ describe("news about bets", () => {
   });
 
   it("notes a new bet, then tells about a big swing once", () => {
-    const first = betNews([open(0.4)], NO_NOTES);
+    const first = betNews([open(0.4)], null);
     expect(first.said).toBeNull();
     expect(betNews([open(0.5)], first.notes).said).toBeNull();
     const swing = betNews([open(0.65)], first.notes);
@@ -132,6 +132,8 @@ describe("news about bets", () => {
     const told = betNews([open(0.9), won], { prices: { a: 0.4 }, told: [] });
     expect(told.said).toBe("You won $50 on Lakers, in Lakers vs. Celtics.");
     expect(betNews([won], told.notes).said).toBeNull();
+    // Wins from before the phone was connected aren't news.
+    expect(betNews([won], null).said).toBeNull();
   });
 });
 

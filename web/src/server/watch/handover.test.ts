@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { solLong } from "@/core/testFacts";
+import { addAlert } from "../alerts";
+import { saveSettings } from "../line/manage";
+import { actOnPlay } from "../play/play";
+import { person, SITE, SOL, testServices, WALLET } from "../testServices";
+import { sessionCookie } from "../user/session";
+import { watchPass } from "./pass";
+
+type Test = ReturnType<typeof testServices>;
+const close = { ...solLong, distancePct: 4.9 };
+
+/** Changes settings the way the dashboard does. */
+const change = ({ services }: Test, body: object) =>
+  saveSettings(new Request(`${SITE}/api/line/settings`, { method: "POST", headers: { "content-type": "application/json", origin: SITE, host: new URL(SITE).host, cookie: sessionCookie(services, WALLET)["set-cookie"].split(";")[0] }, body: JSON.stringify(body) }), services);
+
+describe("moving the phone from play money to real money", () => {
+  it("doesn't take the play account's hold along", async () => {
+    const test = testServices({ quotes: [SOL], positions: [close] });
+    await test.connect({ account: "play" });
+    await actOnPlay(test.services, WALLET, { kind: "add", symbol: "SOL", side: "long", size: 400, price: SOL.price }, "site");
+    await watchPass(test.services);
+    const first = person(test.services, test.dialled[0]);
+    await first.pickUp();
+    await first.press("3");
+    await first.hangUp("completed", 20);
+    test.advance(60_000);
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(1);
+    expect((await change(test, { account: "phoenix" })).status).toBe(200);
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(2);
+    expect(await person(test.services, test.dialled[1]).pickUp()).toContain("Your Sol long is 4.9 percent from liquidation.");
+  });
+});
+
+describe("a call about something else while a position is in danger", () => {
+  it("doesn't take the line between two tries of a warning", async () => {
+    const test = testServices({ positions: [close] });
+    await test.connect();
+    await addAlert(test.services.store, WALLET, "phoenix", { kind: "price", symbol: "SOL", spoken: "SOL", above: false, at: 70 });
+    await watchPass(test.services);
+    await person(test.services, test.dialled[0]).hangUp("no-answer");
+    test.advance(20_000);
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(1);
+    test.advance(60_000);
+    await watchPass(test.services);
+    expect(await person(test.services, test.dialled[1]).pickUp()).toContain("Press 1 to cut");
+  });
+
+  it("warns first if the danger came after it was placed", async () => {
+    const test = testServices({ positions: [{ ...solLong, distancePct: 20 }] });
+    await test.connect();
+    await addAlert(test.services.store, WALLET, "phoenix", { kind: "price", symbol: "SOL", spoken: "SOL", above: false, at: 70 });
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(1);
+    test.world.positions = [close];
+    const call = person(test.services, test.dialled[0]);
+    expect(await call.pickUp()).toMatch(/4\.9 percent from liquidation\. Press 1 to cut/);
+    expect(await call.press("1")).toContain("Cutting your Sol long in half now.");
+  });
+});

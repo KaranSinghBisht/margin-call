@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { solLong } from "@/core/testFacts";
-import { SOL, send, testServices } from "../testServices";
+import { actOnPlay } from "../play/play";
+import { SOL, send, testServices, WALLET } from "../testServices";
 import { twilioSignature } from "../phone/signature";
 import { watchPass } from "../watch/pass";
 import { ringBack } from "../call/place";
@@ -106,17 +107,29 @@ describe("a warning on the live voice", () => {
     expect(await say("Beep.")).toContain("Sorry");
   });
 
-  it("never lets an echo of the menu change what 1 does", async () => {
+  it("keeps 1 as the menu said it, even seconds after an echo made it ask something else", async () => {
     const { guard, pass, say, press } = await warning();
     await pass(9_000);
-    expect(await say("or three to hold")).toContain("leaves it alone");
-    await pass(400);
-    expect(await press("1")).toMatch(/^Press one to cut .* in half, two to close it, or three to hold\.$/);
-    expect(guard.hold).not.toHaveBeenCalled();
-    await pass(400);
+    expect(await say("or three to hold")).toContain("This is real money, so press nine to confirm.");
+    await pass(2_500);
     expect(await press("1")).toContain("Cutting your Sol long in half now.");
     expect(guard.cut).toHaveBeenCalledTimes(1);
     expect(guard.hold).not.toHaveBeenCalled();
+  });
+
+  it("reads the menu again with play money, until the new question could have been heard", async () => {
+    const test = testServices({ quotes: [SOL] });
+    test.services.desk.liveVoice = "on";
+    await test.connect({ account: "play" });
+    await actOnPlay(test.services, WALLET, { kind: "add", symbol: "SOL", side: "long", size: 400, price: SOL.price }, "site");
+    await watchPass(test.services);
+    const { pass, say, press } = await connect(test);
+    await pass(9_000);
+    expect(await say("or three to hold")).toContain("leaves it alone");
+    await pass(1_900);
+    expect(await press("1")).toMatch(/^Press one to cut .* in half, two to close it, or three to hold\.$/);
+    await pass(400);
+    expect(await press("1")).toContain("Cutting your Sol long in half now.");
   });
 
   it("goes ahead at once when the echo and the key mean the same", async () => {

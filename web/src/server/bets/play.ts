@@ -24,7 +24,7 @@ async function marketsOf({ jupiter }: Needed, bets: PlayBet[], waitMs: number): 
     bets.map(async ({ marketId }) => {
       const known = jupiter.known(marketId);
       // A list only says a market is closed, not who won, so a closed one is asked about.
-      if (known?.open) return [marketId, fromList(known)] as const;
+      if (known?.open && known.sellYes + known.sellNo > 0) return [marketId, fromList(known)] as const;
       const read = await atMost(jupiter.market(marketId), waitMs);
       return [marketId, read && betMarket(read)] as const;
     }),
@@ -67,7 +67,8 @@ export async function sellPlayBet(services: Needed, user: string, id: string): P
   const bet = playBets(account).find((one) => one.id === id);
   const market = bet && (await atMost(services.jupiter.market(bet.marketId), READ_MS));
   if (!bet || !market || market.status !== "open") return false;
-  const price = betMarket(market).sell[bet.side];
+  const price = betMarket(market)?.sell[bet.side];
+  if (price === undefined) return false;
   const { changed } = await changePlay(services, user, (now) => sellBet(now, id, price));
   return changed;
 }

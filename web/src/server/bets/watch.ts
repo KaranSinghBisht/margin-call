@@ -1,6 +1,6 @@
 /** Rings about bets: a win, or a big swing. Only when nothing more urgent is going on, and within the phone's daily limit. */
 
-import { betNews, NO_NOTES, type BetNotes } from "@/core/bets/news";
+import { betNews, type BetNotes } from "@/core/bets/news";
 import { takeWarning } from "../call/budget";
 import { mayCall } from "../call/credits";
 import type { Look } from "../call/look";
@@ -22,7 +22,7 @@ export async function ringAboutBets(services: Services, user: string, line: Line
   if (line.settings.paused) return false;
   const { bets } = await withBets(services, user, seen.facts, seen.play, WAIT_MS, true);
   if (!bets) return false;
-  const before = (await store.get<BetNotes>(betNotesKey(user))) ?? NO_NOTES;
+  const before = await store.get<BetNotes>(betNotesKey(user));
   const { said, notes } = betNews(bets, before);
   if (!said) {
     if (JSON.stringify(notes) !== JSON.stringify(before)) await store.set(betNotesKey(user), notes, KEEP);

@@ -15,20 +15,30 @@ export const secondsLeft = async (store: Store, { phoneIndex }: Pick<Line, "phon
 
 type Needed = Pick<Services, "store" | "now" | "config">;
 
+/** Calls about play money, warnings about real money, and connecting a phone. Each has its own minutes, so none can use up another's. */
+export type Pool = "play" | "real" | "setup";
+const SHARE: Record<Pool, number> = { play: 1, real: 1, setup: 0.5 };
+
 const TWO_DAYS = 2 * 24 * 3600;
 /** A call is billed as a minute at least, and counting it when it's placed keeps many at once from slipping past the limit. */
 const LEAST_SECONDS = 60;
-const dayKey = (now: number) => `talked-all:${new Date(now).toISOString().slice(0, 10)}`;
+const dayKey = (pool: Pool, now: number) => `talked-all:${pool}:${new Date(now).toISOString().slice(0, 10)}`;
+const count = ({ store, now }: Pick<Needed, "store" | "now">, pool: Pool, seconds: number) => store.increment(dayKey(pool, now()), seconds, TWO_DAYS);
 
 /** Everyone's calls together have a daily limit, so that no crowd can use up the money that the next day's calls need. */
-export const openToday = async ({ store, now, config }: Needed): Promise<boolean> => Number((await store.get<number>(dayKey(now()))) ?? 0) < config.callMinutesADay * 60;
+export const openToday = async ({ store, now, config }: Needed, pool: Pool): Promise<boolean> =>
+  Number((await store.get<number>(dayKey(pool, now()))) ?? 0) < config.callMinutesADay * 60 * SHARE[pool];
 
-export const countPlaced = ({ store, now }: Pick<Needed, "store" | "now">) => store.increment(dayKey(now()), LEAST_SECONDS, TWO_DAYS);
+export const countPlaced = (services: Pick<Needed, "store" | "now">, pool: Pool) => count(services, pool, LEAST_SECONDS);
 
-/** The rest of a call that turned out longer than what was counted when it was placed. */
-export async function countTalked({ store, now }: Pick<Needed, "store" | "now">, seconds: number): Promise<void> {
-  if (seconds > LEAST_SECONDS) await store.increment(dayKey(now()), Math.ceil(seconds) - LEAST_SECONDS, TWO_DAYS);
+/** Corrects what was counted when the call was placed. One that was refused or never answered cost nothing. */
+export async function countEnded(services: Pick<Needed, "store" | "now">, pool: Pool, seconds: number): Promise<void> {
+  const rest = seconds > 0 ? Math.max(0, Math.ceil(seconds) - LEAST_SECONDS) : -LEAST_SECONDS;
+  if (rest !== 0) await count(services, pool, rest);
 }
 
-/** Play money rings while the phone and the day have minutes left. A warning about real money always goes through, up to the phone's own limit. */
-export const mayCall = async (services: Needed, line: Line): Promise<boolean> => line.settings.account === "phoenix" || ((await secondsLeft(services.store, line)) > 0 && (await openToday(services)));
+/** Alerts, briefings and news, whatever they are about: while this phone and the day have minutes left. */
+export const mayCall = async (services: Needed, line: Line): Promise<boolean> => (await secondsLeft(services.store, line)) > 0 && (await openToday(services, "play"));
+
+/** A warning about real money doesn't need free minutes, and has its own share of the day. */
+export const mayWarn = (services: Needed, line: Line): Promise<boolean> => (line.settings.account === "phoenix" ? openToday(services, "real") : mayCall(services, line));

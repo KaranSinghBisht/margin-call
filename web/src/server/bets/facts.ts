@@ -37,7 +37,9 @@ export function liveBet(position: JupPosition): BetFacts | null {
 /** Open bets first, the biggest first. */
 export const sortBets = (bets: BetFacts[]) => [...bets].sort((a, b) => Number(a.status !== "open") - Number(b.status !== "open") || (b.valueUsd ?? b.payoutUsd) - (a.valueUsd ?? a.payoutUsd));
 
-export function betMarket(market: JupMarket, live = false): BetMarket {
+/** Null for an open market without prices: it isn't worth nothing, we just don't know. */
+export function betMarket(market: JupMarket, live = false): BetMarket | null {
+  if (market.status === "open" && !market.pricing) return null;
   const { sellYesPriceUsd = 0, sellNoPriceUsd = 0 } = market.pricing ?? {};
   return { open: market.status === "open", result: sideOf(market.result), sell: { yes: sellYesPriceUsd, no: sellNoPriceUsd }, live, closesAt: market.closeTime };
 }

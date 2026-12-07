@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { afterAction, openCall, quickAnswer, takeTurn } from "./call";
-import { account, btcShort, empty, oneLong, solLong, twoPositions } from "./testFacts";
+import { account as realAccount, btcShort, solLong } from "./testFacts";
 import type { AccountFacts, CallState, PositionScope, Scope, TurnOutput } from "./types";
+
+// Play money, where a spoken yes is enough. Real money has its own tests at the end.
+const account: typeof realAccount = (positions, change) => realAccount(positions, { source: "play", ...change });
+const oneLong = account([solLong]);
+const twoPositions = account([solLong, btcShort]);
+const empty = account([], { equityUsd: 500 });
 
 const ring = (facts: AccountFacts = oneLong) => openCall(facts, "ring", "SOL").state;
 const ask = (facts: AccountFacts = oneLong) => openCall(facts, "ask").state;
@@ -343,4 +349,43 @@ describe("quickAnswer", () => {
     expect(quickAnswer("close it", oneLong).say).toContain("I can't trade for you yet");
     expect(quickAnswer("hold it for an hour", oneLong)).toEqual({ say: null, needsModel: false });
   });
+});
+
+describe("real money", () => {
+  const facts = realAccount([solLong]);
+  const say = (state: CallState, heard: string) => turn(state, { heard, facts });
+  const press = (state: CallState, key: string) => turn(state, { key, facts });
+  const asked = () => say(ring(facts), "close it");
+
+  it("is only confirmed by 9, which no menu uses", () => {
+    expect(asked().say).toBe("That closes your SOL long. It sells 56 SOL at about 66 dollars 91. This is real money, so press 9 to confirm.");
+    expect(press(asked().state, "9").action).toEqual({ kind: "cut", symbol: "SOL", bps: 10_000, agreed: 56 });
+  });
+
+  it.each(["yes", "confirm", "one", "press one", "Press 1 or say yes to confirm", "yes, close it", "nine", "press nine to confirm"])("isn't confirmed by %j, whoever or whatever said it", (heard) => {
+    expect(say(asked().state, heard).action).toBeNull();
+  });
+
+  it("stops asking for the key when an echo keeps saying yes", () => {
+    let state = asked().state;
+    for (let time = 0; time < 2; time++) {
+      const again = say(state, "confirm");
+      expect(again).toMatchObject({ action: null, say: "With real money I need the key. Press 9 to confirm.", state: { pending: { bps: 10_000 } } });
+      state = again.state;
+    }
+    expect(say(state, "confirm")).toMatchObject({ action: null, say: expect.stringMatching(/^Nothing was changed\./), state: { pending: null } });
+  });
+
+  it("keeps the keys of a warning as they were read out, whatever an echo made us ask", () => {
+    const echoed = say(ring(facts), "or three to hold");
+    expect(echoed.state.pending).toMatchObject({ kind: "hold" });
+    expect(press(echoed.state, "1").action).toMatchObject({ kind: "cut", bps: 5000 });
+    expect(press(ring(facts), "1").action).toMatchObject({ kind: "cut", bps: 5000 });
+  });
+});
+
+it("takes \"keep it\" after an alert as a no, not as a hold that would pause the automatic cut", () => {
+  const state: CallState = { ...ask(), because: { kind: "news", said: "SOL got down to 65 dollars." } };
+  expect(turn(state, { heard: "keep it" })).toMatchObject({ action: null, end: true, state: { pending: null } });
+  expect(turn(ask(), { heard: "keep it" }).state.pending).toMatchObject({ kind: "hold" });
 });

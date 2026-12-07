@@ -37,7 +37,7 @@ async function answerLater(services: Services, desk: PhoneDesk, from: string): P
   const phone = toE164(from);
   const user = phone && (await userOfPhone(store, desk.vault.index(phone)));
   const line = user && (await getLine(store, user));
-  if (!line || (await secondsLeft(store, line)) === 0 || !(await openToday(services)) || !(await mayAsk(store, line, [FEW_MINUTES, PER_DAY]))) return;
+  if (!line || (await secondsLeft(store, line)) === 0 || !(await openToday(services, "play")) || !(await mayAsk(store, line, [FEW_MINUTES, PER_DAY]))) return;
   await sleep(BEFORE_RINGING_MS);
   await ringBack(services, user, line);
 }

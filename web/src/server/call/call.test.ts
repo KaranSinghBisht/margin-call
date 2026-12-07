@@ -41,7 +41,7 @@ describe("a warning call", () => {
     expect(second.twiml).toBe(first.twiml);
   });
 
-  it("reads a spoken trade back, and only a clear yes goes ahead", async () => {
+  it("reads a spoken trade back, and only its own key goes ahead", async () => {
     const { guard, someone } = await ringing();
     await someone.pickUp();
     await someone.say("close it");
@@ -49,6 +49,8 @@ describe("a warning call", () => {
     expect(guard.cut).not.toHaveBeenCalled();
     await someone.say("close it");
     await someone.say("yes");
+    expect(guard.cut).not.toHaveBeenCalled();
+    await someone.press("9");
     expect(guard.cut.mock.calls.map((call) => call[2])).toEqual([{ bps: 10_000, agreedLots: 5600n }]);
   });
 
@@ -79,7 +81,7 @@ describe("a warning call", () => {
     expect(await someone.press("1")).toContain("Your position has changed since I asked. That sells 40 Sol");
     expect(guard.cut).not.toHaveBeenCalled();
     world.positions = [{ ...solLong, size: 60 }];
-    await someone.say("yes");
+    await someone.press("9");
     expect(guard.cut.mock.calls.map((call) => call[2])).toEqual([{ bps: 5000, agreedLots: 8000n }]);
   });
 
@@ -242,6 +244,7 @@ describe("the watcher", () => {
 
   it("stops at 30 warning calls a day for one phone, but keeps more for when it gets much worse", async () => {
     const { services, world, dialled, advance } = await ringing();
+    services.config.callMinutesADay = 1_000;
     const minutes = async (count: number) => {
       for (let pass = 0; pass < count; pass++) {
         advance(MINUTE);

@@ -2,6 +2,7 @@
 
 import { answerQuestion } from "./answers";
 import { oddsAnswer } from "./bets/odds";
+import { coverOffer } from "./bets/speak";
 import { afterCover, afterHold, offerCover } from "./bets/offer";
 import { afterBuying, answerHowMuch, openAlert, performOrder, proposeOrder, repeatOrder, setAlert } from "./buying";
 import type { CutAmount } from "./hear/amounts";
@@ -127,10 +128,14 @@ export function keyAgrees({ pending, ...state }: CallState, key: string): boolea
   return key === "1" && pending?.kind === "cut" && action?.kind === "cut" && pending.symbol === action.symbol && pending.bps === action.bps;
 }
 
+const isReal = ({ source }: AccountFacts) => source === "live";
+
 function keyPress(turn: TurnInput, key: string): TurnOutput {
   const { state, facts } = turn;
   if (state.pending) {
-    if (key === "1") return perform(turn, state.pending);
+    if (key === (isReal(facts) ? "9" : "1")) return perform(turn, state.pending);
+    // With real money, 1 to 3 only ever mean a ring's menu, whatever an echo of it has made us ask since.
+    if (isReal(facts) && state.mode === "ring" && keyAction(state, key)) return ringKey({ ...turn, state: { ...state, pending: null } }, key);
     return reply(state, { say: `Okay. ${say.NOTHING_CHANGED} ${nextPrompt(state, facts)}` });
   }
   if (state.mode === "ring") return ringKey(turn, key);
@@ -171,10 +176,17 @@ export function soundsLikeYes({ heard, digits }: Pick<TurnInput, "heard" | "digi
   return digits?.trim().startsWith("1") || spokenKey(text) === 1 || YES.test(text);
 }
 
+/** Someone said yes to a trade with real money, or our own question came back as an echo. Asked twice at most, or an echo could go on forever. */
+function askForKey({ state, facts }: TurnInput, pending: Action): TurnOutput {
+  const misses = Math.max(0, state.misses) + 1;
+  if (misses > 2) return reply(state, { say: `${say.NOTHING_CHANGED} ${nextPrompt(state, facts)}` });
+  return reply(state, { say: trade.NEEDS_THE_KEY, state: { pending, misses } });
+}
+
 /** Only a clear yes goes ahead. Anything else leaves the position alone and says so. */
 function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutput {
   const { state, facts } = turn;
-  if (spokenKey(text) === 1 || (YES.test(text) && (ONLY_YES.test(text) || repeatsTrade(turn, pending, text)))) return perform(turn, pending);
+  if (spokenKey(text) === 1 || (YES.test(text) && (ONLY_YES.test(text) || repeatsTrade(turn, pending, text)))) return isReal(facts) ? askForKey(turn, pending) : perform(turn, pending);
   const intent = classify(text);
   const unchanged = (sentence: string) => reply(state, { say: `${sentence} ${nextPrompt(state, facts)}` });
   switch (intent.kind) {
@@ -225,6 +237,8 @@ function samePlan(turn: TurnInput, pending: Extract<Action, { kind: "add" }>, te
   return again?.kind === "add" && again.symbol === pending.symbol && again.side === pending.side && again.size === pending.size;
 }
 
+const KEEP = /^((ok|okay|no|yes|just|ill|lets) )*keep (it|them|that|the position)( open| running| going)?( please| thanks)?$/;
+
 function spoken(turn: TurnInput, text: string): TurnOutput {
   const { state, facts } = turn;
   const amount = state.wants && answerHowMuch(turn, text);
@@ -232,7 +246,8 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
   const key = state.mode === "ring" ? spokenKey(text) : null;
   const choice = key && keyAction(state, String(key));
   if (choice) return propose(turn, choice);
-  const intent = classify(text);
+  // An alert asks whether to keep the position. "Keep it" is a no, not a hold, which would also pause the automatic cut.
+  const intent: Intent = state.because && KEEP.test(text) ? { kind: "leave" } : classify(text);
   const mention = marketIn(text, facts);
   if (mention && !mention.position && !ABOUT_NOBODY.has(intent.kind)) {
     const quote = facts.markets?.find(({ symbol }) => symbol === mention.symbol);
@@ -266,7 +281,7 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   if (intent.kind === "unknown") return { ...tell(say.DIDNT_CATCH), needsModel: true };
   const manners = mind({ ...turn, state }, intent.kind);
   if (manners) return manners;
-  if (intent.kind === "hold") return propose(turn, { kind: "hold", minutes: intent.minutes }, intent.capped ? trade.HOLD_LIMIT : "");
+  if (intent.kind === "hold") return propose({ ...turn, state }, { kind: "hold", minutes: intent.minutes }, intent.capped ? trade.HOLD_LIMIT : "");
   if (!position) return tell(say.noPositions(facts));
   if (intent.kind === "cutPreview") return tell(trade.preview(plan(position, intent.amount)));
   if (intent.kind !== "cut") return tell(say.summary(facts));
@@ -317,7 +332,9 @@ function leaveIt(turn: TurnInput, position: PositionFacts, leaving: boolean): Tu
 /** Reads a spoken trade or hold back and waits for a clear yes. A machine can say "please hold", but it won't say yes. */
 function propose(turn: TurnInput, action: Action, first = ""): TurnOutput {
   if (action.kind === "add") return repeatOrder(turn, action, first);
-  const ask = (question: string, pending: Action) => reply(turn.state, { say: `${first} ${question}`.trim(), state: { pending } });
+  const inMoney = (question: string) => (isReal(turn.facts) ? question.replace(trade.CONFIRM, trade.CONFIRM_REAL) : question);
+  const ask = (question: string, pending: Action) => reply(turn.state, { say: `${first} ${inMoney(question)}`.trim(), state: { pending } });
+  if (action.kind === "cover") return ask(coverOffer(action.cover, action.usd), action);
   if (action.kind !== "cut") return action.kind === "hold" ? ask(trade.readBackHold(action.minutes), action) : reply(turn.state, { say: "Okay.", action });
   const position = held(turn.facts, action.symbol);
   const refusal = position ? refuse(turn, position) : alreadyClosed(turn);

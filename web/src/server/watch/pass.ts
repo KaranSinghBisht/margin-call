@@ -4,7 +4,7 @@ import { PLAY_ACT_LINE_PCT, joinCall, noCallsLeft, notPlaced, stepWatch, type Wa
 import type { Guard } from "@/core/guard";
 import { alertsKey, markRung, nextAlert } from "../alerts";
 import { neverRang, takeWarning } from "../call/budget";
-import { mayCall } from "../call/credits";
+import { mayCall, mayWarn } from "../call/credits";
 import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look } from "../call/look";
 import { ring } from "../call/place";
 import { readReport } from "../call/reports";
@@ -19,7 +19,7 @@ import { isRefused } from "../phone/twilio";
 import type { Services } from "../services";
 import { actOnPlay, playKey } from "../play/play";
 import { preload } from "../storage/preload";
-import { noteCall, noteKey, notePass, readWatch, saveWatch, stateKey, takeNote } from "./memory";
+import { noteCall, notePass, readWatch, saveWatch, stateKey, takeNote } from "./memory";
 
 export interface PassSummary {
   lines: number;
@@ -32,7 +32,7 @@ type Did = "rang" | "backstops" | null;
 
 const AT_ONCE = 5;
 /** Longer than one line can take, so two passes never work on the same one. */
-const LOCK_SECONDS = 45;
+const LOCK_SECONDS = 60;
 /** The guard's own rule between an action and the next backstop. */
 const COOLDOWN_SLOTS = BigInt(25);
 /** How long to wait for the network to confirm a backstop before ringing instead. */
@@ -67,7 +67,8 @@ export async function watchLine(services: Services, user: string): Promise<Did> 
   const mine = newId();
   if (!(await store.set(lock, mine, { onlyIfNew: true, ttlSeconds: LOCK_SECONDS }))) return null;
   try {
-    const read = await preload(store, [lineKey(user), playKey(user), noteKey(user), stateKey(user), alertsKey(user), betNotesKey(user), briefedKey(user)]);
+    // Not the note about another call: it's read last, so that one placed meanwhile still counts.
+    const read = await preload(store, [lineKey(user), playKey(user), stateKey(user), alertsKey(user), betNotesKey(user), briefedKey(user)]);
     const line = await getLine(read, user);
     return line ? await step({ ...services, store: read }, user, line) : null;
   } finally {
@@ -100,7 +101,8 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
   if (next.decision.kind !== "ring" || next.state.phase !== "ringing") {
     // Most rounds change nothing.
     if (JSON.stringify(next.state) !== JSON.stringify(saved)) await saveWatch(store, user, next.state);
-    if (next.state.phase === "ringing" || !seen) return null;
+    // Between two tries of a warning, nothing else may take the line.
+    if (next.state.phase !== "quiet" || !seen) return null;
     const rang = (await ringAlert(services, user, line, seen)) || (await ringBriefing(services, user, line)) || (await ringAboutBets(services, user, line, seen));
     return rang ? "rang" : null;
   }
@@ -110,7 +112,7 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
 
 async function warn(services: Services, user: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>, urgent: boolean): Promise<void> {
   const { store, now } = services;
-  const taken = (await mayCall(services, line)) ? await takeWarning(store, line, urgent) : null;
+  const taken = (await mayWarn(services, line)) ? await takeWarning(store, line, urgent) : null;
   if (!taken) {
     await saveWatch(store, user, noCallsLeft(state, now()));
     throw new KnownError("this phone has no calls left for now");
@@ -133,7 +135,9 @@ async function warn(services: Services, user: string, line: Line, state: Extract
 async function ringAlert(services: Services, user: string, line: Line, seen: Look): Promise<boolean> {
   const { store, now } = services;
   const { account, paused } = line.settings;
-  const alert = paused ? null : await nextAlert(store, user, account, seen.facts, now());
+  // A real account only knows the prices of what it holds, and an alert can be about a position that has been closed since.
+  const markets = seen.facts.markets ?? (await services.phoenix.quotes().catch(() => undefined));
+  const alert = paused ? null : await nextAlert(store, user, account, { ...seen.facts, markets }, now());
   if (!alert || !(await mayCall(services, line)) || !(await takeWarning(store, line, false))) return false;
   const callId = newId();
   if (!(await markRung(store, user, alert, callId, now()))) return false;

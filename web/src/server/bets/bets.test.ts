@@ -45,6 +45,15 @@ describe("cover on a call", () => {
   });
 });
 
+it("repeats the offer of cover instead of buying it when someone didn't catch it", async () => {
+  const { call, services } = await ringing();
+  await call.pickUp();
+  await call.press("3");
+  expect(await call.say("Sorry?")).toMatch(/^Want cover while it rides\?.* Press 1 or say yes\.$/);
+  expect((await seePlay(services, WALLET)).account.bets ?? []).toEqual([]);
+  expect(await call.say("yes")).toContain("You're covered");
+});
+
 describe("a wallet's real bets", () => {
   const position: JupPosition = {
     pubkey: "P1", marketId: "POLY-1", isYes: true, contractsDecimal: 112.62, totalCostUsd: 57.44, avgPriceUsd: 0.51, markPriceUsd: 0.61, valueUsd: 68.7, pnlUsd: 11.26,

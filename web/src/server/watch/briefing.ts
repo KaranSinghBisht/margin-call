@@ -52,6 +52,12 @@ export async function ringBriefing(services: Services, user: string, line: Line)
   return true;
 }
 
+/** Picking 8 AM at 9 AM means from tomorrow on, not right now. */
+export async function startTomorrowIfPast({ store, now }: Pick<Services, "store" | "now">, user: string, { minute, timeZone }: { minute: number; timeZone: string }): Promise<void> {
+  const local = localTime(now(), timeZone);
+  if (local.minute >= minute) await store.set(briefedKey(user), local.date, KEEP);
+}
+
 /** "Brief me now", from the dashboard. */
 export function briefNow(services: Services, user: string, line: Line): Promise<void> {
   const zone = line.settings.briefing?.timeZone;
