@@ -112,7 +112,7 @@ export class LiveCall {
     this.talkingUntil = now() + (again ? 0 : speakingMs(saved.said));
     await saveCall(store, id, this.saved);
     this.notes = new TalkNotes(this.services, saved.call.user, saved.call.callId);
-    if (again) await this.notes.resume();
+    if (again) await this.notes.resume().catch((error: unknown) => reportError("reading what was said", error));
     else this.notes.add("it", saved.said);
     if (saved.waiting) return this.work(() => this.tellResult(saved.waiting!));
     this.waitForAnswer((again ? 0 : speakingMs(saved.said)) + this.patience());

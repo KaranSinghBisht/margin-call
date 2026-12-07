@@ -101,6 +101,18 @@ describe("a phone that's about the real account", () => {
     expect(await call.say("Will it go down in the next hour?")).toMatch(/^I can't predict prices\. On World, traders give Sol a [56] percent chance of being below 60 dollars 10/);
   });
 
+  it("keeps what it knew while a market doesn't answer, so nothing is news twice and no swing is lost", async () => {
+    const world = { bets: vi.fn<World["bets"]>(async () => [bet]), soon: vi.fn<World["soon"]>(async () => []) };
+    const test = await connected(world);
+    world.bets.mockRejectedValue(new Error("down"));
+    test.advance(60_000);
+    await watchPass(test.services);
+    world.bets.mockResolvedValue([{ ...bet, price: 0.75, valueUsd: 15, pnlUsd: 7 }]);
+    test.advance(60_000);
+    await watchPass(test.services);
+    expect(await person(test.services, test.dialled[0]).pickUp()).toContain("has moved from 50 cents to 75 cents a contract");
+  });
+
   it("never asks World for a phone in a country where it's closed", async () => {
     const world = { bets: vi.fn<World["bets"]>(async () => [bet]), soon: vi.fn<World["soon"]>(async () => []) };
     const test = await connected(world, "+12125550123");

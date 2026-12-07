@@ -5,7 +5,7 @@ import type { Guard } from "@/core/guard";
 import { alertsKey, markRung, nextAlert } from "../alerts";
 import { neverRang, takeWarning } from "../call/budget";
 import { mayCall, mayWarn } from "../call/credits";
-import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look } from "../call/look";
+import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look, scopesOf } from "../call/look";
 import { ring } from "../call/place";
 import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
@@ -22,7 +22,7 @@ import type { Services } from "../services";
 import { actOnPlay, playKey } from "../play/play";
 import { preload } from "../storage/preload";
 import type { Store } from "../storage/store";
-import { noteCall, notePass, readWatch, saveWatch, stateKey, takeNote, updateKey } from "./memory";
+import { calmKey, noteCalm, noteCall, notePass, readWatch, saveWatch, stateKey, takeNote, updateKey } from "./memory";
 
 export interface PassSummary {
   lines: number;
@@ -44,13 +44,19 @@ const CONFIRM_MS = 8_000;
 /** In a new order each time, so that a pass which runs out of time doesn't always skip the same lines. */
 const shuffled = (users: string[]) => users.map((user) => ({ user, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ user }) => user);
 
-/** Phones that are about real money, found with one command. */
+/** Phones that are about real money which could get into danger soon, found with one command. */
 async function withRealMoney(store: Store, users: string[]): Promise<string[]> {
-  const lines = users.length > 0 ? ((await store.getMany(users.map(lineKey))) as (Line | null)[]) : [];
-  return users.filter((_, index) => lines[index]?.settings.account === "phoenix");
+  if (users.length === 0) return [];
+  const found = await store.getMany([...users.map(lineKey), ...users.map(calmKey)]);
+  return users.filter((_, index) => (found[index] as Line | null)?.settings.account === "phoenix" && found[users.length + index] === null);
 }
 
-/** Looks at every line, or only at those about real money: storage is charged by the command, and play money can wait a minute. */
+/** Further than this many times its line, a position has a long way to go. */
+const CALM_LINES = 3;
+const isCalm = (seen: Look, line: Line): boolean =>
+  seen.facts.positions.every(({ symbol, distancePct }) => distancePct === null || distancePct > CALM_LINES * Math.max(line.settings.callLinePct, scopesOf(seen)[symbol]?.callLinePct ?? 0));
+
+/** Looks at every line, or only at real money that's near its line: storage is charged by the command, and the rest can wait a minute. */
 export async function watchPass(services: Services, onlyReal = false): Promise<PassSummary> {
   const everyone = await allUsers(services.store);
   const users = shuffled(onlyReal ? await withRealMoney(services.store, everyone) : everyone);
@@ -67,7 +73,7 @@ export async function watchPass(services: Services, onlyReal = false): Promise<P
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
-  await notePass(services.store, services.now());
+  if (!onlyReal) await notePass(services.store, services.now());
   return summary;
 }
 
@@ -116,6 +122,7 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
     if (JSON.stringify(next.state) !== JSON.stringify(saved)) await saveWatch(store, user, next.state);
     // Between two tries of a warning, nothing else may take the line.
     if (next.state.phase !== "quiet" || !seen) return null;
+    if (account === "phoenix" && isCalm(seen, line)) await noteCalm(store, user);
     const rang = (await ringAlert(services, user, line, seen)) || (await ringBriefing(services, user, line, seen.facts.equityUsd)) || (await ringUpdate(services, user, line, seen)) || (await ringAboutBets(services, user, line, seen));
     return rang ? "rang" : null;
   }

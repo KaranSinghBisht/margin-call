@@ -24,6 +24,8 @@ export interface PriceMarket {
 /** Cheaper than this, it's too unlikely to be worth offering. Dearer than this, it's nearly certain already. */
 const CHEAPEST = 0.01;
 const DEAREST = 0.9;
+/** Cover should last longer than the night. */
+const LEAST_MS = 24 * 3600_000;
 
 interface Candidate {
   market: PriceMarket;
@@ -36,7 +38,7 @@ function candidate(position: PositionFacts, market: PriceMarket, now: number): C
   const strike = strikeOf(market.event, market.title);
   const down = position.side === "long";
   if (!strike || !market.open || strike.down !== down || market.buyYes < CHEAPEST || market.buyYes > DEAREST) return null;
-  if (market.closesAt !== null && market.closesAt <= now) return null;
+  if (market.closesAt !== null && market.closesAt - now < LEAST_MS) return null;
   // Only a level the price hasn't reached yet.
   if (down ? strike.level >= position.markPrice : strike.level <= position.markPrice) return null;
   const liquidation = position.liquidationPrice ?? position.markPrice;

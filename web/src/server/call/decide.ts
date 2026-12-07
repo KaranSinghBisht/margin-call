@@ -54,9 +54,9 @@ export async function decide(services: Services, call: OpenCall, said: Said, mea
     await reportEngaged(store, callId);
     return act(services, call, scene, { ...turn, action: turn.action }, means.deadline);
   }
-  const danger = scene.live && !turn.end && !turn.state.pending && dangersIn(scene.live, line.settings.callLinePct).find(({ symbol }) => !state.known?.includes(symbol));
+  const danger = scene.live && turn.state.mode === "ask" && !turn.end && !turn.state.pending && dangersIn(scene.live, line.settings.callLinePct).find(({ symbol }) => !state.known?.includes(symbol));
   // The watcher isn't told. If they hang up on this without deciding anything, it rings.
-  if (danger) return { kind: "talk", output: breakIn(scene.facts, turn.state, danger.symbol, scene.scopes[danger.symbol] ?? { scope: "none" }), counts: scene.counts, practice };
+  if (danger) return { kind: "talk", output: breakIn(scene.facts, turn.state, danger.symbol, scene.scopes[danger.symbol] ?? { scope: "none" }, state.pending !== null), counts: scene.counts, practice };
   // They wanted something, but the call is over before they can confirm it. The watcher should look again at once.
   const { pending } = turn.state;
   if (pending && scene.live && outOfHops(call)) {

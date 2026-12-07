@@ -36,7 +36,7 @@ export function betNews(bets: BetFacts[], before: BetNotes | null, now: number):
   for (const bet of bets) if (bet.price !== null && prices[bet.id] === undefined) prices[bet.id] = bet.price;
   // Bets that are gone don't need a price any more.
   for (const id of Object.keys(prices)) if (!bets.some((bet) => bet.id === id)) delete prices[id];
-  if (win) return { said: wonLine(win), notes: { prices, told: [win.id, ...notes.told].slice(0, KEPT_TOLD) } };
+  if (win) return { said: wonLine(win), notes: { prices, told: [win.id, ...notes.told].filter((id, index) => index < KEPT_TOLD || bets.some((bet) => bet.id === id)) } };
   const moved = bets.find((bet) => bet.status === "open" && bet.price !== null && Math.abs(bet.price - prices[bet.id]) >= SWING - 1e-9);
   if (!moved || moved.price === null) return { said: null, notes: { ...notes, prices } };
   return { said: swung(moved, prices[moved.id]), notes: { told: notes.told, prices: { ...prices, [moved.id]: moved.price } } };

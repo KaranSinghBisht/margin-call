@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { solLong } from "@/core/testFacts";
 import { addAlert } from "../alerts";
+import { ringBack } from "../call/place";
 import { reset } from "../app/change";
 import { saveSettings } from "../line/manage";
 import { actOnPlay } from "../play/play";
-import { person, SITE, SOL, testServices, WALLET } from "../testServices";
+import { GUARD, person, SITE, SOL, testServices, WALLET } from "../testServices";
 import { sessionCookie } from "../user/session";
 import { watchPass } from "./pass";
 
@@ -95,6 +96,49 @@ describe("a call about something else while a position is in danger", () => {
     test.advance(15_000);
     await watchPass(test.services);
     expect(test.dialled).toHaveLength(2);
+  });
+
+  it("never turns a warning about one position into one about another", async () => {
+    const eth = { ...solLong, symbol: "ETH", spoken: "ether", distancePct: 20 };
+    const test = testServices({ positions: [close, eth] });
+    await test.connect();
+    await watchPass(test.services);
+    const call = person(test.services, test.dialled[0]);
+    await call.pickUp();
+    test.world.positions = [close, { ...eth, distancePct: 4 }];
+    expect(await call.say("What's the price?")).not.toContain("Wait, this just changed.");
+    expect(await call.press("1")).toContain("Cutting your Sol long in half now.");
+  });
+
+  it("says that a trade was dropped before it warns about something else", async () => {
+    const eth = { ...solLong, symbol: "ETH", spoken: "ether", distancePct: 20 };
+    const test = testServices({ positions: [{ ...solLong, distancePct: 21 }, eth], guard: { ...GUARD, anytime: true } });
+    const line = await test.connect();
+    await ringBack(test.services, WALLET, line);
+    const call = person(test.services, test.dialled[0]);
+    await call.pickUp();
+    expect(await call.say("close my ether long")).toContain("press 9 to confirm");
+    test.world.positions = [close, eth];
+    expect(await call.press("1")).toMatch(/^Nothing was changed\. Wait, this just changed\. Your Sol long is 4\.9 percent from liquidation\./);
+    expect(test.guard.cut).not.toHaveBeenCalled();
+  });
+
+  it("looks at a real account once a minute while nothing is near, and every time once something is", async () => {
+    const test = testServices({ positions: [{ ...solLong, distancePct: 40 }] });
+    await test.connect();
+    const { readAccount } = test.services.phoenix;
+    await watchPass(test.services);
+    readAccount.mockClear();
+    test.advance(15_000);
+    await watchPass(test.services, true);
+    expect(readAccount).not.toHaveBeenCalled();
+    test.world.positions = [{ ...solLong, distancePct: 12 }];
+    test.advance(45_000);
+    await watchPass(test.services);
+    readAccount.mockClear();
+    test.advance(15_000);
+    await watchPass(test.services, true);
+    expect(readAccount).toHaveBeenCalled();
   });
 
   it("doesn't ring again about an alert that was answered with \"keep it\"", async () => {

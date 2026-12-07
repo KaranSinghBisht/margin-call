@@ -24,6 +24,8 @@ const BETS_TTL_MS = 20_000;
 const SOON_TTL_MS = 10_000;
 /** An answer takes up to a second, and a call can't wait that long. */
 const STALE_MS = 45_000;
+/** In a market that lasts five minutes, half a minute is a long time. */
+const SOON_STALE_MS = 10_000;
 const TITLE_TTL_MS = 6 * 3600_000;
 const WINS_FOR_MS = 24 * 3600_000;
 const MOST_BETS = 50;
@@ -38,7 +40,7 @@ export function worldReader({ baseUrl, apiKey }: WorldConfig, now: () => number 
   }
 
   const bets = cache<BetFacts[]>(BETS_TTL_MS, now, STALE_MS);
-  const soon = cache<SoonQuote[]>(SOON_TTL_MS, now, STALE_MS);
+  const soon = cache<SoonQuote[]>(SOON_TTL_MS, now, SOON_STALE_MS);
   const titles = cache<string>(TITLE_TTL_MS, now);
 
   /** A bet can be named without its event, so a title that doesn't load isn't a reason to hide it. */

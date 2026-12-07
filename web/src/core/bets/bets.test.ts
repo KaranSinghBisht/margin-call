@@ -53,6 +53,8 @@ describe("choosing cover", () => {
     const btc = [strike("What price will Bitcoin hit in 2026?", "↑ 105,000", 0.2), strike("What price will Bitcoin hit in 2026?", "↑ 100,000", 0.5, { open: false })];
     expect(bestCover(btcShort, btc, NOW)).toMatchObject({ level: 105_000, beforeLiquidation: true });
     expect(bestCover(solLong, [strike(WEEK, "↓ 64", 0.3, { closesAt: NOW - 1 })], NOW)).toBeNull();
+    // Over before the night is: a lottery ticket, not cover.
+    expect(bestCover(solLong, [strike(WEEK, "↓ 64", 0.3, { closesAt: NOW + 6 * 3600_000 })], NOW)).toBeNull();
   });
 });
 

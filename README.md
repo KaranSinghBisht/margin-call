@@ -53,7 +53,7 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
 
 ## How it works
 
-1. **A watcher** reads your Phoenix positions from public data every 15 seconds, and play accounts every minute. It never needs your private
+1. **A watcher** reads your Phoenix positions from public data: every 15 seconds once one is within three times your line, and every minute until then. It never needs your private
    key. It's a script that has to keep running: if it stops, no phone rings, and somebody else has to ask for the backstop.
 2. **The phone** rings when a position comes within 5% of liquidation, or the line you set. Up to three times, a minute apart.
    One phone gets at most 30 warning calls a day, plus 10 kept for when things get much worse.

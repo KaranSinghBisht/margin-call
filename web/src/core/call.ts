@@ -34,10 +34,10 @@ export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: s
   return reply(state, { say: say.ringOpening(position, scope), state: keys });
 }
 
-/** A position got into danger while they were talking about something else. The warning takes the place of the answer. */
-export function breakIn(facts: AccountFacts, state: CallState, symbol: string, { scope, callLinePct }: PositionScope): TurnOutput {
+/** A position got into danger while they were talking about something else. The warning takes the place of the answer. `dropped`: a trade was waiting for a yes. */
+export function breakIn(facts: AccountFacts, state: CallState, symbol: string, { scope, callLinePct }: PositionScope, dropped = false): TurnOutput {
   const warning = openCall(facts, "ring", symbol, scope, callLinePct);
-  return { ...warning, say: warning.say.replace(say.NAME, say.BREAKING_IN), state: { ...warning.state, turns: state.turns, known: [...(state.known ?? []), symbol] } };
+  return { ...warning, say: `${dropped ? `${say.NOTHING_CHANGED} ` : ""}${warning.say.replace(say.NAME, say.BREAKING_IN)}`, state: { ...warning.state, turns: state.turns, known: [...(state.known ?? []), symbol] } };
 }
 
 /** Says from the start what the call is about, for someone who has only just come to the phone. */
@@ -124,10 +124,12 @@ export function tookPart({ heard, digits }: Pick<TurnInput, "heard" | "digits">)
 }
 
 const LONGEST_NOISE = 4;
+const OUR_MENU = /\b(1|one) to cut\b|\b(2|two) to close\b|\b(3|three) to hold\b|\bpercent from liquidation\b/;
 
-/** Means nothing and is too short to be a question: a cough, the tone of a key, or a bit of our own voice coming back. */
+/** Means nothing and is too short to be a question, like a cough or the tone of a key. Or it's our own menu coming back from the speaker. */
 export function isNoise(heard: string): boolean {
   const text = normalize(heard);
+  if (OUR_MENU.test(text)) return true;
   return text.split(" ").length <= LONGEST_NOISE && spokenKey(text) === null && classify(text).kind === "unknown";
 }
 
@@ -255,7 +257,12 @@ const meant = (state: CallState, text: string): Intent => (state.because && KEEP
 const ANSWERS = new Set<Intent["kind"]>(["leave", "thanks", "goodbye"]);
 
 /** An alert or a briefing that was heard: "keep it" and "okay, thanks" end it, and it mustn't ring again. */
-export const answersAlert = (state: CallState, heard: string | null): boolean => state.because !== undefined && heard !== null && ANSWERS.has(meant(state, normalize(heard)).kind);
+export const answersAlert = (state: CallState, heard: string | null): boolean => {
+  if (state.because === undefined || heard === null) return false;
+  const { kind } = meant(state, normalize(heard));
+  // A voicemail greeting can end in a goodbye as well, but nobody says that first.
+  return ANSWERS.has(kind) && !(kind === "goodbye" && state.turns === 0);
+};
 
 const KEEP = /^((ok|okay|no|yes|just|ill|lets) )*keep (it|them|that|the position)( open| running| going)?( please| thanks)?$/;
 

@@ -22,8 +22,8 @@ export async function takeNote(store: Store, user: string): Promise<OtherCall | 
 }
 
 export const LAST_PASS = "watcher:last";
-/** Two missed rounds and a bit. After that, the watcher counts as stopped. */
-const STOPPED_AFTER_S = 45;
+/** Written once a minute. Two missed ones and a bit. After that, the watcher counts as stopped. */
+const STOPPED_AFTER_S = 150;
 export const notePass = (store: Store, now: number) => store.set(LAST_PASS, now, { ttlSeconds: STOPPED_AFTER_S });
 export const lastPass = (store: Store) => store.get<number>(LAST_PASS);
 
@@ -37,4 +37,9 @@ export const updateKey = (user: string) => `updated:${user}`;
 export const readUpdate = (store: Store, user: string) => store.get<LastUpdate>(updateKey(user));
 export const noteUpdate = (store: Store, user: string, last: LastUpdate) => store.set(updateKey(user), last, { ttlSeconds: 3 * 24 * HOUR });
 
-export const clearWatch = (store: Store, user: string) => store.delete(stateKey(user), noteKey(user), updateKey(user));
+/** Nothing of theirs is anywhere near its line, so the quick rounds in between can skip them. */
+const CALM_S = 50;
+export const calmKey = (user: string) => `calm:${user}`;
+export const noteCalm = (store: Store, user: string) => store.set(calmKey(user), 1, { ttlSeconds: CALM_S });
+
+export const clearWatch = (store: Store, user: string) => store.delete(stateKey(user), noteKey(user), updateKey(user), calmKey(user));

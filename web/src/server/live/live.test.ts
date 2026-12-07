@@ -132,10 +132,21 @@ describe("a warning on the live voice", () => {
     expect(await say("Beep.")).toContain("Sorry");
   });
 
-  it("sells nothing when a 1 could be for the menu or for a question that an echo made it ask", async () => {
+  it("takes its own menu coming back for an echo, and the key that follows for an answer", async () => {
+    for (const echo of ["or three to hold", "press one to cut it in half, two to close it", "Your Sol long is 5 percent from liquidation"]) {
+      const { guard, pass, say, press } = await warning();
+      await pass(9_000);
+      expect(await say(echo)).toBe("");
+      await pass(1_000);
+      expect(await press("1")).toContain("Cutting your Sol long in half now.");
+      expect(guard.cut).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("sells nothing when a 1 could be for the menu or for the question after it", async () => {
     const { guard, pass, say, press } = await warning();
     await pass(9_000);
-    expect(await say("or three to hold")).toContain("This is real money, so press nine to confirm.");
+    expect(await say("hold it for an hour")).toContain("This is real money, so press nine to confirm.");
     await pass(2_500);
     expect(await press("1")).toMatch(/^Okay\. Nothing was changed\. .*press one to cut/i);
     expect(guard.cut).not.toHaveBeenCalled();
@@ -151,7 +162,7 @@ describe("a warning on the live voice", () => {
     await watchPass(test.services);
     const { pass, say, press } = await connect(test);
     await pass(9_000);
-    expect(await say("or three to hold")).toContain("leaves it alone");
+    expect(await say("hold it for an hour")).toContain("leaves it alone");
     await pass(1_900);
     expect(await press("1")).toMatch(/^Press one to cut .* in half, two to close it, or three to hold\.$/);
     await pass(400);

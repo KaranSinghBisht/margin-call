@@ -15,11 +15,15 @@ import { seePlayBets } from "./play";
 type Needed = Pick<Services, "store" | "phoenix" | "now" | "jupiter" | "world">;
 
 /** The real bets of a wallet on Jupiter and World, open ones first. Undefined when neither can be read in time. */
-export async function walletBets({ jupiter, world }: Needed, wallet: string, waitMs: number): Promise<BetFacts[] | undefined> {
+export const walletBets = async (services: Needed, wallet: string, waitMs: number): Promise<BetFacts[] | undefined> => (await readWallet(services, wallet, waitMs))?.bets;
+
+/** The same, and whether every market has answered. If one hasn't, a bet that's missing may still be there. */
+export async function readWallet({ jupiter, world }: Needed, wallet: string, waitMs: number): Promise<{ bets: BetFacts[]; complete: boolean } | undefined> {
   if (!isAddress(wallet)) return undefined;
   const [onJupiter, onWorld] = await Promise.all([atMost(jupiter.positions(wallet), waitMs), world && atMost(world.bets(wallet), waitMs)]);
   if (!onJupiter && !onWorld) return undefined;
-  return sortBets([...(onJupiter ?? []).flatMap((position) => liveBet(position) ?? []), ...(onWorld ?? [])]);
+  const bets = sortBets([...(onJupiter ?? []).flatMap((position) => liveBet(position) ?? []), ...(onWorld ?? [])]);
+  return { bets, complete: onJupiter !== null && (!world || onWorld !== null) };
 }
 
 async function betsOf(services: Needed, user: string, play: PlayAccount | null, waitMs: number): Promise<BetFacts[] | undefined> {

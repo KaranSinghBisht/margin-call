@@ -13,6 +13,7 @@ import { getLine, lineKey, type AccountKind } from "../line/lines";
 import { viewOf, type LineView } from "../line/view";
 import { reportError } from "../log";
 import { playKey, seePlay, type SeenPlay } from "../play/play";
+import { dayKey, openToday } from "../call/credits";
 import { readTalk, recentLines, talkKey, type Spoken } from "../call/talk";
 import type { Services } from "../services";
 import { kindOf, needSession, sessionOf, type UserKind } from "../user/session";
@@ -36,6 +37,8 @@ export interface DeskView {
   holdUntil: number;
   alerts: AlertView[];
   line: LineView | null;
+  /** Warnings about this play account go to their phone. If not, the page rings: no phone, paused, or no minutes left. */
+  phoneRings: boolean;
   /** Our phone line is calling them, or talking to them. */
   onThePhone: boolean;
   /** What is being said on that call, or was a moment ago. Null before they pick up. */
@@ -71,15 +74,20 @@ export async function showSession(request: Request, services: Services): Promise
   return json({ ready: services.tokens !== null, phones: services.desk !== null, google: services.google?.clientId ?? null, kind, wallet: kind === "wallet" ? session!.user : null });
 }
 
+/** A call goes by the country of the number, and this page by where its visitor is. So World's odds may be heard there and not read here. */
+const shown = (lines: Spoken[] | null, worldClosed: boolean): Spoken[] | null => (worldClosed ? (lines?.filter(({ text }) => !/\bWorld\b/.test(text)) ?? null) : lines);
+
 export async function deskOf(all: Services, user: string, seen?: SeenPlay): Promise<DeskView> {
-  const store = await preload(all.store, [playKey(user), alertsKey(user), lineKey(user), stateKey(user), talkKey(user), LAST_PASS]);
+  const store = await preload(all.store, [playKey(user), alertsKey(user), lineKey(user), stateKey(user), talkKey(user), LAST_PASS, dayKey("play", all.now())]);
   const services = { ...all, store };
   const { desk } = services;
   const [{ account, facts }, alerts, line, watcherAt, watch, talk] = await Promise.all([
     seen ?? seePlay(services, user), readAlerts(store, user), getLine(store, user), lastPass(store), readWatch(store, user), readTalk(store, user),
   ]);
   const onThePhone = line !== null && watch.phase === "ringing";
+  const view = line && desk && (await viewOf(store, line, desk));
   const kind = kindOf(user);
+  const closed = services.config.world !== null && services.world === null;
   const [full, realBets] = await Promise.all([withBets(services, user, facts, account, BETS_WAIT_MS), kind === "wallet" ? walletBets(services, user, BETS_WAIT_MS) : undefined]);
   return {
     kind,
@@ -90,15 +98,16 @@ export async function deskOf(all: Services, user: string, seen?: SeenPlay): Prom
     cover: full.cover ?? [],
     ladder: full.odds ?? [],
     soon: full.soon ?? [],
-    worldClosed: services.config.world !== null && services.world === null,
+    worldClosed: closed,
     realBets: realBets ?? null,
     trades: account.trades,
     pretendPct: account.pretendPct,
     holdUntil: account.holdUntil,
     alerts: alerts.map(({ id, rule, account: on }) => ({ id, rule, account: on })),
-    line: line && desk && (await viewOf(store, line, desk)),
+    line: view,
+    phoneRings: view !== null && view.settings.account === "play" && !view.settings.paused && view.credit.left > 0 && (await openToday(services, "play")),
     onThePhone,
-    talk: recentLines(talk?.callId === (watch.phase === "ringing" ? watch.callId : talk?.callId) ? talk : null, onThePhone, services.now()),
+    talk: shown(recentLines(talk?.callId === (watch.phase === "ringing" ? watch.callId : talk?.callId) ? talk : null, onThePhone, services.now()), closed),
     watcherAt,
   };
 }

@@ -23,10 +23,12 @@ const SHARE: Record<Pool, number> = { play: 1, real: 1, setup: 0.5 };
 const TWO_DAYS = 2 * 24 * 3600;
 /** A call is billed as a minute at least, and counting it when it's placed keeps many at once from slipping past the limit. */
 const LEAST_SECONDS = 60;
-const dayKey = (pool: Pool, now: number) => `talked-all:${pool}:${new Date(now).toISOString().slice(0, 10)}`;
+export const dayKey = (pool: Pool, now: number) => `talked-all:${pool}:${new Date(now).toISOString().slice(0, 10)}`;
 /** Warnings about real money also count by phone, because everyone is sure of some. */
 const phoneKey = (phoneIndex: string, now: number) => `warned:${phoneIndex}:${new Date(now).toISOString().slice(0, 10)}`;
 const SURE_SECONDS = 10 * 60;
+/** And nobody gets more than this, however urgent, or one phone could empty the account that every phone depends on. */
+const MOST_SECONDS = 60 * 60;
 
 /** Who a call counts for: the day's minutes of its pool, and for a real warning the phone's own. */
 export interface Counted {
@@ -58,10 +60,11 @@ export const mayCall = async (services: Needed, line: Line): Promise<boolean> =>
 
 /**
  * A warning about real money doesn't need free minutes. It rings while the day has some left, while this phone has had less than its own
- * share, and always when it's urgent, so that nobody else's calls can keep it from ringing. The number of calls has its own limit.
+ * share, and when it's urgent up to an hour a day, so that nobody else's calls can keep it from ringing.
  */
 export async function mayWarn(services: Needed, line: Line, urgent: boolean): Promise<boolean> {
   if (line.settings.account !== "phoenix") return mayCall(services, line);
-  if (urgent || (await openToday(services, "real"))) return true;
-  return Number((await services.store.get<number>(phoneKey(line.phoneIndex, services.now()))) ?? 0) < SURE_SECONDS;
+  const own = Number((await services.store.get<number>(phoneKey(line.phoneIndex, services.now()))) ?? 0);
+  if (own < SURE_SECONDS) return true;
+  return own < MOST_SECONDS && (urgent || (await openToday(services, "real")));
 }

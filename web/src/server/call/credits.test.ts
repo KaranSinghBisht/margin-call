@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { solLong } from "@/core/testFacts";
+import { deskOf } from "../app/desk";
 import { CallRefused } from "../phone/twilio";
 import { actOnPlay } from "../play/play";
 import { person, SOL, testServices, WALLET } from "../testServices";
 import { watchPass } from "../watch/pass";
-import { countEnded, countPlaced, mayWarn, openToday, secondsLeft } from "./credits";
+import { countEnded, countPlaced, mayWarn, openToday, secondsLeft, spend } from "./credits";
 
 const close = { ...solLong, distancePct: 4 };
 const day = ({ services }: ReturnType<typeof testServices>, pool: string) => services.store.get<number>(`talked-all:${pool}:2026-12-07`);
@@ -66,4 +67,26 @@ describe("the minutes everyone shares", () => {
     play.advance(24 * 3600_000);
     expect(await openToday(play.services, "play")).toBe(true);
   });
+});
+
+it("lets the page ring when the phone has no minutes left, or the day has none", async () => {
+  const test = testServices({ quotes: [SOL] });
+  const line = await test.connect({ account: "play" });
+  const rings = async () => (await deskOf(test.services, WALLET)).phoneRings;
+  expect(await rings()).toBe(true);
+  await countEnded(test.services, { pool: "play", phoneIndex: null }, 31 * 60);
+  expect(await rings()).toBe(false);
+  test.advance(24 * 3600_000);
+  expect(await rings()).toBe(true);
+  await spend(test.services.store, line.phoneIndex, 20 * 60);
+  expect(await rings()).toBe(false);
+});
+
+it("stops even urgent calls to one phone after an hour a day, which nobody needs", async () => {
+  const test = testServices({ positions: [close] });
+  const line = await test.connect();
+  await countEnded(test.services, { pool: "real", phoneIndex: line.phoneIndex }, 59 * 60);
+  expect(await mayWarn(test.services, line, true)).toBe(true);
+  await countEnded(test.services, { pool: "real", phoneIndex: line.phoneIndex }, 3 * 60);
+  expect(await mayWarn(test.services, line, true)).toBe(false);
 });

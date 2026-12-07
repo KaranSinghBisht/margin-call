@@ -13,7 +13,7 @@ import { link, newId } from "../call/tickets";
 import { onThePhone } from "../call/webhook";
 import { maskPhone } from "../crypto/phones";
 import { callerOf, HttpError, json, readJson } from "../http/http";
-import { takeAll, within } from "../limits";
+import { giveBack, takeAll, within } from "../limits";
 import { reportError } from "../log";
 import { minutesFor } from "../phone/rates";
 import { isRefused } from "../phone/twilio";
@@ -80,10 +80,11 @@ export async function startSetup(request: Request, services: Services): Promise<
   if (!phone) throw new HttpError(400, "bad-phone");
   const user = await ownerOf(request, services, host, body, phone);
   const index = desk.vault.index(phone);
-  // Counted only after the proof, so nobody can use up someone else's tries.
-  if (!(await takeAll(store, [[BY_USER, user], [BY_PHONE, index], [BY_PHONE_DAILY, index]]))) throw new HttpError(429, "too-many-calls");
-  if (!(await within(store, BY_EVERYONE, "all"))) throw new HttpError(429, "too-many");
   if (!(await openToday(services, "setup"))) throw new HttpError(429, "full-today");
+  // Counted only after the proof, so nobody can use up someone else's tries.
+  const tries = [[BY_USER, user], [BY_PHONE, index], [BY_PHONE_DAILY, index]] as const;
+  if (!(await takeAll(store, tries))) throw new HttpError(429, "too-many-calls");
+  if (!(await within(store, BY_EVERYONE, "all"))) throw new HttpError(429, "too-many");
 
   const id = newId();
   const setup: Setup = { user, phone: desk.vault.encrypt(phone, user), code: String(randomInt(10 ** CODE_DIGITS)).padStart(CODE_DIGITS, "0"), done: false };
@@ -92,7 +93,8 @@ export async function startSetup(request: Request, services: Services): Promise<
   const counted: Counted = { pool: "setup", phoneIndex: null, weight: minutesFor(phone) };
   await countPlaced(services, counted);
   await desk.twilio.placeCall({ to: phone, url, statusCallback: link(desk, "status", { callId: id, ...counted }, now()) }).catch(async (error: unknown) => {
-    if (isRefused(error)) await countEnded(services, counted, 0);
+    // Nothing rang, so it doesn't count.
+    if (isRefused(error)) await Promise.all([countEnded(services, counted, 0), ...tries.map(([limit, who]) => giveBack(store, limit, who))]);
     return refused(error);
   });
   return json({ setup: id, code: setup.code, phone: maskPhone(phone), from: desk.twilio.number });

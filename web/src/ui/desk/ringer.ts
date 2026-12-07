@@ -18,7 +18,7 @@ const ACCOUNT = 0;
 const fresh = (): CallReport => ({ answeredAt: null, talking: false, engaged: false, outcomes: {}, endedAt: null });
 
 /** Their phone does the ringing. */
-export const ringsByPhone = ({ line }: DeskView) => line !== null && line.settings.account === "play" && !line.settings.paused;
+export const ringsByPhone = ({ phoneRings }: Pick<DeskView, "phoneRings">) => phoneRings;
 
 export class Ringer {
   private state: WatchState = IDLE;

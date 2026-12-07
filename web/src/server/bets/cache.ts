@@ -21,7 +21,8 @@ export function cache<T>(ttlMs: number, now: () => number, staleMs = 0) {
 
   function refresh(key: string, old: Kept<T>, run: () => Promise<T>): void {
     old.loading = true;
-    run().then((value) => prime(key, value), () => void (old.loading = false));
+    const at = now();
+    run().then((value) => void kept.set(key, { at, value: Promise.resolve(value) }), () => void (old.loading = false));
   }
 
   const get = (key: string, run: () => Promise<T>): Promise<T> => {
