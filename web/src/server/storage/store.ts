@@ -5,15 +5,25 @@ export interface SetOptions {
   ttlSeconds?: number;
   /** Write only if the key doesn't exist yet. */
   onlyIfNew?: boolean;
-  /** Write only if the key exists already. */
-  onlyIfThere?: boolean;
+}
+
+/** Several writes that happen together, and only if nothing they were based on has changed. */
+export interface Change {
+  /** What each key must still hold. Null means it must not exist. */
+  expect: readonly (readonly [key: string, value: unknown])[];
+  set?: readonly (readonly [key: string, value: unknown])[];
+  remove?: readonly string[];
+  join?: readonly (readonly [set: string, member: string])[];
+  leave?: readonly (readonly [set: string, member: string])[];
 }
 
 export interface Store {
   get<T>(key: string): Promise<T | null>;
-  /** Returns false only when `onlyIfNew` or `onlyIfThere` kept it from writing. */
+  /** Returns false only when `onlyIfNew` kept it from writing. */
   set(key: string, value: unknown, options?: SetOptions): Promise<boolean>;
   delete(...keys: string[]): Promise<void>;
+  /** Makes the whole change at once, or returns false and leaves everything as it was. */
+  commit(change: Change): Promise<boolean>;
   /** Adds to a whole-number counter and returns the new total. It expires `ttlSeconds` after its first use. */
   increment(key: string, by: number, ttlSeconds: number): Promise<number>;
   addToSet(key: string, member: string): Promise<void>;

@@ -8,7 +8,6 @@ import { ring } from "../call/place";
 import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
-import type { ChainOutcome } from "../guard/outcome";
 import { allWallets, getLine, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
 import { CallRefused } from "../phone/twilio";
@@ -56,31 +55,34 @@ export async function watchPass(services: Services): Promise<PassSummary> {
 async function watchLine(services: Services, wallet: string): Promise<Did> {
   const { store } = services;
   const lock = `watching:${wallet}`;
-  if (!(await store.set(lock, 1, { onlyIfNew: true, ttlSeconds: LOCK_SECONDS }))) return null;
+  const mine = newId();
+  if (!(await store.set(lock, mine, { onlyIfNew: true, ttlSeconds: LOCK_SECONDS }))) return null;
   try {
     const line = await getLine(store, wallet);
     return line ? await step(services, wallet, line) : null;
   } finally {
-    await store.delete(lock);
+    // If this pass took too long, the lock may belong to the next one by now.
+    await store.commit({ expect: [[lock, mine]], remove: [lock] });
   }
 }
 
 async function step(services: Services, wallet: string, line: Line): Promise<Did> {
   const { store } = services;
-  const seen = await look(services, wallet, PATIENT, (error) => {
-    // Phoenix alone is enough to see the danger and ring.
-    reportError("reading a guard", error);
-    return null;
-  });
-  const input = await gather(services, wallet, line, seen);
+  const seen = await lookAt(services, wallet);
+  const state = await stateOf(services, wallet);
+  const input = { ...(await readings(services, line, seen, state)), state, backstop: seen && dueBackstop(seen) };
   let next = stepWatch(input);
   if (next.decision.kind === "backstop" && seen) {
     if (await backstop(services, seen, next.decision.symbol)) {
       await saveWatch(store, wallet, next.state);
       return "backstops";
     }
-    // It couldn't act, so the person is the only one who can.
-    next = stepWatch({ ...input, backstop: null });
+    // Nothing was cut, so the person may be the only one who can act. Whatever stopped it may also have ended the danger: look again.
+    const now = await lookAt(services, wallet).catch((error: unknown) => {
+      reportError("looking again after a refused backstop", error);
+      return seen;
+    });
+    next = stepWatch({ ...(await readings(services, line, now, state)), state, backstop: null });
   }
   if (next.decision.kind !== "ring" || next.state.phase !== "ringing") {
     await saveWatch(store, wallet, next.state);
@@ -111,17 +113,26 @@ async function warn(services: Services, wallet: string, line: Line, state: Extra
   }
 }
 
-async function gather({ store, now }: Services, wallet: string, line: Line, seen: Look | null): Promise<WatchInput> {
+/** Phoenix alone is enough to see the danger and ring. */
+const lookAt = (services: Services, wallet: string) =>
+  look(services, wallet, PATIENT, (error) => {
+    reportError("reading a guard", error);
+    return null;
+  });
+
+async function stateOf({ store }: Services, wallet: string): Promise<WatchState> {
   const note = await takeNote(store, wallet);
   const saved = await readWatch(store, wallet);
-  const state = note ? joinCall(saved, note) : saved;
+  return note ? joinCall(saved, note) : saved;
+}
+
+/** Everything that can change during a pass. */
+async function readings({ store, now }: Services, line: Line, seen: Look | null, state: WatchState): Promise<Omit<WatchInput, "state" | "backstop">> {
   return {
-    state,
     now: now(),
     distances: seen ? distancesIn(seen) : {},
     dangers: seen && !line.settings.paused ? dangersIn(seen, line.settings.callLinePct) : [],
     call: state.phase === "ringing" ? await readReport(store, state.callId) : null,
-    backstop: seen && dueBackstop(seen),
   };
 }
 
@@ -137,10 +148,7 @@ export function dueBackstop(seen: Look): WatchInput["backstop"] {
   return null;
 }
 
-/** Nothing is left to do after these: it was cut, someone else was faster, or the position is gone. */
-const SETTLED = new Set<ChainOutcome["kind"]>(["done", "stale", "closed"]);
-
-/** True only once the network says so. A transaction that was merely sent can still be dropped. */
+/** True only once the network says that it cut the position. A transaction that was merely sent can still be dropped. */
 async function backstop(services: Services, seen: Look, symbol: string): Promise<boolean> {
   const { guard, phoenix, now } = services;
   const guarded = guardOf(seen, symbol);
@@ -149,7 +157,7 @@ async function backstop(services: Services, seen: Look, symbol: string): Promise
     const result = await guard.backstop(guarded.status, await phoenix.marketAccounts(guarded.market), guarded.guard.actions);
     const outcome = result.sent ? await confirmation(services, result.signature, now() + CONFIRM_MS) : result.outcome;
     if (outcome?.kind === "failed") throw new KnownError("the transaction was refused; does the operator have SOL for fees?");
-    return outcome !== null && SETTLED.has(outcome.kind);
+    return outcome?.kind === "done";
   } catch (error) {
     reportError("the backstop", error);
     return false;

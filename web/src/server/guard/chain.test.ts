@@ -36,10 +36,12 @@ const custom = (name: GuardErrorName) => ({ InstructionError: [2, { Custom: guar
 const preflight = (err: unknown) => ({ error: { code: -32002, message: "Transaction simulation failed", data: { accounts: null, err, logs: [], unitsConsumed: 900 } } });
 const status = { subaccount: 0, traderAccount, address: guardPda, guard: null, delegate: "guard", armed: true } as const;
 
+const HALF = { bps: 5_000, agreedLots: BigInt(5_600) };
+
 describe("sending", () => {
   it("signs a cut as the operator, with a compute budget in front", async () => {
     const { guard, calls } = client({ getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
-    const sent = await guard.cut(status, market, 5_000, BigInt(9));
+    const sent = await guard.cut(status, market, HALF, BigInt(9));
     expect(sent).toMatchObject({ sent: true });
     const wire = getBase64Encoder().encode(calls.at(-1)!.params[0] as string);
     const message = getCompiledTransactionMessageDecoder().decode(getTransactionDecoder().decode(wire).messageBytes);
@@ -48,14 +50,14 @@ describe("sending", () => {
     const programs = message.instructions.map((instruction) => message.staticAccounts[instruction.programAddressIndex]);
     expect(programs).toEqual([COMPUTE_BUDGET_PROGRAM, COMPUTE_BUDGET_PROGRAM, PROGRAM]);
     expect([...message.instructions[1].data!]).toEqual([3, 0xe8, 3, 0, 0, 0, 0, 0, 0]);
-    expect([...message.instructions[2].data!]).toEqual([2, 3, 0, 0, 0, 0x88, 0x13, 9, 0, 0, 0, 0, 0, 0, 0, 1, 1]);
+    expect([...message.instructions[2].data!]).toEqual([2, 3, 0, 0, 0, 0x88, 0x13, 9, 0, 0, 0, 0, 0, 0, 0, 0xe0, 0x15, 0, 0, 0, 0, 0, 0, 1, 1]);
   });
 
   it.each([
-    ["NotInDanger", "moved"], ["StaleActions", "stale"], ["OnHold", "stale"], ["TooSoon", "stale"], ["NoPosition", "closed"], ["NotReduced", "failed"], ["NotOperator", "failed"],
+    ["NotInDanger", "moved"], ["StaleActions", "stale"], ["OnHold", "waiting"], ["TooSoon", "waiting"], ["PositionChanged", "changed"], ["NoPosition", "closed"], ["NotReduced", "failed"], ["NotOperator", "failed"],
   ] as const)("reports %s as %s without sending anything", async (name, kind) => {
     const { guard } = client({ getLatestBlockhash: blockhash, sendTransaction: preflight(custom(name)) });
-    expect(await guard.cut(status, market, 5_000, BigInt(0))).toEqual({ sent: false, outcome: { kind } });
+    expect(await guard.cut(status, market, HALF, BigInt(0))).toEqual({ sent: false, outcome: { kind } });
   });
 
   it("reports an error from Phoenix or the runtime as failed", async () => {
@@ -73,7 +75,7 @@ describe("sending", () => {
 
   it("sends nothing when it can't get a blockhash", async () => {
     const { guard, calls } = client({ getLatestBlockhash: new Error("down") });
-    await expect(guard.cut(status, market, 5_000, BigInt(0))).rejects.toThrow();
+    await expect(guard.cut(status, market, HALF, BigInt(0))).rejects.toThrow();
     expect(calls.map((call) => call.method)).toEqual(["getLatestBlockhash"]);
   });
 });

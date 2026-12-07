@@ -58,7 +58,7 @@ describe("ring keys", () => {
   it("stay on the position the phone rang for, whatever was asked in between", () => {
     const asked = turn(ring(twoPositions), { heard: "what's bitcoin at", facts: twoPositions });
     expect(asked.say).toBe("Bitcoin is at $97,124. Press 1 to cut your SOL long in half, 2 to close it, or 3 to hold.");
-    expect(turn(asked.state, { key: "1", facts: twoPositions }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 5000 });
+    expect(turn(asked.state, { key: "1", facts: twoPositions }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 5000, agreed: 56 });
   });
 
   it("never move to another position when the first one is gone", () => {
@@ -103,11 +103,11 @@ describe("spoken trades", () => {
   });
 
   it.each(["yes", "Yes.", "yeah", "yep", "yes please", "do it", "go ahead", "confirm", "Yeah, do it now", "one", "okay yes", "yes, cut it in half"])("%j confirms", (heard) => {
-    expect(turn(proposed().state, { heard }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 5000 });
+    expect(turn(proposed().state, { heard }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 5000, agreed: 56 });
   });
 
   it("key 1 confirms, and every other key cancels", () => {
-    expect(turn(proposed("close it").state, { key: "1" }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 10_000 });
+    expect(turn(proposed("close it").state, { key: "1" }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 10_000, agreed: 56 });
     for (const key of ["2", "3", "0", "9"]) {
       expect(turn(proposed().state, { key })).toMatchObject({ action: null, state: { pending: null }, say: expect.stringContaining("Nothing was changed.") });
     }
@@ -239,6 +239,41 @@ describe("holding", () => {
       expect([heard, heardIt.action]).toEqual([heard, null]);
       state = heardIt.state;
     }
+  });
+});
+
+describe("a position that changes before the answer", () => {
+  const grown = account([{ ...solLong, size: 112 }]);
+  const flipped = account([{ ...solLong, side: "short" }]);
+  const smaller = account([{ ...solLong, size: 40 }]);
+  const asked = () => turn(ring(), { heard: "close it" }).state;
+
+  it.each([
+    ["a key", ring, { key: "2" }],
+    ["a spoken yes", asked, { heard: "yes" }],
+    ["key 1 after a read-back", asked, { key: "1" }],
+  ])("is read back again instead of cut: %s", (_, state, answer) => {
+    const again = turn(state(), { ...answer, facts: grown });
+    expect(again).toMatchObject({ action: null, state: { pending: { agreed: 112 } } });
+    expect(again.say).toBe("Your position has changed since I asked. That closes your SOL long. It sells 112 SOL at about 66 dollars 91. Press 1 or say yes to confirm.");
+    expect(turn(again.state, { heard: "yes", facts: grown }).action).toMatchObject({ bps: 10_000, agreed: 112 });
+    const other = turn(state(), { ...answer, facts: flipped });
+    expect(other).toMatchObject({ action: null, state: { pending: { agreed: -56 } }, say: expect.stringContaining("It buys back 56 SOL") });
+  });
+
+  it("isn't accepted just because something else was said in between", () => {
+    const later = turn(ring(), { heard: "what's the price", facts: grown }).state;
+    expect(turn(later, { key: "1", facts: grown })).toMatchObject({ action: null, say: expect.stringContaining("That sells 56 SOL") });
+  });
+
+  it("may shrink, because that only makes the trade smaller", () => {
+    expect(turn(asked(), { heard: "yes", facts: smaller }).action).toEqual({ kind: "cut", symbol: "SOL", bps: 10_000, agreed: 56 });
+  });
+
+  it("is explained when only the guard noticed", () => {
+    const refused = afterAction(oneLong, grown, { kind: "cut", symbol: "SOL", bps: 5000 }, ring(), "changed");
+    expect(refused.say).toContain("Nothing was changed.");
+    expect(refused).toMatchObject({ end: false, state: { mode: "ask", pending: null } });
   });
 });
 

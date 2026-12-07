@@ -25,6 +25,8 @@ pub struct CutArgs {
     pub asset_id: u32,
     pub cut_bps: u16,
     pub expected_actions: u64,
+    /// The position the owner agreed to cut, negative for a short. A larger or opposite one is refused.
+    pub agreed_lots: i64,
     pub indexes: IndexCounts,
 }
 
@@ -63,6 +65,7 @@ pub fn cut(data: &[u8]) -> Result<CutArgs, GuardError> {
         asset_id: fields.u32()?,
         cut_bps: fields.u16()?,
         expected_actions: fields.u64()?,
+        agreed_lots: fields.i64()?,
         indexes: index_counts(&mut fields)?,
     };
     fields.end()?;

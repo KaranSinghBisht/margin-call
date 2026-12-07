@@ -29,7 +29,7 @@ describe("a warning call", () => {
     expect(await someone.pickUp()).toContain("Press 1 to cut it in half, 2 to close it, or 3 to hold.");
     expect(await someone.press("1")).toContain("You have 28 Sol left.");
     expect(guard.cut).toHaveBeenCalledTimes(1);
-    expect(guard.cut.mock.calls[0].slice(2, 4)).toEqual([5000, 4n]);
+    expect(guard.cut.mock.calls[0].slice(2, 4)).toEqual([{ bps: 5000, agreedLots: 5600n }, 4n]);
   });
 
   it("cuts once when Twilio sends the same key twice", async () => {
@@ -49,7 +49,7 @@ describe("a warning call", () => {
     expect(guard.cut).not.toHaveBeenCalled();
     await someone.say("close it");
     await someone.say("yes");
-    expect(guard.cut.mock.calls.map((call) => call[2])).toEqual([10_000]);
+    expect(guard.cut.mock.calls.map((call) => call[2])).toEqual([{ bps: 10_000, agreedLots: 5600n }]);
   });
 
   it("says so when the guard refuses, and never claims a cut that didn't happen", async () => {
@@ -70,6 +70,23 @@ describe("a warning call", () => {
       await watchPass(services);
       expect(dialled).toHaveLength(1);
     }
+  });
+
+  it("asks again about a position that grew, and tells the guard which size was agreed", async () => {
+    const { world, guard, someone } = await ringing();
+    await someone.pickUp();
+    world.positions = [{ ...solLong, size: 80 }];
+    expect(await someone.press("1")).toContain("Your position has changed since I asked. That sells 40 Sol");
+    expect(guard.cut).not.toHaveBeenCalled();
+    world.positions = [{ ...solLong, size: 60 }];
+    await someone.say("yes");
+    expect(guard.cut.mock.calls.map((call) => call[2])).toEqual([{ bps: 5000, agreedLots: 8000n }]);
+  });
+
+  it("says so when only the guard saw that the position grew", async () => {
+    const { someone } = await ringing({ send: () => ({ sent: false, outcome: { kind: "changed" } }) });
+    await someone.pickUp();
+    expect(await someone.press("1")).toMatch(/^The position changed just now, .* Nothing was changed\./);
   });
 
   it("only promises to hold when the guard is really paused", async () => {
@@ -166,6 +183,32 @@ describe("the watcher", () => {
       expect(await watchPass(test.services)).toMatchObject({ rang: 1, backstops: 0 });
       expect(test.guard.backstop).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("rings when the guard refused the backstop and the danger is still there", async () => {
+    for (const kind of ["stale", "waiting", "closed"] as const) {
+      const test = testServices({ positions: [critical], send: () => ({ sent: false, outcome: { kind } }) });
+      await test.connect();
+      expect([kind, await watchPass(test.services)]).toEqual([kind, { lines: 1, rang: 1, backstops: 0, failed: 0 }]);
+    }
+  });
+
+  it("doesn't ring when someone else's backstop was faster", async () => {
+    const test = testServices({ positions: [critical] });
+    test.world.send = () => {
+      test.world.positions = [halved];
+      return { sent: false, outcome: { kind: "stale" } };
+    };
+    await test.connect();
+    expect(await watchPass(test.services)).toMatchObject({ rang: 0, backstops: 0, failed: 0 });
+  });
+
+  it("leaves a lock alone that isn't its own any more", async () => {
+    const test = testServices();
+    await test.connect();
+    test.placeCall.mockImplementation(async () => void (await test.services.store.set(`watching:${WALLET}`, "a later pass")));
+    await watchPass(test.services);
+    expect(await test.services.store.get(`watching:${WALLET}`)).toBe("a later pass");
   });
 
   it("rings even if the guard can't be read", async () => {

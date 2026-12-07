@@ -22,6 +22,9 @@ export interface PositionFacts {
   hasStopLoss: boolean;
 }
 
+/** The size with a sign: negative for a short. */
+export const signedSize = ({ side, size }: Pick<PositionFacts, "side" | "size">) => (side === "long" ? size : -size);
+
 export interface AccountFacts {
   source: "live" | "replay";
   wallet: string;
@@ -36,7 +39,8 @@ export interface AccountFacts {
 }
 
 export type Action =
-  | { kind: "cut"; symbol: string; bps: number } // 5000 = half, 10000 = close
+  /** 5000 bps is half, 10000 closes it. `agreed` is the position the person agreed to cut; the guard refuses a larger or opposite one. */
+  | { kind: "cut"; symbol: string; bps: number; agreed?: number }
   | { kind: "hold"; minutes: number };
 
 export interface CallState {
@@ -54,6 +58,8 @@ export interface CallState {
   practice?: boolean;
   /** A machine is deciding whether to put us through. */
   screened?: boolean;
+  /** The position that the keys of a ring act on, as it was when the call opened. */
+  offered?: { symbol: string; agreed: number };
 }
 
 /**
@@ -97,6 +103,7 @@ export type ActionProblem =
   | "moved" // the guard refused because the position is no longer inside the call line
   | "stale" // the guard had already acted since the last prompt
   | "closed" // the position was already gone
+  | "changed" // the position has grown or changed sides since the person agreed
   | "lagging" // it went through, but the new figures aren't in yet
   | "unsure"; // sent, and the result isn't known
 

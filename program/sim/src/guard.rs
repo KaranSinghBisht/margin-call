@@ -93,11 +93,13 @@ pub fn cut(
     phoenix: &PhoenixAccounts,
     cut_bps: u16,
     expected_actions: u64,
+    agreed_lots: i64,
 ) -> Instruction {
     let mut data = vec![CUT];
     data.extend_from_slice(&phoenix.asset_id.to_le_bytes());
     data.extend_from_slice(&cut_bps.to_le_bytes());
     data.extend_from_slice(&expected_actions.to_le_bytes());
+    data.extend_from_slice(&agreed_lots.to_le_bytes());
     data.extend_from_slice(&phoenix.index_counts());
     instruction(cut_accounts(caller, trader, phoenix), data)
 }

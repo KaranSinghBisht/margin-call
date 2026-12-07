@@ -7,6 +7,8 @@ export type ChainOutcome =
   | { kind: "done" }
   | { kind: "moved" } // the position is no longer inside the line
   | { kind: "stale" } // the guard had already acted
+  | { kind: "waiting" } // the guard is on hold, or acted a few seconds ago
+  | { kind: "changed" } // the position has grown or changed sides since it was agreed
   | { kind: "closed" } // there is no position left
   | { kind: "failed" };
 
@@ -15,9 +17,12 @@ function fromCode(code: number): ChainOutcome {
     case "NotInDanger":
       return { kind: "moved" };
     case "StaleActions":
+      return { kind: "stale" };
     case "TooSoon":
     case "OnHold":
-      return { kind: "stale" };
+      return { kind: "waiting" };
+    case "PositionChanged":
+      return { kind: "changed" };
     case "NoPosition":
       return { kind: "closed" };
     default:

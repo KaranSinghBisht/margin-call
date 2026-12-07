@@ -20,13 +20,17 @@ type Decided = TurnOutput & { action: Action };
 type Started = { signature: string; account: number } | { problem: ActionProblem | undefined };
 
 /** The cut certainly didn't happen, so there is nothing to look at again. After a "stale", the guard may have done something else. */
-export const CERTAIN = new Set<ActionProblem>(["failed", "moved", "closed"]);
+export const CERTAIN = new Set<ActionProblem>(["failed", "moved", "closed", "changed"]);
 
 const SLOTS_PER_MINUTE = 150;
 /** Don't start a transaction that couldn't be reported in time. */
 const LEAST_MS = 700;
 
-export const problemOf = ({ kind }: ChainOutcome): ActionProblem | undefined => (kind === "done" ? undefined : kind);
+export function problemOf({ kind }: ChainOutcome): ActionProblem | undefined {
+  if (kind === "done") return undefined;
+  // Only the backstop has to wait. If it ever happens here, the guard did something else first.
+  return kind === "waiting" ? "stale" : kind;
+}
 
 export async function act(services: Services, webhook: Webhook<"turn">, scene: Scene, decided: Decided): Promise<string> {
   const { ticket, desk } = webhook;
@@ -59,7 +63,7 @@ async function start(services: Services, { ticket, deadline }: Webhook<"turn">, 
   // Written before sending, so that a crash in between leaves the watcher looking again instead of going quiet.
   if (action.kind === "cut") await reportOutcome(store, ticket.callId, account, { cut: "unsure" });
   try {
-    const result = await send(services, guarded, action, BigInt(expected), () => deadline - now());
+    const result = await send(services, live, guarded, action, BigInt(expected), () => deadline - now());
     if (result.sent) return { signature: result.signature, account: guarded.status.subaccount };
     const problem = problemOf(result.outcome);
     if (action.kind === "cut" && problem && CERTAIN.has(problem)) await reportOutcome(store, ticket.callId, account, { cut: null });
@@ -70,11 +74,18 @@ async function start(services: Services, { ticket, deadline }: Webhook<"turn">, 
   }
 }
 
-async function send({ guard, phoenix }: Services, { status, market }: Guarded, action: Action, expected: bigint, left: () => number): Promise<SendResult> {
+/** The size that was agreed, in Phoenix's units. The position as it is now tells how large one unit is. */
+function agreedLots({ facts, holdings }: Look, { symbol, agreed }: Extract<Action, { kind: "cut" }>): bigint {
+  const index = facts.positions.findIndex((position) => position.symbol === symbol);
+  const { lots } = holdings[index];
+  return BigInt(agreed === undefined ? lots : Math.round((agreed * Math.abs(lots)) / facts.positions[index].size));
+}
+
+async function send({ guard, phoenix }: Services, live: Look, { status, market }: Guarded, action: Action, expected: bigint, left: () => number): Promise<SendResult> {
   if (!guard) return { sent: false, outcome: { kind: "failed" } };
   if (action.kind === "hold") return guard.hold(status, Math.min(MAX_HOLD_SLOTS, Math.round(action.minutes * SLOTS_PER_MINUTE)), expected, left());
   const accounts = await phoenix.marketAccounts(market);
-  return guard.cut(status, accounts, action.bps, expected, left());
+  return guard.cut(status, accounts, { bps: action.bps, agreedLots: agreedLots(live, action) }, expected, left());
 }
 
 /** The same words as a real trade, with recorded numbers. */

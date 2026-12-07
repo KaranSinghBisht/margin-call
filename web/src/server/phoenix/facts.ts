@@ -23,6 +23,8 @@ export interface Holding {
   /** The market's own symbol. The facts add "(isolated 1)" outside cross margin. */
   market: string;
   subaccount: number;
+  /** Phoenix's own count, negative for a short. */
+  lots: number;
 }
 
 export interface Account {
@@ -78,7 +80,7 @@ function positionsIn(subaccount: Subaccount, markets: ReadonlyMap<string, Market
     .filter((row) => row.basePositionLots !== 0)
     .map((row) => ({
       position: toPosition(row, subaccount, markets),
-      holding: { market: row.symbol, subaccount: subaccount.subaccountIndex },
+      holding: { market: row.symbol, subaccount: subaccount.subaccountIndex, lots: row.basePositionLots },
     }));
 }
 

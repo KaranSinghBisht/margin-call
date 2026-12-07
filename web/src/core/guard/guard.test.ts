@@ -34,9 +34,9 @@ describe("instruction data, byte for byte from SPEC section 1", () => {
     expect(bytes(updateInstruction({ guardProgram, owner, guard, settings: { ...settings, anytime: false } })).at(-1)).toBe(0);
   });
 
-  it("Cut: tag, asset, cut, expected actions, index counts", () => {
-    const cut = cutInstruction({ guardProgram, operator, guard, traderAccount, market, cutBps: 5000, expectedActions });
-    expect(bytes(cut)).toEqual([2, 7, 0, 0, 0, 0x88, 0x13, ...actionsBytes, 2, 1]);
+  it("Cut: tag, asset, cut, expected actions, agreed lots, index counts", () => {
+    const cut = cutInstruction({ guardProgram, operator, guard, traderAccount, market, cutBps: 5000, expectedActions, agreedLots: BigInt(-2) });
+    expect(bytes(cut)).toEqual([2, 7, 0, 0, 0, 0x88, 0x13, ...actionsBytes, 0xfe, 255, 255, 255, 255, 255, 255, 255, 2, 1]);
   });
 
   it("Hold: tag, slots, expected actions", () => {
@@ -58,7 +58,7 @@ describe("accounts, in the program's order", () => {
       [operator, "s"], [guard, "w"], [traderAccount, "w"], [PHOENIX_PROGRAM, "r"], [HAWKEYE_PROGRAM, "r"], [PHOENIX_LOG_AUTHORITY, "r"],
       [PHOENIX_GLOBAL_CONFIG, "w"], [key(8), "w"], [key(6), "w"], [key(7), "w"], [key(9), "w"], [key(10), "w"], [key(11), "w"],
     ];
-    expect(roles(cutInstruction({ guardProgram, operator, guard, traderAccount, market, cutBps: 1, expectedActions }))).toEqual(expected);
+    expect(roles(cutInstruction({ guardProgram, operator, guard, traderAccount, market, cutBps: 1, expectedActions, agreedLots: BigInt(1) }))).toEqual(expected);
     expect(roles(backstopInstruction({ guardProgram, operator, guard, traderAccount, market, expectedActions }))).toEqual(expected);
   });
 
@@ -159,7 +159,8 @@ it("names the program's errors", () => {
   expect(guardErrorName(0x4d43_000c)).toBe("StaleActions");
   expect(guardErrorName(0x4d43_000e)).toBe("NotInDanger");
   expect(guardErrorName(0x4d43_0017)).toBe("Overflow");
-  expect([guardErrorName(0x4d43_0018), guardErrorName(1), guardErrorName(0)]).toEqual([null, null, null]);
+  expect(guardErrorName(0x4d43_0018)).toBe("PositionChanged");
+  expect([guardErrorName(0x4d43_0019), guardErrorName(1), guardErrorName(0)]).toEqual([null, null, null]);
   expect(guardErrorCode("NotInDanger")).toBe(0x4d43_000e);
 });
 

@@ -71,7 +71,7 @@ describe("isolated subaccounts", () => {
     expect(facts.equityUsd).toBeCloseTo(360975.571224 + 80, 6);
     expect(facts.positions[0]).toMatchObject({ side: "short", size: 10, markPrice: 67, pnlUsd: -20, fundingUsd: -1.5, hasStopLoss: true });
     expect(facts.positions[0].distancePct).toBeCloseTo(5, 6);
-    expect(holdings[0]).toEqual({ market: "SOL", subaccount: 1 });
+    expect(holdings[0]).toEqual({ market: "SOL", subaccount: 1, lots: -1000 });
     expect(subaccounts).toEqual([0, 1]);
   });
 

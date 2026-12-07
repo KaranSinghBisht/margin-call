@@ -52,6 +52,8 @@ pub enum GuardError {
     NotReduced,
     /// Arithmetic overflow.
     Overflow,
+    /// The position has grown or changed sides since the owner agreed to the cut.
+    PositionChanged,
 }
 
 impl From<GuardError> for ProgramError {

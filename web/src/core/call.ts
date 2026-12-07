@@ -6,7 +6,7 @@ import { classify, normalize, spokenKey, type Intent } from "./hear/intent";
 import { marketIn } from "./hear/market";
 import * as say from "./speak/sentences";
 import * as trade from "./speak/trading";
-import { DEFAULT_CALL_LINE_PCT, DEFAULT_HOLD_MINUTES } from "./types";
+import { DEFAULT_CALL_LINE_PCT, DEFAULT_HOLD_MINUTES, signedSize } from "./types";
 import type { AccountFacts, Action, ActionProblem, CallState, PositionFacts, Scope, TurnInput, TurnOutput } from "./types";
 
 type Change = Partial<Omit<TurnOutput, "state">> & { state?: Partial<CallState> };
@@ -30,7 +30,8 @@ export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: s
     return reply(state, { say: say.earlyOpening(position, callLinePct), state: { mode: "ask" } });
   }
   // Without a guard the opening doesn't offer the keys, so the rest is an ordinary call.
-  return reply(state, { say: say.ringOpening(position, scope), state: { mode: scope === "none" ? "ask" : "ring" } });
+  const keys: Partial<CallState> = scope === "none" ? { mode: "ask" } : { offered: { symbol: position.symbol, agreed: signedSize(position) } };
+  return reply(state, { say: say.ringOpening(position, scope), state: keys });
 }
 
 /** Says from the start what the call is about, for someone who has only just come to the phone. */
@@ -70,6 +71,7 @@ export function afterAction(
   if (problem === "failed") return finish(trade.FAILED);
   if (problem === "moved") return finish(trade.MOVED_AWAY);
   if (problem === "closed") return finish(trade.ALREADY_CLOSED);
+  if (problem === "changed") return finish(trade.CHANGED_FIRST);
   if (problem === "lagging") return finish(trade.DONE_NO_NUMBERS);
   const was = held(before, action.symbol);
   const now = after && held(after, action.symbol);
@@ -139,7 +141,8 @@ function ringKey(turn: TurnInput, key: string): TurnOutput {
 function keyAction(state: CallState, key: string): Action | null {
   if (key === "3") return { kind: "hold", minutes: DEFAULT_HOLD_MINUTES };
   if (!state.focus || (key !== "1" && key !== "2")) return null;
-  return { kind: "cut", symbol: state.focus, bps: key === "1" ? 5000 : 10_000 };
+  const agreed = state.offered?.symbol === state.focus ? state.offered.agreed : undefined;
+  return { kind: "cut", symbol: state.focus, bps: key === "1" ? 5000 : 10_000, agreed };
 }
 
 function silence(turn: TurnInput): TurnOutput {
@@ -278,20 +281,27 @@ function leaveIt(turn: TurnInput, position: PositionFacts, leaving: boolean): Tu
 
 /** Reads a spoken trade or hold back and waits for a clear yes. A machine can say "please hold", but it won't say yes. */
 function propose(turn: TurnInput, action: Action, first = ""): TurnOutput {
-  const ask = (question: string) => reply(turn.state, { say: `${first} ${question}`.trim(), state: { pending: action } });
-  if (action.kind === "hold") return ask(trade.readBackHold(action.minutes));
+  const ask = (question: string, pending: Action) => reply(turn.state, { say: `${first} ${question}`.trim(), state: { pending } });
+  if (action.kind === "hold") return ask(trade.readBackHold(action.minutes), action);
   const position = held(turn.facts, action.symbol);
   const refusal = position ? refuse(turn, position) : alreadyClosed(turn);
   if (refusal || !position) return refusal ?? alreadyClosed(turn);
-  return ask(trade.readBack(plan(position, { by: "bps", bps: action.bps })));
+  return ask(trade.readBack(plan(position, { by: "bps", bps: action.bps })), { ...action, agreed: signedSize(position) });
 }
 
 function perform(turn: TurnInput, action: Action): TurnOutput {
   if (action.kind === "hold") return reply(turn.state, { say: trade.doing(action, null), action });
   const position = held(turn.facts, action.symbol);
   if (!position) return alreadyClosed(turn);
-  return refuse(turn, position) ?? reply(turn.state, { say: trade.doing(action, position), action });
+  const now = signedSize(position);
+  const { agreed = now } = action;
+  // They agreed to a share of another position, so read it back as it is now.
+  if (!isWithin(now, agreed)) return propose(turn, action, trade.CHANGED);
+  return refuse(turn, position) ?? reply(turn.state, { say: trade.doing(action, position), action: { ...action, agreed } });
 }
+
+/** On the same side and no larger. The guard has the same rule on-chain. */
+const isWithin = (now: number, agreed: number) => Math.sign(now) === Math.sign(agreed) && Math.abs(now) <= Math.abs(agreed);
 
 const alreadyClosed = (turn: TurnInput) => reply(turn.state, { say: `${trade.ALREADY_CLOSED} ${say.ANYTHING_ELSE}`, state: { mode: "ask" } });
 

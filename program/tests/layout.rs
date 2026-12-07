@@ -187,6 +187,20 @@ fn only_a_smaller_position_on_the_same_side_counts_as_a_cut() {
 }
 
 #[test]
+fn only_the_agreed_side_and_size_may_be_cut() {
+    for agreed in -6_i64..=6 {
+        for lots in -6_i64..=6 {
+            let position = Position { lots, mark_ticks: 1, distance_bps: 0 };
+            let same_side = lots == 0 || lots.signum() == agreed.signum();
+            assert_eq!(position.is_within(agreed), same_side && lots.abs() <= agreed.abs(), "{agreed} -> {lots}");
+        }
+    }
+    for (lots, agreed) in [(i64::MIN, i64::MIN), (i64::MAX, i64::MAX)] {
+        assert!(Position { lots, mark_ticks: 1, distance_bps: 0 }.is_within(agreed));
+    }
+}
+
+#[test]
 fn settings_stay_inside_the_bounds() {
     let good = Settings {
         operator: [9; 32],

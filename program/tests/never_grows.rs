@@ -131,7 +131,7 @@ fn corrupted_instructions_never_grow_or_flip_a_position() {
             if before == 0 {
                 break;
             }
-            let mut ix = guard::cut(desk.operator, account, &sol, random.pick(&[1, 50, 500]), actions);
+            let mut ix = guard::cut(desk.operator, account, &sol, random.pick(&[1, 50, 500]), actions, before);
             corrupt(&mut random, &mut ix, &known);
             // Signatures can't be forged, so only the operator's survives.
             for meta in &mut ix.accounts {

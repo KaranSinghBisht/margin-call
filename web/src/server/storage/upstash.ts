@@ -1,7 +1,7 @@
 /** Upstash Redis over its REST API: one POST per command, or several to /pipeline. */
 
 import { KnownError } from "../log";
-import type { SetOptions, Store } from "./store";
+import type { Change, SetOptions, Store } from "./store";
 
 type Command = (string | number)[];
 interface Reply {
@@ -10,6 +10,37 @@ interface Reply {
 }
 
 const TIMEOUT_MS = 2_000;
+
+/** Redis runs a script without letting anything else in between. Keys go in by number, so that KEYS lists every one. */
+const COMMIT = `
+local change = cjson.decode(ARGV[1])
+for _, pair in ipairs(change.expect) do
+  local now = redis.call('GET', KEYS[pair[1]])
+  if pair[2] == '' then
+    if now then return 0 end
+  elseif now ~= pair[2] then
+    return 0
+  end
+end
+for _, pair in ipairs(change.set) do redis.call('SET', KEYS[pair[1]], pair[2]) end
+for _, one in ipairs(change.remove) do redis.call('DEL', KEYS[one[1]]) end
+for _, pair in ipairs(change.join) do redis.call('SADD', KEYS[pair[1]], pair[2]) end
+for _, pair in ipairs(change.leave) do redis.call('SREM', KEYS[pair[1]], pair[2]) end
+return 1`;
+
+/** No JSON value is an empty string, so that can stand for a missing key. */
+function commitCommand({ expect, set = [], remove = [], join = [], leave = [] }: Change): Command {
+  const keys: string[] = [];
+  const place = (key: string) => (keys.includes(key) ? keys.indexOf(key) + 1 : keys.push(key));
+  const change = {
+    expect: expect.map(([key, value]) => [place(key), value === null ? "" : JSON.stringify(value)]),
+    set: set.map(([key, value]) => [place(key), JSON.stringify(value)]),
+    remove: remove.map((key) => [place(key)]),
+    join: join.map(([key, member]) => [place(key), member]),
+    leave: leave.map(([key, member]) => [place(key), member]),
+  };
+  return ["EVAL", COMMIT, keys.length, ...keys, JSON.stringify(change)];
+}
 
 export interface UpstashConfig {
   url: string;
@@ -47,12 +78,12 @@ export function upstashStore({ url, token }: UpstashConfig, send: typeof fetch =
       const command: Command = ["SET", key, JSON.stringify(value)];
       if (options.ttlSeconds) command.push("EX", Math.ceil(options.ttlSeconds));
       if (options.onlyIfNew) command.push("NX");
-      if (options.onlyIfThere) command.push("XX");
       return (await run(command)) === "OK";
     },
     async delete(...keys: string[]) {
       if (keys.length) await run(["DEL", ...keys]);
     },
+    commit: async (change: Change) => Number(await run(commitCommand(change))) === 1,
     async increment(key: string, by: number, ttlSeconds: number) {
       const [total] = await runAll([["INCRBY", key, by], ["EXPIRE", key, Math.ceil(ttlSeconds), "NX"]]);
       return Number(total);

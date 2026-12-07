@@ -42,7 +42,7 @@ export async function saveSettings(request: Request, services: Services): Promis
   ownHost(request, services.config);
   const { wallet, line, desk } = await needSignedIn(request, services);
   const change = await readJson(request, settingsBody);
-  const changed = await changeSettings(services.store, wallet, line, change);
+  const changed = await changeSettings(services.store, wallet, line.since, change);
   if (!changed) throw new HttpError(401, "signed-out");
   return json({ line: viewOf(wallet, changed, desk) });
 }
@@ -50,8 +50,8 @@ export async function saveSettings(request: Request, services: Services): Promis
 /** Deletes the number and the line at once. Notes about its last calls expire within hours. */
 export async function disconnect(request: Request, services: Services): Promise<Response> {
   ownHost(request, services.config);
-  const { wallet } = await needSignedIn(request, services);
-  await removeLine(services.store, wallet);
+  const { wallet, line } = await needSignedIn(request, services);
+  await removeLine(services.store, wallet, line.since);
   return json({ line: null }, 200, clearedCookie(services));
 }
 

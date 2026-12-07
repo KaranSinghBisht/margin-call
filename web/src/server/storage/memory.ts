@@ -1,6 +1,6 @@
 /** Storage for tests and local development. It is gone when the process ends, and not shared between processes. */
 
-import type { SetOptions, Store } from "./store";
+import type { Change, SetOptions, Store } from "./store";
 
 interface Entry {
   json: string;
@@ -27,12 +27,20 @@ export function memoryStore(now: () => number = Date.now): Store {
     },
     async set(key: string, value: unknown, options: SetOptions = {}) {
       if (options.onlyIfNew && read(key)) return false;
-      if (options.onlyIfThere && !read(key)) return false;
       values.set(key, { json: JSON.stringify(value), expiresAt: expiry(options.ttlSeconds) });
       return true;
     },
     async delete(...keys: string[]) {
       for (const key of keys) values.delete(key);
+    },
+    async commit({ expect, set = [], remove = [], join = [], leave = [] }: Change) {
+      const same = ([key, value]: readonly [string, unknown]) => (read(key)?.json ?? null) === (value === null ? null : JSON.stringify(value));
+      if (!expect.every(same)) return false;
+      for (const [key, value] of set) values.set(key, { json: JSON.stringify(value), expiresAt: Infinity });
+      for (const key of remove) values.delete(key);
+      for (const [key, member] of join) sets.set(key, (sets.get(key) ?? new Set()).add(member));
+      for (const [key, member] of leave) sets.get(key)?.delete(member);
+      return true;
     },
     async increment(key: string, by: number, ttlSeconds: number) {
       const entry = read(key);

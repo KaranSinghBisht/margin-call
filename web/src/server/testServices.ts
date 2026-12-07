@@ -2,7 +2,7 @@
 
 import { address } from "@solana/kit";
 import { vi } from "vitest";
-import type { AccountFacts, PositionFacts } from "@/core";
+import { signedSize, type AccountFacts, type PositionFacts } from "@/core";
 import type { Guard, MarketAccounts } from "@/core/guard";
 import { account, solLong } from "@/core/testFacts";
 import { pickedUp } from "./call/open";
@@ -53,7 +53,12 @@ const market = { assetId: 0, orderbook: KEY, splines: KEY, perpAssetMap: KEY, gl
 
 function accountOf(positions: PositionFacts[], wallet: string, now: number): Account {
   const facts: AccountFacts = account(positions, { wallet, asOf: now });
-  return { facts, holdings: positions.map(({ symbol }) => ({ market: symbol.split(" ")[0], subaccount: symbol.includes("isolated") ? 1 : 0 })), subaccounts: [0], pdaIndex: 0 };
+  const holdings = positions.map((position) => ({
+    market: position.symbol.split(" ")[0],
+    subaccount: position.symbol.includes("isolated") ? 1 : 0,
+    lots: Math.round(signedSize(position) * 100),
+  }));
+  return { facts, holdings, subaccounts: [0], pdaIndex: 0 };
 }
 
 function fakeGuard(world: World) {

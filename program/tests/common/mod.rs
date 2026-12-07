@@ -87,13 +87,20 @@ impl Desk {
         self.x.accounts(symbol).expect("market accounts")
     }
 
+    /// Cuts the SOL position as it is now.
     pub fn cut(&mut self, cut_bps: u16, expected_actions: u64) -> Sent {
-        let ix = self.cut_ix(SOL, cut_bps, expected_actions);
+        let agreed_lots = self.lots(SOL);
+        self.cut_agreed(cut_bps, expected_actions, agreed_lots)
+    }
+
+    /// Cuts the SOL position after the owner agreed to it at another size.
+    pub fn cut_agreed(&mut self, cut_bps: u16, expected_actions: u64, agreed_lots: i64) -> Sent {
+        let ix = self.cut_ix(SOL, cut_bps, expected_actions, agreed_lots);
         self.x.send(vec![ix], "operator")
     }
 
-    pub fn cut_ix(&self, symbol: &str, cut_bps: u16, expected_actions: u64) -> Instruction {
-        guard::cut(self.operator, self.account(), &self.phoenix(symbol), cut_bps, expected_actions)
+    pub fn cut_ix(&self, symbol: &str, cut_bps: u16, expected_actions: u64, agreed_lots: i64) -> Instruction {
+        guard::cut(self.operator, self.account(), &self.phoenix(symbol), cut_bps, expected_actions, agreed_lots)
     }
 
     /// The backstop, sent by someone with no connection to the trader.

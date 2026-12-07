@@ -33,7 +33,7 @@ fn target() -> Desk {
 fn both(desk: &mut Desk) -> [(Instruction, &'static str); 2] {
     let stranger = desk.stranger();
     let backstop = guard::backstop(stranger, desk.account(), &desk.phoenix(SOL), 0);
-    [(desk.cut_ix(SOL, 5_000, 0), "operator"), (backstop, "stranger")]
+    [(desk.cut_ix(SOL, 5_000, 0, LOTS), "operator"), (backstop, "stranger")]
 }
 
 /// Applies `change` to a valid Cut and a valid Backstop and expects the guard to refuse both.
@@ -76,10 +76,10 @@ fn only_the_operator_can_cut() {
     let stranger = desk.stranger();
     let seed = desk.trader.seed.clone();
     for (key, signer) in [(stranger, "stranger"), (owner, seed.as_str())] {
-        let ix = guard::cut(key, account, &phoenix, 5_000, 0);
+        let ix = guard::cut(key, account, &phoenix, 5_000, 0, LOTS);
         rejected(desk.x.send(vec![ix], signer), GuardError::NotOperator);
     }
-    let mut unsigned = desk.cut_ix(SOL, 5_000, 0);
+    let mut unsigned = desk.cut_ix(SOL, 5_000, 0, LOTS);
     unsigned.accounts[0].is_signer = false;
     rejected(desk.x.send(vec![unsigned], "stranger"), GuardError::MissingSignature);
     untouched(&mut desk);
@@ -96,7 +96,7 @@ fn a_replaced_operator_loses_its_power_at_once() {
     let account = desk.account();
     rejected(desk.x.send(vec![guard::hold(old, account, 10, 0)], "operator"), GuardError::NotOperator);
     untouched(&mut desk);
-    let ix = guard::cut(new_operator, account, &desk.phoenix(SOL), 5_000, 0);
+    let ix = guard::cut(new_operator, account, &desk.phoenix(SOL), 5_000, 0, LOTS);
     passes(desk.x.send(vec![ix], "new-operator"));
 }
 
@@ -112,7 +112,7 @@ fn another_traders_guard_is_refused() {
     desk.x.delegate_to_guard(&attacker).expect("delegation passes");
 
     let phoenix = desk.phoenix(SOL);
-    let mut their_guard_my_victim = guard::cut(key, own_account, &phoenix, 10_000, 0);
+    let mut their_guard_my_victim = guard::cut(key, own_account, &phoenix, 10_000, 0, LOTS);
     their_guard_my_victim.accounts[TRADER].pubkey = desk.account();
     rejected(desk.x.send(vec![their_guard_my_victim], &attacker.seed), GuardError::BadGuard);
 
@@ -275,7 +275,7 @@ fn a_disarmed_guard_cant_be_revived_in_the_same_transaction() {
         accounts: vec![AccountMeta::new(owner, true), AccountMeta::new(guard_address(&account), false)],
         data: transfer,
     };
-    let cut = desk.cut_ix(SOL, 5_000, 0);
+    let cut = desk.cut_ix(SOL, 5_000, 0, LOTS);
     let bundle = vec![guard::disarm(owner, account), refund.clone(), cut.clone()];
     rejected(desk.x.send(bundle, &seed), GuardError::BadGuard);
     untouched(&mut desk);

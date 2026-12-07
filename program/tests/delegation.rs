@@ -98,11 +98,11 @@ fn an_isolated_account_has_its_own_guard_and_syncing_it_disconnects_the_guard() 
 
     // The parent's guard can't be used on the child.
     let phoenix = desk.phoenix(SOL);
-    let mut wrong_guard = guard::cut(desk.operator, account, &phoenix, 5_000, 0);
+    let mut wrong_guard = guard::cut(desk.operator, account, &phoenix, 5_000, 0, 3_000);
     wrong_guard.accounts[1].pubkey = guard_address(&desk.account());
     rejected(desk.x.send(vec![wrong_guard], "operator"), GuardError::BadGuard);
 
-    passes(desk.x.send(vec![guard::cut(desk.operator, account, &phoenix, 5_000, 0)], "operator"));
+    passes(desk.x.send(vec![guard::cut(desk.operator, account, &phoenix, 5_000, 0, 3_000)], "operator"));
     assert_eq!(desk.x.position(&child, SOL).expect("position").base_lots, 1_500);
 
     // Syncing copies the parent's delegate over the child's. From then on the child's guard can't sign.
@@ -116,10 +116,10 @@ fn an_isolated_account_has_its_own_guard_and_syncing_it_disconnects_the_guard() 
     let sync = create_sync_parent_to_child_ix(sync).expect("sync instruction");
     passes(desk.x.send(vec![sync.into()], &child.seed));
     desk.x.move_to_distance(&child, SOL, 450).expect("price moves");
-    phoenix_refused(desk.x.send(vec![guard::cut(desk.operator, account, &phoenix, 5_000, 1)], "operator"));
+    phoenix_refused(desk.x.send(vec![guard::cut(desk.operator, account, &phoenix, 5_000, 1, 1_500)], "operator"));
     assert_eq!(desk.x.position(&child, SOL).expect("position").base_lots, 1_500);
 
     desk.x.delegate_to_guard(&child).expect("the owner reconnects it");
-    passes(desk.x.send(vec![guard::cut(desk.operator, account, &phoenix, 5_000, 1)], "operator"));
+    passes(desk.x.send(vec![guard::cut(desk.operator, account, &phoenix, 5_000, 1, 1_500)], "operator"));
     assert_eq!(desk.x.position(&child, SOL).expect("position").base_lots, 750);
 }

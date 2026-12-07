@@ -132,7 +132,7 @@ export function joinCall(state: WatchState, call: OtherCall): WatchState {
 export function stepWatch(asked: WatchInput): WatchStep {
   const input = { ...asked, state: { ...asked.state, told: refreshed(asked) } };
   const { state, now, backstop } = input;
-  if (backstop && !someoneDeciding(input)) {
+  if (backstop && !someoneDeciding(input, backstop.account)) {
     // Only this account is dealt with. A call that is under way and everything known about the others stay as they are.
     const told = { ...state.told, [backstop.account]: { pct: null, until: now + QUIET_MS } };
     return { state: { ...state, told }, decision: { kind: "backstop", symbol: backstop.symbol } };
@@ -180,9 +180,12 @@ function hearAbout(accounts: number[], { state: { told }, now, call, distances }
   return Object.fromEntries(accounts.map((account) => [account, hear(account)]));
 }
 
-/** The backstop gives a person on the line a moment to choose. Any voice counts here, because a machine only delays it by 40 seconds. */
-function someoneDeciding({ state, now, call }: WatchInput): boolean {
-  if (state.phase !== "ringing" || !call?.answeredAt || call.endedAt || decisions(call).length > 0) return false;
+/**
+ * The backstop gives a person on the line a moment to choose, if the call is about this account. Any voice counts here, because a
+ * machine only delays it by 40 seconds.
+ */
+function someoneDeciding({ state, now, call }: WatchInput, account: number): boolean {
+  if (state.phase !== "ringing" || state.account !== account || !call?.answeredAt || call.endedAt || decisions(call).length > 0) return false;
   return now - call.answeredAt < (call.talking ? TALKING_MS : PICKED_UP_MS);
 }
 

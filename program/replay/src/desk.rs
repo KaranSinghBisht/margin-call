@@ -107,7 +107,8 @@ impl Desk {
     pub fn cut(&mut self, t: u64, cut_bps: u16) -> Result<Event, SimError> {
         let phoenix = self.exchange.accounts(SOL)?;
         let operator = self.settings.operator;
-        let ix = guard::cut(operator, trader_account(&self.trader)?, &phoenix, cut_bps, self.actions);
+        let lots = self.exchange.position(&self.trader, SOL)?.base_lots;
+        let ix = guard::cut(operator, trader_account(&self.trader)?, &phoenix, cut_bps, self.actions, lots);
         let sent = self.exchange.send(vec![ix], "operator")?;
         self.guarded_event(t, Kind::Cut, &sent)
     }

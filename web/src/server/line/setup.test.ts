@@ -109,8 +109,8 @@ describe("connecting a phone", () => {
   it("can't bring a removed phone back by saving its settings", async () => {
     const { services, connect } = testServices();
     const line = await connect();
-    await removeLine(services.store, WALLET);
-    expect(await changeSettings(services.store, WALLET, line, { paused: true })).toBeNull();
+    await removeLine(services.store, WALLET, line.since);
+    expect(await changeSettings(services.store, WALLET, line.since, { paused: true })).toBeNull();
     expect(await getLine(services.store, WALLET)).toBeNull();
   });
 

@@ -14,6 +14,7 @@ export interface CutPlan {
 export const CONFIRM = "Press 1 or say yes to confirm.";
 export const NOT_A_CLEAR_YES = "I need a clear yes, so nothing was changed.";
 export const ONE_AT_A_TIME = "I can only do one at a time.";
+export const CHANGED = "Your position has changed since I asked.";
 export const ALREADY_CLOSED = "That position is already closed.";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -81,6 +82,7 @@ export function guardActedFirst(after: PositionFacts | null, wanted: Action["kin
   return `The guard already acted while we were talking, so ${wanted === "cut" ? "I didn't cut again" : "it isn't on hold"}. ${now}`;
 }
 
+export const CHANGED_FIRST = `The position changed just now, so the guard didn't let me cut it. ${NOTHING_CHANGED} Tell me again if you still want to.`;
 export const DONE_NO_NUMBERS = "Done, the cut went through. I don't have the new numbers yet, so ask me again in a moment.";
 export const UNSURE = "I sent it, but I can't see the result yet. I'll check, and call you back if it's still close.";
 export const FAILED = `That didn't go through. ${NOTHING_CHANGED}`;

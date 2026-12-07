@@ -21,7 +21,7 @@ Needs [Rust](https://rustup.rs) and the [Solana CLI](https://docs.anza.xyz/cli/i
 
 ```sh
 cargo build-sbf                        # first: the tests load the built program
-cargo test                             # 78 tests
+cargo test                             # 82 tests
 cargo run -p margin-call-replay        # writes ../web/src/replay/dec3.json
 ```
 

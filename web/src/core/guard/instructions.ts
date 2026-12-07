@@ -89,22 +89,25 @@ export interface CutInput extends GuardKeys {
   market: MarketAccounts;
   cutBps: number;
   expectedActions: bigint;
+  /** The position that the owner agreed to cut, negative for a short. */
+  agreedLots: bigint;
 }
 
-export function cutInstruction({ guardProgram, operator, guard, traderAccount, market, cutBps, expectedActions }: CutInput): Instruction {
-  const data = new Uint8Array(17);
+export function cutInstruction({ guardProgram, operator, guard, traderAccount, market, cutBps, expectedActions, agreedLots }: CutInput): Instruction {
+  const data = new Uint8Array(25);
   const view = new DataView(data.buffer);
   data[0] = TAG.cut;
   view.setUint32(1, market.assetId, true);
   view.setUint16(5, cutBps, true);
   view.setBigUint64(7, expectedActions, true);
-  data[15] = market.globalTraderIndex.length;
-  data[16] = market.activeTraderBuffer.length;
+  view.setBigInt64(15, agreedLots, true);
+  data[23] = market.globalTraderIndex.length;
+  data[24] = market.activeTraderBuffer.length;
   return { programAddress: guardProgram, accounts: marketAccounts(operator, guard, traderAccount, market), data };
 }
 
 /** Anyone may send this; the guard decides whether it's time. */
-export function backstopInstruction({ guardProgram, operator, guard, traderAccount, market, expectedActions }: Omit<CutInput, "cutBps">): Instruction {
+export function backstopInstruction({ guardProgram, operator, guard, traderAccount, market, expectedActions }: Omit<CutInput, "cutBps" | "agreedLots">): Instruction {
   const data = new Uint8Array(15);
   const view = new DataView(data.buffer);
   data[0] = TAG.backstop;

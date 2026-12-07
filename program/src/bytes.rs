@@ -34,6 +34,10 @@ impl<'a> Fields<'a> {
         self.take().map(u64::from_le_bytes)
     }
 
+    pub fn i64(&mut self) -> Result<i64, GuardError> {
+        self.take().map(i64::from_le_bytes)
+    }
+
     /// Nothing may be left over.
     pub fn end(self) -> Result<(), GuardError> {
         if self.rest.is_empty() { Ok(()) } else { Err(self.error) }

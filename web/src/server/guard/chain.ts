@@ -47,12 +47,18 @@ export interface GuardClient {
   /** Reads the guards of a wallet's trader accounts. */
   read(owner: Address, subaccounts: readonly number[], pdaIndex: number, timeoutMs?: number): Promise<GuardReading>;
   /** Each send returns the signature, or why the guard refused. If it throws, nothing was sent. */
-  cut(status: GuardStatus, market: MarketAccounts, cutBps: number, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
+  cut(status: GuardStatus, market: MarketAccounts, cut: AgreedCut, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
   hold(status: GuardStatus, slots: number, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
   backstop(status: GuardStatus, market: MarketAccounts, expectedActions: bigint): Promise<SendResult>;
   /** Null while the network hasn't confirmed it. */
   outcome(signature: string): Promise<ChainOutcome | null>;
   recentBlockhash(): Promise<RecentBlockhash>;
+}
+
+export interface AgreedCut {
+  bps: number;
+  /** The position it was agreed for, negative for a short. */
+  agreedLots: bigint;
 }
 
 export type SendResult = { sent: true; signature: string } | { sent: false; outcome: ChainOutcome };
@@ -124,8 +130,8 @@ export function guardClient({ program, operator, rpc, priorityFee }: ChainConfig
       const places = await guardPlaces(program, owner, subaccounts, pdaIndex);
       return readGuards(rpc, places, { program, operator: operator.address, owner }, timeoutMs);
     },
-    cut: (status, market, cutBps, expectedActions, timeoutMs) =>
-      send(cutInstruction({ ...keys(status), market, cutBps, expectedActions }), CUT_UNITS, timeoutMs),
+    cut: (status, market, { bps, agreedLots }, expectedActions, timeoutMs) =>
+      send(cutInstruction({ ...keys(status), market, cutBps: bps, agreedLots, expectedActions }), CUT_UNITS, timeoutMs),
     hold: (status, slots, expectedActions, timeoutMs) => send(holdInstruction({ ...keys(status), slots, expectedActions }), HOLD_UNITS, timeoutMs),
     backstop: (status, market, expectedActions) => send(backstopInstruction({ ...keys(status), market, expectedActions }), CUT_UNITS),
     async outcome(signature) {

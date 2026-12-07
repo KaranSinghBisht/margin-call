@@ -5,7 +5,7 @@ const FIRST = 0x4d43_0001;
 const NAMES = [
   "BadInstruction", "WrongAccounts", "MissingSignature", "WrongProgram", "NotPhoenix", "NotTraderOwner", "BadGuard", "AlreadyArmed",
   "NotOwner", "NotOperator", "BadSettings", "StaleActions", "BadCut", "NotInDanger", "BackstopOff", "OnHold", "TooSoon", "HoldTooLong",
-  "NoPosition", "BadView", "WrongMarket", "NotReduced", "Overflow",
+  "NoPosition", "BadView", "WrongMarket", "NotReduced", "Overflow", "PositionChanged",
 ] as const;
 
 export type GuardErrorName = (typeof NAMES)[number];

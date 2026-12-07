@@ -134,7 +134,7 @@ fn a_retry_cant_cut_twice() {
 #[test]
 fn two_cuts_in_one_transaction_cant_share_a_count() {
     let mut desk = Desk::in_danger(LOTS, 450);
-    let cut = desk.cut_ix(SOL, 5_000, 0);
+    let cut = desk.cut_ix(SOL, 5_000, 0, LOTS);
     rejected(desk.x.send(vec![cut.clone(), cut], "operator"), GuardError::StaleActions);
     assert_eq!((desk.lots(SOL), desk.guard().actions), (LOTS, 0), "both were undone");
 }
@@ -239,9 +239,51 @@ fn with_two_positions_only_the_named_one_is_cut() {
 
         let anytime = Settings { flags: ANYTIME, ..desk.settings };
         passes(desk.update(anytime));
-        let cut = desk.cut_ix(BTC, 10_000, 1);
+        let cut = desk.cut_ix(BTC, 10_000, 1, btc);
         let sent = desk.x.send(vec![cut], "operator");
         assert_eq!(event(&sent).asset_id, 1);
         assert_eq!((desk.lots(SOL), desk.lots(BTC)), (sol / 2, 0), "SOL is untouched");
     }
+}
+
+/// The owner agrees to a cut of `lots`, then trades before it arrives. Cuts are allowed at any time, so only the
+/// agreed size can stop this one.
+fn traded_after_agreeing(lots: i64, traded: i64) -> Desk {
+    let mut desk = Desk::new();
+    desk.settings.flags = ANYTIME;
+    desk.arm_and_delegate();
+    desk.open(SOL, lots);
+    desk.open(SOL, traded);
+    desk
+}
+
+#[test]
+fn a_share_agreed_for_one_position_doesnt_apply_to_a_larger_one() {
+    for side in [1, -1] {
+        let mut desk = traded_after_agreeing(side * 2_800, side * 1_200);
+        rejected(desk.cut_agreed(5_000, 0, side * 2_800), GuardError::PositionChanged);
+        rejected(desk.cut_agreed(5_000, 0, side * 3_999), GuardError::PositionChanged);
+        rejected(desk.cut_agreed(5_000, 0, 0), GuardError::PositionChanged);
+        assert_eq!((desk.lots(SOL), desk.guard().actions), (side * 4_000, 0), "nothing changed");
+        passes(desk.cut_agreed(5_000, 0, side * 4_000));
+        assert_eq!(desk.lots(SOL), side * 2_000);
+    }
+}
+
+#[test]
+fn a_share_agreed_for_a_long_doesnt_apply_to_a_short() {
+    for side in [1, -1] {
+        let mut desk = traded_after_agreeing(side * 2_800, side * -5_000);
+        rejected(desk.cut_agreed(10_000, 0, side * 2_800), GuardError::PositionChanged);
+        assert_eq!(desk.lots(SOL), side * -2_200, "the new position stays open");
+        passes(desk.cut_agreed(10_000, 0, side * -2_200));
+        assert_eq!(desk.lots(SOL), 0);
+    }
+}
+
+#[test]
+fn a_position_that_shrank_is_cut_by_less_than_was_agreed() {
+    let mut desk = traded_after_agreeing(2_800, -800);
+    passes(desk.cut_agreed(5_000, 0, 2_800));
+    assert_eq!(desk.lots(SOL), 1_000, "half of what was left");
 }

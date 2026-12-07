@@ -55,7 +55,7 @@ program. Already liquidatable counts as 0. No liquidation price counts as "not i
 |---|---|---|---|---|
 | 0 | Arm | operator 32, call u16, act u16, backstop u16, slippage u16, flags u8 | owner (pays rent) | trader account is Phoenix-owned and its authority is the signer; `0 < act < call ≤ 5000`; `backstop ≤ 10000`; `10 ≤ slippage ≤ 500`; unknown flags rejected |
 | 1 | Update | same as Arm | owner | same bounds |
-| 2 | Cut | asset_id u32, cut_bps u16, expected_actions u64, gti_count u8, atb_count u8 | operator | `1 ≤ cut_bps ≤ 10000`; `expected_actions == actions`; distance ≤ call line, or `ANYTIME` |
+| 2 | Cut | asset_id u32, cut_bps u16, expected_actions u64, agreed_lots i64, gti_count u8, atb_count u8 | operator | `1 ≤ cut_bps ≤ 10000`; `expected_actions == actions`; distance ≤ call line, or `ANYTIME`; the position is on the same side as `agreed_lots` and no larger |
 | 3 | Hold | slots u32, expected_actions u64 | operator | `slots ≤ 9000`; sets `hold_until_slot` |
 | 4 | Backstop | asset_id u32, expected_actions u64, gti_count u8, atb_count u8 | anyone | `backstop_cut_bps > 0`; distance ≤ act line; `slot > hold_until_slot`; at least 25 slots since the last action |
 | 5 | Disarm | none | owner | closes the PDA, rent back to the owner |
@@ -75,7 +75,8 @@ replaces whatever key was there before.
 
 **Every cut, whoever triggers it**
 
-1. Reads the position and prices on-chain. Nothing about size, side or price is taken from the caller.
+1. Reads the position and prices on-chain. Nothing about size, side or price is taken from the caller. `agreed_lots` can only stop a
+   cut: it's the position that was read out on the phone, so a "yes" never applies to one that has grown or changed sides since.
 2. Size = the position × cut_bps, rounded up to a whole lot, never more than the position. Side = the opposite of the position.
 3. Sends one reduce-only, immediate-or-cancel market order with a limit price of mark ± max_slippage_bps.
 4. Reads the position again: it must be smaller, and must not have flipped. Otherwise the whole transaction fails.
@@ -98,7 +99,7 @@ The order may fill only partly. The cut still counts as long as the position got
 **Errors** are custom codes `0x4D430000 + n` ("MC"), so they can't be confused with Phoenix's: 1 BadInstruction, 2 WrongAccounts,
 3 MissingSignature, 4 WrongProgram, 5 NotPhoenix, 6 NotTraderOwner, 7 BadGuard, 8 AlreadyArmed, 9 NotOwner, 10 NotOperator,
 11 BadSettings, 12 StaleActions, 13 BadCut, 14 NotInDanger, 15 BackstopOff, 16 OnHold, 17 TooSoon, 18 HoldTooLong, 19 NoPosition,
-20 BadView, 21 WrongMarket, 22 NotReduced, 23 Overflow. Anything else came from Phoenix, Hawkeye or the runtime.
+20 BadView, 21 WrongMarket, 22 NotReduced, 23 Overflow, 24 PositionChanged. Anything else came from Phoenix, Hawkeye or the runtime.
 
 **What a stolen operator key can do:** shrink a position that is already near liquidation (any position, if the owner set
 `ANYTIME`), within the slippage limit, and keep the backstop on hold, an hour at a time. It can't open, flip, deposit, withdraw or
@@ -203,9 +204,11 @@ export function afterAction(before: AccountFacts, after: AccountFacts | null, ac
   Twilio trial. Trial limits: webhooks must answer within 5 seconds, 10 minutes a call, 10 hops.
 - Every webhook checks `X-Twilio-Signature`. Call state travels in a signed, expiring token, not in the URL as plain text.
 - One action per call leg is enforced on-chain by `expected_actions`, so a retried webhook can't cut twice.
+- If the position has grown or changed sides since the keys were offered or the trade was read back, the line reads it back again.
 
 **Watch states, per line:** quiet → ringing → answered (acted, held) or missed → ring again after 60 seconds, three tries → the
-backstop, if the position reaches the act line. After a held or finished call, stay quiet about that trader account for 30
+backstop, if the position reaches the act line. The backstop waits a moment for someone on the phone, but only if that call is about
+the same trader account. If the guard refuses the backstop, the watcher looks again and rings if the danger is still there. After a held or finished call, stay quiet about that trader account for 30
 minutes unless its distance falls by another third. Each account has its own quiet period, so news about one never moves another's.
 
 **Machines:** only a key or words that no machine says count as a person. Voicemail gets the warning as a message. Call screeners, like

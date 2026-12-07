@@ -13,10 +13,10 @@ export const saveWatch = (store: Store, wallet: string, state: WatchState) => st
 /** Tells the watcher about a call. A newer note about the same call replaces the older one. */
 export const noteCall = (store: Store, wallet: string, call: OtherCall) => store.set(noteKey(wallet), call, { ttlSeconds: HOUR });
 
-/** The note, if there is one, and forgets it. */
+/** The note, if there is one, and forgets it. One that arrives while this runs stays for the next pass. */
 export async function takeNote(store: Store, wallet: string): Promise<OtherCall | null> {
   const note = await store.get<OtherCall>(noteKey(wallet));
-  if (note) await store.delete(noteKey(wallet));
+  if (note) await store.commit({ expect: [[noteKey(wallet), note]], remove: [noteKey(wallet)] });
   return note;
 }
 

@@ -239,6 +239,13 @@ describe("the backstop", () => {
     expect(step(kept, { ...sees(sol(4.2), eth(9)), now: T + 15_000 }).decision).toEqual(NOTHING);
   });
 
+  it("doesn't wait for a call that is about another account", () => {
+    const cutsEth = { symbol: "ETH (isolated 1)", account: 1 };
+    const talking = { ...sees(eth(1.9), sol(1.9)), now: T + 1_000, call: report({ answeredAt: T }) };
+    expect(step(ringing(), { ...talking, backstop: cutsEth }).decision).toEqual({ kind: "backstop", symbol: cutsEth.symbol });
+    expect(step(ringing(), { ...talking, backstop }).decision).toEqual(NOTHING);
+  });
+
   it("waits a moment after a pickup, longer if there's a voice, then acts anyway", () => {
     const at = (ms: number, change: Partial<CallReport>) => step(ringing(), { ...near(1.9), backstop, now: T + ms, call: report({ answeredAt: T, ...change }) }).decision;
     expect(at(PICKED_UP_MS - 1, { talking: false, engaged: false })).toEqual(NOTHING);

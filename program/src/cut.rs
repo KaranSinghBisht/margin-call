@@ -26,7 +26,7 @@ pub const BACKSTOP_COOLDOWN_SLOTS: u64 = 25;
 const BPS: u64 = MAX_CUT_BPS as u64;
 
 /// The operator cuts, after a phone call. Allowed once the position is inside the call line, or any time if the
-/// owner set `ANYTIME`.
+/// owner set `ANYTIME`. The share was agreed for one position, so it doesn't apply to a larger or opposite one.
 pub fn cut(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> ProgramResult {
     let args = args::cut(data)?;
     let mut call = Call::open(program_id, accounts, args.indexes, args.asset_id)?;
@@ -39,6 +39,9 @@ pub fn cut(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> Progra
     let position = call.read_position()?;
     if position.distance_bps > u32::from(settings.call_line_bps) && !settings.anytime() {
         return Err(GuardError::NotInDanger.into());
+    }
+    if !position.is_within(args.agreed_lots) {
+        return Err(GuardError::PositionChanged.into());
     }
     call.shrink(args::CUT, &position, args.cut_bps)
 }
@@ -147,6 +150,12 @@ impl Position {
             (Side::Bid, scaled(self.mark_ticks, BPS + slippage)? / BPS)
         };
         Ok(ReduceOrder { side, lots, limit_ticks })
+    }
+
+    /// On the same side as `agreed` and no larger, so a share of it is never more than was agreed.
+    pub fn is_within(&self, agreed: i64) -> bool {
+        let (from, to) = if agreed < 0 { (agreed, 0) } else { (0, agreed) };
+        (from..=to).contains(&self.lots)
     }
 
     /// Smaller, and still on the same side (or closed).
