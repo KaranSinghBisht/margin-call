@@ -1,12 +1,30 @@
-.ground,
+/* The first screen stays put while the flyover tears it open. */
+.passage {
+  background: var(--ground);
+}
+
+.pinned {
+  position: sticky;
+  top: min(0px, calc(100svh - 640px));
+}
+
+.built,
 .section,
 .callIt {
   padding: clamp(72px, 9vw, 136px) var(--margin);
 }
 
-.ground {
-  background: var(--ground);
+.built {
+  position: relative;
+  padding-bottom: 0;
+  background: #03061a;
   color: #fff;
+}
+
+.dots {
+  position: relative;
+  height: clamp(220px, 34vw, 440px);
+  margin: 24px calc(-1 * var(--margin)) 0;
 }
 
 .section + .section {

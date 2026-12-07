@@ -1,0 +1,231 @@
+/* Sits on top of the first screen from the start, so the tear can show that screen through its hole. */
+.flyover {
+  position: relative;
+  z-index: 1;
+  height: calc(100svh * 13.6);
+  margin-top: calc(-1 * max(100svh, 640px));
+  color: #fff;
+  pointer-events: none;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.world,
+.rift,
+.shade,
+.waking {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.world,
+.shade {
+  visibility: hidden;
+}
+
+.flyover[data-layer="flight"] .world,
+.flyover[data-layer="flight"] .shade {
+  visibility: visible;
+}
+
+.shade {
+  background: linear-gradient(90deg, rgb(5 10 34 / 0.94) 0%, rgb(5 10 34 / 0.82) 26%, transparent 52%);
+}
+
+/* Words */
+
+.beat {
+  position: absolute;
+  top: 50%;
+  left: var(--margin);
+  width: min(32vw, 460px);
+  transform: translateY(-50%);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 220ms linear, visibility 0s 220ms;
+}
+
+.beat[data-shown="true"] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 260ms linear;
+}
+
+.title {
+  font-size: clamp(2rem, 1.2rem + 2.5vw, 3.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.022em;
+}
+
+.text {
+  max-width: 34ch;
+  margin-top: 18px;
+  color: #d5dcff;
+  font-size: var(--size-lead);
+  line-height: 1.4;
+}
+
+.tape {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+  margin-top: 26px;
+}
+
+.tape dt {
+  color: #aebbef;
+  font-size: var(--size-small);
+}
+
+.tape dd {
+  min-width: 4.4em;
+  font-size: var(--size-title);
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.call {
+  display: grid;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.call li {
+  max-width: 32ch;
+  padding: 11px 16px 12px;
+  background: #1b2a6b;
+  font-size: var(--size-lead);
+  line-height: 1.32;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 180ms linear, transform 260ms var(--ease);
+}
+
+.call li[data-from="you"] {
+  justify-self: end;
+  background: var(--window);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.call li[data-said="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* The next day */
+
+.waking {
+  visibility: hidden;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding: 0 var(--margin);
+  background: linear-gradient(#3f8ddb, #7cb8ec 55%, #9ccbf0);
+  color: var(--ink);
+}
+
+.flyover[data-layer="after"] .waking {
+  visibility: visible;
+}
+
+.wakingTitle {
+  max-width: 11ch;
+  font-size: var(--size-hero);
+  line-height: 0.98;
+  letter-spacing: -0.028em;
+}
+
+.wakingText {
+  max-width: 38ch;
+  margin-top: 24px;
+  font-size: var(--size-lead);
+  line-height: 1.4;
+}
+
+@media (max-aspect-ratio: 1) {
+  .shade {
+    background: linear-gradient(transparent 42%, rgb(5 10 34 / 0.88) 60%, rgb(5 10 34 / 0.94) 82%, transparent 100%);
+  }
+
+  .beat {
+    top: 59svh;
+    right: var(--margin);
+    width: auto;
+    max-width: 520px;
+    transform: none;
+  }
+
+  .text,
+  .tape,
+  .call {
+    margin-top: 12px;
+  }
+
+  .text {
+    font-size: var(--size-body);
+  }
+
+  .tape {
+    gap: 8px 22px;
+  }
+
+  .tape dd {
+    min-width: 0;
+    font-size: 1.375rem;
+  }
+
+  .call {
+    gap: 6px;
+  }
+
+  .call li {
+    padding: 7px 12px 8px;
+    font-size: 1rem;
+  }
+}
+
+/* Without WebGL: the same story as a plain list. */
+
+.flyover[data-flat="true"] {
+  height: auto;
+  margin-top: 0;
+  background: var(--ground);
+}
+
+.flyover[data-flat="true"] .stage {
+  position: static;
+  height: auto;
+}
+
+.flyover[data-flat="true"] .beats {
+  display: grid;
+  gap: 56px;
+  padding: 96px var(--margin);
+}
+
+.flyover[data-flat="true"] .beat {
+  position: static;
+  width: auto;
+  max-width: 560px;
+  transform: none;
+}
+
+.flyover[data-flat="true"] .waking {
+  position: static;
+  height: auto;
+  padding-block: 96px;
+  visibility: visible;
+}
+
+.flyover[data-flat="true"] :is(.world, .rift, .shade, .tape) {
+  display: none;
+}
