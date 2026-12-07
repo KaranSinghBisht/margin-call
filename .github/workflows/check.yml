@@ -2,6 +2,10 @@ name: check
 on: [push, pull_request]
 permissions:
   contents: read
+# A newer push makes the older run pointless.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web:
@@ -38,3 +42,6 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
       - run: cargo build-sbf
       - run: cargo test --locked
+        env:
+          # Phoenix's test kit won't download its mainnet programs when CI is "true", and these tests need them.
+          CI: ""

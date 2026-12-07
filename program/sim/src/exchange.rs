@@ -70,7 +70,7 @@ impl Exchange {
     /// SOL is asset 0 with its mainnet rules; BTC is asset 1 with the test kit's. One market maker quotes both.
     pub fn new(sol_price: f64, liquidity: SplineLiquidity) -> Result<Self, SimError> {
         if !mainnet_bpf_programs_enabled() {
-            return Err("run from program/, where .cargo/config.toml turns on Phoenix's mainnet programs".into());
+            return Err("run from program/, where .cargo/config.toml turns on Phoenix's mainnet programs, and unset CI, which turns them off".into());
         }
         let programs = find_sdk_localnet_program_paths().ok_or("Phoenix's programs are missing")?;
         let guard = guard_program_path();
