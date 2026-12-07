@@ -65,7 +65,8 @@ describe("a warning on the live voice", () => {
     const { twiml, greeting } = await warning();
     expect(greeting).toContain("Press one to cut it in half, two to close it, or three to hold.");
     expect(twiml).toContain('url="wss://margincall.example/api/phone/live"');
-    expect(twiml).toContain('voice="mCQMfsqGDT6IDkEKR20a-v4"');
+    expect(twiml).toContain('voice="xru6qZB94sJdkyqP12qN-v4"');
+    expect(twiml).toContain('transcriptionLanguage="en-IN" ttsLanguage="en-GB"');
     expect(twiml).toContain('reportInputDuringAgentSpeech="any"');
   });
 

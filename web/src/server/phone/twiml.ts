@@ -12,8 +12,7 @@ export function escapeXml(text: string): string {
 const HEADER = '<?xml version="1.0" encoding="UTF-8"?>';
 const response = (...verbs: string[]) => `${HEADER}<Response>${verbs.join("")}</Response>`;
 
-const say = (text: string, voice: Voice) =>
-  `<Say voice="${escapeXml(voice.name)}" language="${voice.language}">${escapeXml(forTheEar(text))}</Say>`;
+const say = (text: string, voice: Voice) => `<Say voice="${escapeXml(voice.name)}">${escapeXml(forTheEar(text))}</Say>`;
 
 const redirect = (url: string) => `<Redirect method="POST">${escapeXml(url)}</Redirect>`;
 
@@ -58,7 +57,8 @@ export interface LiveTalk {
 export function talkLive({ socket, after, voice, greeting, call }: LiveTalk): string {
   const attributes = [
     `url="${escapeXml(socket)}"`,
-    `language="${voice.language}"`,
+    `transcriptionLanguage="${voice.language}"`,
+    'ttsLanguage="en-GB"',
     'ttsProvider="ElevenLabs"',
     `voice="${escapeXml(voice.name)}"`,
     `welcomeGreeting="${escapeXml(greeting)}"`,

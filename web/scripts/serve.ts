@@ -51,7 +51,8 @@ async function watch(services: Services): Promise<never> {
 async function serve(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
   const hostname = process.env.HOST ?? "127.0.0.1";
-  const app = next({ dev: false, hostname, port });
+  // Next listens for WebSockets too, from the first request on, and closes any to a path it knows. This gives it a server that never gets one.
+  const app = next({ dev: false, hostname, port, httpServer: createServer() });
   await app.prepare();
   // Only now: `prepare` reads .env.local and sets up what `next/server` needs.
   const services = await (await import("@/server/services")).services();

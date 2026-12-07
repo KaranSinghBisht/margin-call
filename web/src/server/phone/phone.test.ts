@@ -51,7 +51,7 @@ describe("TwiML", () => {
     expect(twiml).toContain('actionOnEmptyResult="true"');
     expect(twiml).toContain('language="en-IN"');
     expect(twiml).toContain('action="https://a.b/turn?t=abc&amp;u=1"');
-    expect(twiml).toContain('<Say voice="Polly.Kajal-Neural" language="en-IN">Your Sol long is 5 percent from liquidation.</Say>');
+    expect(twiml).toContain('<Say voice="Polly.Brian-Neural">Your Sol long is 5 percent from liquidation.</Say>');
   });
 
   it("rejects without answering", () => expect(rejectCall()).toBe('<?xml version="1.0" encoding="UTF-8"?><Response><Reject reason="busy"/></Response>'));
@@ -59,9 +59,9 @@ describe("TwiML", () => {
 
 describe("voices", () => {
   it("listens for an Indian accent on +91 and an American one elsewhere", () => {
-    expect(voiceIn(languageOf("+919876543210"), null)).toEqual({ language: "en-IN", name: "Polly.Kajal-Neural" });
-    expect(voiceIn(languageOf("+12025550123"), null)).toEqual({ language: "en-US", name: "Polly.Joanna-Neural" });
-    expect(voiceIn("en-IN", "Google.en-IN-Chirp3-HD-Aoede").name).toBe("Google.en-IN-Chirp3-HD-Aoede");
+    expect(voiceIn(languageOf("+919876543210"), null)).toEqual({ language: "en-IN", name: "Polly.Brian-Neural" });
+    expect(voiceIn(languageOf("+12025550123"), null)).toEqual({ language: "en-US", name: "Polly.Brian-Neural" });
+    expect(voiceIn("en-IN", "Google.en-GB-Chirp3-HD-Charon").name).toBe("Google.en-GB-Chirp3-HD-Charon");
   });
 
   it("says tickers as words when they can be", () => {
