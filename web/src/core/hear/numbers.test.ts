@@ -16,6 +16,9 @@ describe("numbersIn", () => {
     ["four point nine percent", 4.9, "percent"],
     ["66 dollars 91", 66.91, "dollars"],
     ["66 dollars oh 5", 66.05, "dollars"],
+    ["66 dollars 91, so", 66.91, "dollars"],
+    ["63 dollars and 59 cents", 63.59, "dollars"],
+    ["63 dollars 59 cents", 63.59, "dollars"],
     ["sixty six dollars ninety one", 66.91, "dollars"],
     ["sixty five fifty", 65.5, "dollars"],
     ["sixty five", 65, null],
@@ -34,6 +37,8 @@ describe("numbersIn", () => {
 
   it("doesn't glue separate numbers together", () => {
     expect(heard("65 5")).toEqual([[65, null], [5, null]]);
+    expect(heard("at 66 dollars, 5 percent away")).toEqual([[66, "dollars"], [5, "percent"]]);
+    expect(heard("500 dollars and 5 SOL")).toEqual([[500, "dollars"], [5, null]]);
   });
 
   it("ignores property names that look like words", () => {

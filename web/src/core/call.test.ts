@@ -336,6 +336,7 @@ describe("quickAnswer", () => {
 
   it("leaves open questions to the model", () => {
     expect(quickAnswer("tell me a story", oneLong)).toEqual({ say: null, needsModel: true });
+    expect(quickAnswer("why am I so close to liquidation", oneLong)).toEqual({ say: "Your SOL long gets liquidated at 63 dollars 59. That's 5 percent below the price now.", needsModel: true });
   });
 
   it("never trades", () => {

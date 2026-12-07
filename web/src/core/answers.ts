@@ -22,6 +22,8 @@ function aboutAccount(kind: Intent["kind"], { facts, scope, position }: Question
   switch (kind) {
     case "help":
       return facts.markets ? `${say.help(scope)} ${BUY_HELP}` : say.help(scope);
+    case "whoAreYou":
+      return say.NOT_A_PERSON;
     case "balance":
       return say.balance(facts);
     case "positions":

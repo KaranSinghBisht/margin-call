@@ -11,6 +11,7 @@ type Plain =
   | "bets" // "how are my bets doing?"
   | "cover" // "hedge it", "can you insure me?"
   | "odds" // "what are the odds Solana hits 80?"
+  | "whoAreYou" // "are you a real person?"
   | "stopLoss" // "do I have a stop loss?"
   | "advice" // "should I close?", "will it go up?"
   | "cantDo" // deposits, stop losses: things nobody can do by phone
@@ -44,6 +45,13 @@ export function normalize(heard: string): string {
     .trim();
 }
 
+/** "Why?" and "what is funding?" want an explanation. "What's the funding?" wants a number. */
+const EXPLAIN = /\b(why|how come|explain|difference between|means?|meaning|how (do|does) \w+( \w+)? work|(whats|what (even )?(is|are)) (an? )?(funding|leverage|margin|liquidation|equity|collateral|perps?|prediction markets?))\b/;
+/** What the rules only have a number for. Trades and manners stay with the rules, whatever else was said. */
+const EXPLAINABLE = new Set<Intent["kind"]>(["summary", "pnl", "price", "distance", "entry", "size", "funding", "balance", "positions", "bets", "leverage", "stopLoss"]);
+
+export const wantsExplaining = (text: string, { kind }: Intent) => EXPLAINABLE.has(kind) && EXPLAIN.test(text);
+
 type Rule = (text: string) => Intent | null;
 const when = (pattern: RegExp, kind: Plain): Rule => (text) => (pattern.test(text) ? { kind } : null);
 
@@ -57,6 +65,7 @@ const machine = (pattern: RegExp, kind: "voicemail" | "screener"): Rule => (text
 
 /** Who or what is on the line, and requests to wait, repeat or stop. */
 const MANNERS: Rule[] = [
+  when(/\b(are you|is this|am i (talking|speaking) (to|with)) (really |actually |even |just )?(an? |the )?(real |actual |live )?(person|human|human being|robot|bot|machine|computer|ai|recording|real)\b/, "whoAreYou"),
   machine(/\b(leave (a|your|me a|us a) (message|name|number)|voice ?mail|mailbox|record your message)\b/, "voicemail"),
   // Before the other signs of voicemail: hanging up on a screener means the person's phone never rings.
   machine(/\b((record|say|state|give|tell me) your (full )?name|reason for (calling|(your|the|this) call)|why (youre|you are) calling|screening|connect(ing)? you|put(ting)? you through|see if (this person|the person|they|theyre|he|hes|she|shes)( are| is)? (available|free))\b/, "screener"),
@@ -84,13 +93,15 @@ const PRESENT: Record<string, string> = { bought: "buy", added: "add", doubled: 
 /** Trades, and questions that mention one. Anything unclear must not come out of here as a cut. */
 const TRADING: Rule[] = [
   when(/\b(odds|chances?|probability|likelihood|how likely)\b/, "odds"),
-  when(/\b(insur\w*|hedg\w*|cover (me|it|this|that|my( \w+)? (long|short|position))|protect (me|it|my)( \w+)?( (long|short|position))?)\b/, "cover"),
+  // Cover that they have is a bet. Asking for some is the next rule.
+  (text) => (/\bmy (insurance|cover|hedge)\b|\bam i (still |already )?(insured|covered|hedged)\b/.test(text) && !/\b(buy|get|add|want|need)\b/.test(text) ? { kind: "bets" } : null),
+  when(/\b(insur\w*|hedg\w*|(my|some|more|any) cover|cover (me|it|this|that|my( \w+)? (long|short|position))|protect (me|it|my)( \w+)?( (long|short|position))?)\b/, "cover"),
   (text) => {
     const ask = alertIn(text);
     return ask === undefined ? null : { kind: "alert", ask };
   },
   when(/\b(should i|should we|shall i|would you (do|close|sell|cut|hold|recommend)|what do you (think|suggest|recommend)|is it (a )?(good|bad|worth|smart)|(your|any) (advice|opinion|recommendation)|better to|recommend)\b/, "advice"),
-  when(/\b(will (it|\w+|the price|the market) (go|drop|fall|rise|recover|bounce|crash|dump|pump|moon|keep|come)|predict\w*|forecast|(going|gonna) (to )?(go up|go down|drop|fall|recover|bounce|crash)|(going|headed|heading) (next|tomorrow|tonight))\b/, "advice"),
+  when(/\b(will (it|\w+|the price|the market) (go|drop|fall|rise|recover|bounce|crash|dump|pump|moon|keep|come)|predict(s|ed|ing)?|(?<!\bmy )predictions?\b(?! markets?)|forecast|(going|gonna) (to )?(go up|go down|drop|fall|recover|bounce|crash)|(going|headed|heading) (next|tomorrow|tonight))\b/, "advice"),
   (text) => {
     if (!/\bstop ?loss(es)?\b|\btake ?profits?\b|\ba stop\b/.test(text)) return null;
     return { kind: /\b(set|put|place|add|move|change|make|create|cancel|remove)\b/.test(text) && !/^do i|^have i|^did i/.test(text) ? "cantDo" : "stopLoss" };

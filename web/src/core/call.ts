@@ -5,7 +5,7 @@ import { oddsAnswer } from "./bets/odds";
 import { afterCover, afterHold, offerCover } from "./bets/offer";
 import { afterBuying, answerHowMuch, openAlert, performOrder, proposeOrder, repeatOrder, setAlert } from "./buying";
 import type { CutAmount } from "./hear/amounts";
-import { classify, normalize, spokenKey, type Intent } from "./hear/intent";
+import { classify, normalize, spokenKey, wantsExplaining, type Intent } from "./hear/intent";
 import { marketIn } from "./hear/market";
 import { quoted, readyToStart } from "./speak/orders";
 import * as say from "./speak/sentences";
@@ -88,12 +88,13 @@ export function outOfTime(output: TurnOutput): TurnOutput {
   return { ...output, say: `${say.withoutPrompts(output.say.replace(trade.OFFER_HOLD, ""))} ${say.OUT_OF_TIME}`.trim(), end: true };
 }
 
-/** Answers one typed question, without a call around it. It never trades. `say` is null when the rules have no answer. */
+/** Answers one typed question, without a call around it. It never trades. `say` is null when the rules have no answer. A model may have a better one. */
 export function quickAnswer(question: string, facts: AccountFacts): { say: string | null; needsModel: boolean } {
   const state: CallState = { mode: "ask", focus: facts.positions[0]?.symbol ?? null, pending: null, turns: 1, misses: 0 };
   const turn = takeTurn({ facts, state, heard: question, digits: null, scope: "none" });
-  if (turn.needsModel || turn.action || turn.state.pending) return { say: null, needsModel: turn.needsModel };
-  return { say: turn.say.replace(say.ANYTHING_ELSE, "").trim(), needsModel: false };
+  const { needsModel } = turn;
+  if (turn.action || turn.state.pending || turn.say.startsWith(say.DIDNT_CATCH)) return { say: null, needsModel };
+  return { say: turn.say.replace(say.ANYTHING_ELSE, "").trim(), needsModel };
 }
 
 /** Goes after an answer from elsewhere, such as a model. With the facts, a ring's keys name their position again. */
@@ -103,7 +104,7 @@ export function menu(state: CallState, facts?: AccountFacts): string {
 }
 
 /** Voicemail, switchboards and call screeners say these too, at any point in a call: "Thank you. Goodbye." */
-const MAYBE_A_MACHINE = new Set<Intent["kind"]>(["unknown", "present", "voicemail", "screener", "pause", "hold", "goodbye", "thanks", "repeat", "help"]);
+const MAYBE_A_MACHINE = new Set<Intent["kind"]>(["unknown", "present", "voicemail", "screener", "pause", "hold", "goodbye", "thanks", "repeat", "help", "whoAreYou"]);
 
 /** True when a person certainly took part. If in doubt it's false, because a second call does less harm than silence. */
 export function tookPart({ heard, digits }: Pick<TurnInput, "heard" | "digits">): boolean {
@@ -199,7 +200,8 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
       return unchanged(trade.NOT_A_CLEAR_YES);
     default: {
       const answered = spoken(turn, text);
-      return { ...answered, say: `${say.NOTHING_CHANGED} ${answered.say}` };
+      // That nothing was changed has to be said, so a model can't replace this answer.
+      return { ...answered, say: `${say.NOTHING_CHANGED} ${answered.say}`, needsModel: false };
     }
   }
 }
@@ -244,7 +246,7 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
 
 /** Intents that mean the same whichever market is mentioned. */
 const ABOUT_NOBODY = new Set<Intent["kind"]>([
-  "balance", "positions", "bets", "odds", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
+  "whoAreYou", "balance", "positions", "bets", "odds", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
 ]);
 
 function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, text = ""): TurnOutput {
@@ -257,7 +259,8 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   if (intent.kind === "odds") return tell(oddsAnswer(facts, text, position?.symbol ?? null));
   // Opening and adding only work where the account has markets to buy, which was handled before.
   const answer = answerQuestion(intent.kind === "order" ? { kind: "cantDo" } : intent, { facts, scope, position, named: named !== null });
-  if (answer) return tell(answer);
+  // The number is the plain answer, in case no model can explain it.
+  if (answer) return { ...tell(answer), needsModel: wantsExplaining(text, intent) };
   // While we wait to be put through, this is either the machine again or someone who hasn't heard what it's about.
   if (state.screened && state.misses < 0 && (intent.kind === "unknown" || intent.kind === "thanks")) return startOver(turn, state.misses);
   if (intent.kind === "unknown") return { ...tell(say.DIDNT_CATCH), needsModel: true };

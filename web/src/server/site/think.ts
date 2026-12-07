@@ -6,6 +6,7 @@
 import { isAddress } from "@solana/kit";
 import { z } from "zod";
 import { quickAnswer, type AccountFacts } from "@/core";
+import { withBets } from "../bets/read";
 import { callerOf, HttpError, json, readJson } from "../http/http";
 import { withinAll } from "../limits";
 import { seePlay } from "../play/play";
@@ -16,6 +17,7 @@ const PER_MINUTE = { name: "think", max: 12, seconds: 60 };
 const PER_DAY = { name: "think-day", max: 150, seconds: 24 * 3600 };
 /** The page stops waiting after six seconds. */
 const MODEL_MS = 4_000;
+const BETS_MS = 800;
 const MAX_BYTES = 16_384;
 
 const amount = z.number().min(-1e12).max(1e12);
@@ -62,8 +64,13 @@ const body = z.union([
 
 async function factsFor(request: Request, services: Services, asked: z.output<typeof body>): Promise<AccountFacts | undefined> {
   if ("facts" in asked) return asked.facts;
-  if ("play" in asked) return (await seePlay(services, needSession(request, services).user)).facts;
-  return (await services.phoenix.readAccount(asked.wallet))?.facts;
+  if ("play" in asked) {
+    const { user } = needSession(request, services);
+    const { account, facts } = await seePlay(services, user);
+    return withBets(services, user, facts, account, BETS_MS);
+  }
+  const found = await services.phoenix.readAccount(asked.wallet);
+  return found ? withBets(services, asked.wallet, found.facts, null, BETS_MS) : undefined;
 }
 
 export async function think(request: Request, services: Services): Promise<Response> {
@@ -75,5 +82,5 @@ export async function think(request: Request, services: Services): Promise<Respo
   if (!facts) throw new HttpError(404, "no-account");
   const { say, needsModel } = quickAnswer(asked.question, facts);
   if (!needsModel || !model) return json({ say });
-  return json((await model.answer(asked.question, facts, MODEL_MS, asked.previous)) ?? { say: null });
+  return json((await model.answer(asked.question, facts, MODEL_MS, asked.previous)) ?? { say });
 }

@@ -153,3 +153,26 @@ describe("the odds of a price", () => {
     expect(takeTurn({ facts: account([solLong]), state: openCall(account([solLong]), "ask").state, heard: "what are the odds", digits: null, scope: "anytime" }).say).toBe("I don't have prediction market prices for that right now. Anything else?");
   });
 });
+
+describe("what goes to a model", () => {
+  const asks = (heard: string, state = openCall(account([solLong]), "ask").state) => takeTurn({ facts: account([solLong]), state, heard, digits: null, scope: "anytime" });
+
+  it.each(["why am I so close to getting liquidated", "what is funding", "what even is leverage, explain it simply", "why is my bet down", "how do prediction markets work", "what's the difference between my bet and my position"])("explains: %s", (heard) => expect(asks(heard).needsModel).toBe(true));
+  it.each(["what's the funding", "what's my leverage", "how far am I from liquidation", "how are my bets doing", "I mean close it", "explain nothing, just cut it in half"])("has a plain answer for: %s", (heard) => expect(asks(heard).needsModel).toBe(false));
+
+  it.each(["are you a real person", "Is this a robot?", "am I talking to an AI", "are you human"])("says itself that it's a computer: %s", (heard) =>
+    expect(asks(heard)).toMatchObject({ needsModel: false, say: expect.stringMatching(/^I'm a computer, not a person\./) }));
+
+  it("never lets a model talk over a trade that wasn't confirmed", () => {
+    const asked = asks("cut it in half");
+    expect(asked.state.pending).not.toBeNull();
+    expect(asks("why is it so close to liquidation", asked.state)).toMatchObject({ needsModel: false, say: expect.stringMatching(/^Nothing was changed\./) });
+  });
+
+  it("knows cover they have from cover they want", () => {
+    const kind = (heard: string) => classify(normalize(heard)).kind;
+    expect(["is my insurance worth anything", "am I covered?"].map(kind)).toEqual(["bets", "bets"]);
+    expect(["how are my predictions doing", "what's your prediction", "can you predict the price"].map(kind)).toEqual(["bets", "advice", "advice"]);
+    expect(["insure my SOL long", "get me some insurance", "I want to add to my cover"].map(kind)).toEqual(["cover", "cover", "cover"]);
+  });
+});

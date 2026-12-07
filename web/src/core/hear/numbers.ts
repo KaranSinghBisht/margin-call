@@ -15,7 +15,8 @@ const TEENS = words(10, 1, "ten eleven twelve thirteen fourteen fifteen sixteen 
 const TENS = words(20, 10, "twenty thirty forty fifty sixty seventy eighty ninety");
 const SCALES = new Map([["thousand", 1_000], ["k", 1_000], ["grand", 1_000], ["million", 1_000_000]]);
 
-const TOKEN = /\$?\d[\d,]*(?:\.\d+)?[km]?%?|[a-z]+|%/g;
+/** A comma only belongs to a number when a digit follows. */
+const TOKEN = /\$?\d(?:[\d,]*\d)?(?:\.\d+)?[km]?%?|[a-z]+|%/g;
 const DIGITS = /^(\$)?([\d,]+(?:\.\d+)?)([km])?(%)?$/;
 
 interface Parsed {
@@ -88,8 +89,18 @@ function readUnit(word: string | undefined): HeardNumber["unit"] {
   return null;
 }
 
-/** Cents after dollars: "66 dollars 91", "66 dollars oh 5", "sixty five fifty". A bare "65 5" isn't cents. */
+const isCents = (word: string | undefined) => word === "cents" || word === "cent";
+
+/** What follows the dollars: "91", "oh 5", "and 91 cents". In "66 dollars, 5 percent" and "500 dollars and 5 SOL" the 5 is something else. */
 function readCents(tokens: string[], at: number, saidDollars: boolean): Parsed | null {
+  const and = saidDollars && tokens[at] === "and";
+  const cents = readBareCents(tokens, and ? at + 1 : at, saidDollars);
+  if (!cents || readUnit(tokens[cents.next]) === "percent" || (and && !isCents(tokens[cents.next]))) return null;
+  return isCents(tokens[cents.next]) ? { ...cents, next: cents.next + 1 } : cents;
+}
+
+/** Cents after dollars: "66 dollars 91", "66 dollars oh 5", "sixty five fifty". A bare "65 5" isn't cents. */
+function readBareCents(tokens: string[], at: number, saidDollars: boolean): Parsed | null {
   const token = tokens[at];
   if (token === undefined) return null;
   if (token === "oh" || token === "zero") {

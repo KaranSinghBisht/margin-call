@@ -167,6 +167,8 @@ export function noAdvice(position: PositionFacts | null): string {
 const ASK_FOR = "Ask me how you're doing, where you'd get liquidated, or what a price would do to you.";
 export const help = (scope: Scope) => (scope === "none" ? ASK_FOR : `${ASK_FOR} You can also say cut it in half, close it, or hold.`);
 export const DIDNT_CATCH = "Sorry, I don't have an answer for that. You can ask how you're doing, or where you'd get liquidated.";
+/** Always the plain truth, so it's never left to a model. */
+export const NOT_A_PERSON = "I'm a computer, not a person. I watch your positions and ring you when something's wrong.";
 export const PAUSED = "Take your time.";
 export const GO_AHEAD = "Go ahead.";
 
