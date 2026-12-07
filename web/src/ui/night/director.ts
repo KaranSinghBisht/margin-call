@@ -14,6 +14,8 @@ export interface Screen {
   phase: Phase;
   call: Conversation | null;
   choice: Choice | null;
+  /** True once the phone was picked up, whatever was decided. */
+  answered: boolean;
   /** True once the position has been cut, by you or by the guard. */
   cut: boolean;
   /** SOL in the position now. */
@@ -22,7 +24,7 @@ export interface Screen {
   wouldBeGone: boolean;
 }
 
-export const IDLE: Screen = { phase: "idle", call: null, choice: null, cut: false, size: ACCOUNT.size, wouldBeGone: false };
+export const IDLE: Screen = { phase: "idle", call: null, choice: null, answered: false, cut: false, size: ACCOUNT.size, wouldBeGone: false };
 
 function choiceOf(action: Action | null): Choice {
   if (!action) return "missed";
@@ -123,11 +125,12 @@ export class NightDirector {
     const call = new Conversation(this.audio, {
       facts: () => this.facts,
       scope: "danger",
+      actLinePct: ACCOUNT.actLineBps / 100,
       act: (action) => this.act(action, signal),
       think: askAboutPractice,
       refuse: notRecorded,
     });
-    this.show({ phase: "talking", call });
+    this.show({ phase: "talking", answered: true, call });
     call.open("ring", "SOL");
     return choiceOf(await call.ended);
   }

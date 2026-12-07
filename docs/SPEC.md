@@ -185,7 +185,10 @@ export function afterAction(before: AccountFacts, after: AccountFacts | null, ac
 
 - In a ring, keys 1, 2 and 3 act at once, because the sentence just said what they do.
 - Anything spoken that would trade is read back first: "That sells 28 SOL at about 66.90. Press 1 or say yes to confirm."
+- A spoken hold is read back too, because switchboards say "please hold". Key 3 holds at once.
 - Only a clear yes confirms. Silence, noise or "maybe" cancels and says nothing was changed.
+- "No" doesn't reach the program. If the guard would still cut by itself, the voice says so and offers key 3.
+- Whatever a machine could have said doesn't count as a person, so the watcher rings again.
 - Intents handled without a model: how am I doing, profit or loss, price, distance to liquidation, entry, size, funding, what
   if the price goes to X, cut or close, hold, repeat, help, goodbye. Anything else sets `needsModel`.
 - The model only ever answers questions. It can't return an action. Every number in its answer must already be in the facts;

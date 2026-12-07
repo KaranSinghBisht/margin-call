@@ -8,14 +8,14 @@
 import { type AccountFacts, type Action, afterAction, type CallState, menu, openCall, type Scope, takeTurn } from "@/core";
 import { toSentences } from "@/ui/call/sentences";
 import { NIGHT_END } from "@/ui/night/night-data";
-import { askedCut, CALL_AT, type Choice, cutOf, factsAt, notRecorded, ONE_TRADE, pointAfter } from "@/ui/night/replay";
+import { ACCOUNT, askedCut, CALL_AT, type Choice, cutOf, factsAt, notRecorded, ONE_TRADE, pointAfter } from "@/ui/night/replay";
 
 const QUESTIONS = [
   "How am I doing?", "How is SOL doing?", "How much am I down?", "What's the price?", "Where do I get liquidated?", "When did I get in?",
   "How big is it?", "What's my leverage?", "Do I have a stop loss?", "How much funding did I pay?", "How much is my account worth?",
   "What are my positions?", "What can I ask?", "Should I close it?", "Will it go up?", "How do I close it?", "Open another one",
   "Withdraw my money", "Close it when it hits 80", "What if I close it?", "What if I cut it in half?", "No", "Hang on", "Hello?", "Okay",
-  "Thanks", "Say that again", "Hold", "Hold for 30 minutes", "Hold for 2 hours", "How's bitcoin?", "How's ether?", "Goodbye", "Something else entirely",
+  "Thanks", "Say that again", "How's bitcoin?", "How's ether?", "Goodbye", "Something else entirely",
 ];
 const PRICES = Array.from({ length: 71 }, (_, index) => 30 + index);
 const MOVES = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50];
@@ -23,12 +23,13 @@ const WHAT_IFS = [
   ...PRICES.map((price) => `What if SOL goes to ${price}?`),
   ...MOVES.flatMap((move) => [`What if SOL drops ${move}%?`, `What if SOL goes up ${move}%?`]),
 ];
-const TRADES = ["Cut it in half", "Close it", "Cut a quarter", "Cut 10 percent"];
+const TRADES = ["Cut it in half", "Close it", "Cut a quarter", "Cut 10 percent", "Hold", "Hold for 30 minutes", "Hold for 2 hours"];
 const KEYS = ["0", "1", "2", "3", "4", "9"];
 
 interface Scene {
   facts: AccountFacts;
   scope: Scope;
+  actLinePct?: number;
   /** The account after a trade from here, or null if this scene can't show one. */
   after: (action: Action) => AccountFacts | null;
 }
@@ -41,10 +42,10 @@ function hear(text: string): void {
 
 /** Says everything that can follow from one moment of a call. */
 function explore(scene: Scene, state: CallState): void {
-  const { facts, scope } = scene;
+  const { facts, scope, actLinePct } = scene;
   hear(menu(state, facts));
   for (const digits of KEYS) respond(scene, takeTurn({ facts, state, heard: null, digits, scope }));
-  for (const heard of [...QUESTIONS, ...WHAT_IFS]) respond(scene, takeTurn({ facts, state, heard, digits: null, scope }));
+  for (const heard of [...QUESTIONS, ...WHAT_IFS]) respond(scene, takeTurn({ facts, state, heard, digits: null, scope, actLinePct }));
   for (const heard of TRADES) {
     const asked = takeTurn({ facts, state, heard, digits: null, scope });
     respond(scene, asked);
@@ -78,7 +79,7 @@ function afterChoice(choice: Choice): AccountFacts {
 
 /** The phone rings at night. */
 function night(): void {
-  const scene: Scene = { facts: atRing, scope: "danger", after: (action) => afterChoice(action.kind === "cut" && action.bps === 10_000 ? "close" : "half") };
+  const scene: Scene = { facts: atRing, scope: "danger", actLinePct: ACCOUNT.actLineBps / 100, after: (action) => afterChoice(action.kind === "cut" && action.bps === 10_000 ? "close" : "half") };
   const state = open(scene, "ring");
   explore(scene, state);
   explore(scene, { ...state, mode: "ask" });

@@ -53,7 +53,7 @@ export function Night() {
         {screen.phase === "idle" && <Intro onStart={director.start} />}
         {screen.phase === "ringing" && <Ringing onAnswer={director.answer} onIgnore={director.letItRing} />}
         {screen.phase === "talking" && screen.call && <CallPanel call={screen.call} questions={screen.size > 0 ? QUESTIONS : WHEN_CLOSED} />}
-        {screen.phase === "running" && screen.choice && <Watching choice={screen.choice} cut={screen.cut} onSkip={director.skip} />}
+        {screen.phase === "running" && screen.choice && <Watching choice={screen.choice} answered={screen.answered} cut={screen.cut} onSkip={director.skip} />}
         {screen.phase === "morning" && screen.choice && <Morning choice={screen.choice} onAgain={director.start} />}
       </div>
     </section>

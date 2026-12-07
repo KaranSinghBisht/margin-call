@@ -6,6 +6,8 @@ import { toSentences } from "./sentences";
 export interface CallHost {
   facts: () => AccountFacts;
   scope: Scope;
+  /** Where the guard cuts by itself, in percent. */
+  actLinePct?: number;
   /** Carries out a cut or a hold. Resolves with the account afterwards, or null if that isn't known. */
   act: (action: Action) => Promise<AccountFacts | null>;
   /** Answers questions the built-in ones don't cover. Null means it couldn't. */
@@ -86,7 +88,7 @@ export class Conversation {
     if (!this.state || this.view.status === "ended") return;
     this.speech.abort();
     const facts = this.host.facts();
-    const turn = takeTurn({ facts, state: this.state, heard, digits, scope: this.host.scope });
+    const turn = takeTurn({ facts, state: this.state, heard, digits, scope: this.host.scope, actLinePct: this.host.actLinePct });
     this.show({ heard });
     const refusal = turn.action && this.host.refuse?.(turn.action);
     if (refusal) return this.deliver({ ...turn, say: refusal, action: null });

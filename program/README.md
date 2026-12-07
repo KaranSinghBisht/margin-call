@@ -49,5 +49,8 @@ shasum -a 256 onchain.so target/deploy/margin_call_guard.so      # compare; a du
 solana program close RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4 --url mainnet-beta
 ```
 
+If the operator key is ever replaced, owners should disarm and arm again. Update changes the key but keeps a running hold, which can last up to
+an hour.
+
 Before closing it, every owner should disarm their guard. Whoever holds the upgrade authority can change what the program does, so keep that
 key offline or give it up with `solana program set-upgrade-authority --final`. After that the program can't be closed either.

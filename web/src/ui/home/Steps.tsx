@@ -1,10 +1,10 @@
 import styles from "./home.module.css";
 
 const STEPS = [
-  { title: "It watches", text: "Your Phoenix positions, day and night, from public data. It never needs your wallet’s private key." },
+  { title: "It watches", text: "Your Phoenix positions, every 15 seconds, from public data. It never needs your wallet’s private key." },
   { title: "It rings", text: "When a position comes within 5% of liquidation, or the line you set. Up to three times, a minute apart." },
   { title: "You decide", text: "Press 1 to cut it in half, 2 to close it, 3 to hold. Or just talk: anything that trades is read back first." },
-  { title: "Or you sleep", text: "If nobody picks up and it gets to 2%, the program makes the cut you chose when you set it up." },
+  { title: "Or you sleep", text: "If it gets to 2% and you haven’t told it to hold, the program makes the cut you chose when you set it up." },
 ];
 
 export function Steps() {

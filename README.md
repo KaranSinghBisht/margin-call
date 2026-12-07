@@ -23,11 +23,13 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
 
 ## How it works
 
-1. **A watcher** reads your Phoenix positions from public data. It never needs your private key.
+1. **A watcher** reads your Phoenix positions from public data every 15 seconds. It never needs your private key. It's a script that has to
+   keep running: if it stops, no phone rings.
 2. **The phone** rings when a position comes within 5% of liquidation, or the line you set. Up to three times, a minute apart.
 3. **The guard**, a Solana program, holds the trade-only key of your Phoenix account. It reads the position and Phoenix's price
    on-chain, then sends one reduce-only order. If the position wouldn't end up smaller, the whole transaction fails.
-4. **The backstop**: at 2% from liquidation, anyone may ask the guard to make the cut you chose. It doesn't depend on our key.
+4. **The backstop**: at 2% from liquidation, unless you said hold, anyone may ask the guard to make the cut you chose. It doesn't depend on
+   our key. Our watcher asks too.
 
 This only works on an exchange whose positions, prices and trading rights all live on-chain. The guard checks every rule in the same
 transaction as the trade, so you don't have to trust our server with your account.
@@ -36,8 +38,10 @@ transaction as the trade, so you don't have to trust our server with your accoun
 
 Withdraw, deposit, open, add to or flip a position, trade outside your price limit, or stop you from taking the key back.
 
-If our operator key were stolen, the thief could shrink positions that are already near liquidation and keep putting off the backstop. If
-you allow cuts at any time, they could shrink any position. The program hasn't been audited.
+If our operator key were stolen, the thief could shrink positions that are already inside your call line and keep putting off the backstop. If
+you allow cuts at any time, they could shrink any position.
+
+Whoever holds the program's upgrade key can replace these rules, until that key is given up. The program hasn't been audited.
 
 ## What's real and what's simulated
 
