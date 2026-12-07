@@ -5,6 +5,7 @@ import { newPlayAccount } from "../play/account";
 import { account, btcShort, solLong } from "../testFacts";
 import type { AccountFacts, CallState, TurnInput } from "../types";
 import { bestCover, type PriceMarket } from "./cover";
+import type { OddsQuote } from "./odds";
 import { betName, strikeOf } from "./names";
 import { betNews, NO_NOTES } from "./news";
 import { betsSummary } from "./speak";
@@ -131,5 +132,24 @@ describe("news about bets", () => {
     const told = betNews([open(0.9), won], { prices: { a: 0.4 }, told: [] });
     expect(told.said).toBe("You won $50 on Lakers, in Lakers vs. Celtics.");
     expect(betNews([won], told.notes).said).toBeNull();
+  });
+});
+
+describe("the odds of a price", () => {
+  const quote = (spoken: string, down: boolean, level: number, buyYes: number): OddsQuote => ({ marketId: spoken, spoken, symbol: "SOL", down, level, buyYes, buyNo: 1 - buyYes, closesAt: null });
+  const odds = [quote("Solana reaches 80 dollars in December", false, 80, 0.27), quote("Solana dips to 50 dollars in 2026", true, 50, 0.41), quote("Solana dips to 40 dollars in 2026", true, 40, 0.18)];
+  const facts = account([solLong], { odds });
+  const ask = (heard: string) => takeTurn({ facts, state: openCall(facts, "ask").state, heard, digits: null, scope: "anytime" }).say;
+
+  it("quotes the market at the level asked about", () => {
+    expect(classify(normalize("What are the odds Solana hits 80?")).kind).toBe("odds");
+    expect(ask("What are the odds Solana hits 80?")).toBe("Solana reaches 80 dollars in December. Jupiter's market is at 27 cents a contract, so traders give it about 27 percent. Anything else?");
+    expect(ask("what's the chance sol drops to 40")).toMatch(/^Solana dips to 40 dollars in 2026\. .* about 18 percent\./);
+  });
+
+  it("says when it only has a nearby level, and gives both sides when no level is named", () => {
+    expect(ask("what are the odds solana falls to 45")).toMatch(/^I don't have a market at that level\. The nearest: Solana dips to (50|40) dollars/);
+    expect(ask("what are the odds for solana")).toBe("On Jupiter: Solana reaches 80 dollars in December, 27 percent. Solana dips to 50 dollars in 2026, 41 percent. Anything else?");
+    expect(takeTurn({ facts: account([solLong]), state: openCall(account([solLong]), "ask").state, heard: "what are the odds", digits: null, scope: "anytime" }).say).toBe("I don't have prediction market prices for that right now. Anything else?");
   });
 });

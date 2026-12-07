@@ -3,7 +3,7 @@
 import type { AccountFacts, AlertRule, PlayTrade } from "@/core";
 import type { BetFacts, Cover } from "@/core/bets/types";
 import { betCash } from "@/core/bets/wallet";
-import { ladderFor, type LadderMarket } from "../bets/ladder";
+import type { LadderMarket } from "../bets/ladder";
 import { walletBets, withBets } from "../bets/read";
 import { readAlerts } from "../alerts";
 import { HttpError, json } from "../http/http";
@@ -68,11 +68,7 @@ export async function deskOf(services: Services, user: string, seen?: SeenPlay):
     seen ?? seePlay(services, user), readAlerts(store, user), getLine(store, user), lastPass(store), readWatch(store, user),
   ]);
   const kind = kindOf(user);
-  const [full, ladder, realBets] = await Promise.all([
-    withBets(services, user, facts, account, BETS_WAIT_MS),
-    ladderFor(services.jupiter, facts, BETS_WAIT_MS),
-    kind === "wallet" ? walletBets(services, user, BETS_WAIT_MS) : undefined,
-  ]);
+  const [full, realBets] = await Promise.all([withBets(services, user, facts, account, BETS_WAIT_MS), kind === "wallet" ? walletBets(services, user, BETS_WAIT_MS) : undefined]);
   return {
     kind,
     wallet: kind === "wallet" ? user : null,
@@ -80,7 +76,7 @@ export async function deskOf(services: Services, user: string, seen?: SeenPlay):
     bets: full.bets ?? [],
     betCashUsd: betCash(account),
     cover: full.cover ?? [],
-    ladder,
+    ladder: full.odds ?? [],
     realBets: realBets ?? null,
     trades: account.trades,
     pretendPct: account.pretendPct,

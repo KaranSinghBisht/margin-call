@@ -1,6 +1,7 @@
 /** The call, as a pure state machine. Same facts, state and input always give the same answer. */
 
 import { answerQuestion } from "./answers";
+import { oddsAnswer } from "./bets/odds";
 import { afterCover, afterHold, offerCover } from "./bets/offer";
 import { afterBuying, answerHowMuch, openAlert, performOrder, proposeOrder, repeatOrder, setAlert } from "./buying";
 import type { CutAmount } from "./hear/amounts";
@@ -243,7 +244,7 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
 
 /** Intents that mean the same whichever market is mentioned. */
 const ABOUT_NOBODY = new Set<Intent["kind"]>([
-  "balance", "positions", "bets", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
+  "balance", "positions", "bets", "odds", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
 ]);
 
 function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, text = ""): TurnOutput {
@@ -253,6 +254,7 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   const state = turn.state.mode === "ask" && named ? { ...turn.state, focus: named.symbol } : turn.state;
   const tell = (sentence: string) => reply(state, { say: `${sentence} ${nextPrompt(state, facts, position)}` });
   if (intent.kind === "cover") return offerCover({ ...turn, state }, position);
+  if (intent.kind === "odds") return tell(oddsAnswer(facts, text, position?.symbol ?? null));
   // Opening and adding only work where the account has markets to buy, which was handled before.
   const answer = answerQuestion(intent.kind === "order" ? { kind: "cantDo" } : intent, { facts, scope, position, named: named !== null });
   if (answer) return tell(answer);

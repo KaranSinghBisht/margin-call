@@ -20,7 +20,7 @@ const WAIT_MS = 1_500;
 export async function ringAboutBets(services: Services, user: string, line: Line, seen: Look): Promise<boolean> {
   const { store, now } = services;
   if (line.settings.paused) return false;
-  const { bets } = await withBets(services, user, seen.facts, seen.play, WAIT_MS);
+  const { bets } = await withBets(services, user, seen.facts, seen.play, WAIT_MS, true);
   if (!bets) return false;
   const before = (await store.get<BetNotes>(key(user))) ?? NO_NOTES;
   const { said, notes } = betNews(bets, before);

@@ -2,10 +2,12 @@
 
 import { isAddress } from "@solana/kit";
 import type { AccountFacts, PlayAccount } from "@/core";
-import type { BetFacts } from "@/core/bets/types";
+import type { OddsQuote } from "@/core/bets/odds";
+import type { BetFacts, Cover } from "@/core/bets/types";
 import { reportError } from "../log";
 import type { Services } from "../services";
 import { atMost, coverFor } from "./cover";
+import { ladderFor } from "./ladder";
 import { liveBet, sortBets } from "./facts";
 import { seePlayBets } from "./play";
 
@@ -27,8 +29,10 @@ async function betsOf(services: Needed, user: string, play: PlayAccount | null, 
   }
 }
 
-/** The account with its bets and its cover. `play` is the play account when that's the one in question. */
-export async function withBets(services: Needed, user: string, facts: AccountFacts, play: PlayAccount | null, waitMs: number): Promise<AccountFacts> {
-  const [bets, cover] = await Promise.all([betsOf(services, user, play, waitMs), coverFor(services.jupiter, facts, services.now(), waitMs)]);
-  return { ...facts, ...(bets && { bets }), ...(cover.length > 0 && { cover }) };
+/** The account with its bets, its cover and the odds of price levels. `play` is the play account when that's the one in question. */
+export async function withBets(services: Needed, user: string, facts: AccountFacts, play: PlayAccount | null, waitMs: number, onlyBets = false): Promise<AccountFacts> {
+  const { jupiter, now } = services;
+  const extras = onlyBets ? Promise.resolve<[Cover[], OddsQuote[]]>([[], []]) : Promise.all([coverFor(jupiter, facts, now(), waitMs), ladderFor(jupiter, facts, waitMs)]);
+  const [bets, [cover, odds]] = await Promise.all([betsOf(services, user, play, waitMs), extras]);
+  return { ...facts, ...(bets && { bets }), ...(cover.length > 0 && { cover }), ...(odds.length > 0 && { odds }) };
 }
