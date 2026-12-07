@@ -1,6 +1,6 @@
-/** The call that reads out the 6-digit code. */
+/** The call in which someone types the code on their screen. */
 
-import { readOutCode } from "@/server/line/setup";
+import { takeCode } from "@/server/line/setup";
 import { post } from "@/server/route";
 
-export const POST = post("phone/code", readOutCode);
+export const POST = post("phone/code", takeCode);

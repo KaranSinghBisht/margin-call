@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { connectMessage } from "@/core";
 import { HttpError } from "../http/http";
 import { person, PHONE, SITE, testServices, WALLET, webhook } from "../testServices";
-import { changeSettings, getLine, removeLine } from "./lines";
+import { allUsers, changeSettings, getLine, removeLine } from "./lines";
 import { showDesk } from "../app/desk";
 import { sessionCookie } from "../user/session";
 import { ringMe, saveSettings } from "./manage";
-import { confirmSetup, readOutCode, startSetup } from "./setup";
+import { finishSetup, startSetup, takeCode } from "./setup";
 
 const HOST = new URL(SITE).host;
 
@@ -29,39 +29,63 @@ function proof(now: number, host = HOST) {
 
 const refusal = (attempt: Promise<Response>) => attempt.then(() => "accepted", (error: unknown) => (error instanceof HttpError ? error.code : error));
 
-/** Connects a phone the way a person would, and returns the browser's cookie. */
-async function connectByPhone() {
+/** Someone has asked for the call, and answered it. */
+async function answerSetup() {
   const test = testServices();
   const { services, dialled } = test;
-  const { setup } = await (await startSetup(post(proof(services.now())), services)).json();
+  const { setup, code } = await (await startSetup(post(proof(services.now())), services)).json();
   const answering = person(services, dialled[0]);
-  const offer = await answering.pickUp();
-  const code = /code is: ((?:\d\. ){6})/.exec(await answering.press("5"))![1].replace(/\D/g, "");
-  return { ...test, setup, offer, code };
+  const heard = await answering.pickUp();
+  const finish = () => finishSetup(post({ setup }), services);
+  return { ...test, answering, heard, code: code as string, wrong: code === "000000" ? "111111" : "000000", finish };
 }
 
 describe("connecting a phone", () => {
-  it("takes a signature and the code from the call", async () => {
-    const { services, dialled, setup, offer, code } = await connectByPhone();
+  it("takes a signature, and the code on the screen typed on the phone", async () => {
+    const { dialled, services, answering, heard, code, finish } = await answerSetup();
     expect(dialled).toHaveLength(1);
     expect(dialled[0].to).toBe(PHONE);
-    expect(offer).not.toMatch(/\d/); // A voicemail that records this learns nothing.
+    expect(code).toMatch(/^\d{6}$/);
+    expect(heard).not.toMatch(/\d/); // India doesn't allow calls that read out codes.
+    expect(await (await finish()).json()).toEqual({ line: null });
+    expect(await answering.press(code)).toMatch(/connected now/);
 
-    const done = await confirmSetup(post({ setup, code }), services);
+    const done = await finish();
     const cookie = done.headers.get("set-cookie")!;
     expect(cookie).toMatch(/HttpOnly; SameSite=Strict; Secure$/);
     const seen = await (await showDesk(new Request(SITE, { headers: { cookie: cookie.split(";")[0] } }), services)).text();
     expect(JSON.parse(seen)).toMatchObject({ kind: "wallet", line: { phone: "+91 •••• 3210", settings: { account: "play", callLinePct: 5, paused: false }, credit: { left: 1200, of: 1200 } } });
     expect(seen).not.toContain(PHONE.slice(3, 9));
+    expect(await refusal(finish())).toBe("expired");
   });
 
-  it("gives up after five wrong codes, even if the sixth is right", async () => {
-    const { services, setup, code } = await connectByPhone();
-    const wrong = code === "000000" ? "111111" : "000000";
-    for (const triesLeft of [4, 3, 2, 1, 0]) {
-      expect(await (await confirmSetup(post({ setup, code: wrong }), services)).json()).toEqual({ error: "wrong-code", triesLeft });
-    }
-    expect(await refusal(confirmSetup(post({ setup, code }), services))).toBe("expired");
+  it("allows two slips, but not a third", async () => {
+    const slipped = await answerSetup();
+    for (const typed of [slipped.wrong, "12"]) expect(await slipped.answering.press(typed)).toMatch(/not it\. Type/);
+    expect(await slipped.answering.press(slipped.code)).toMatch(/connected now/);
+
+    const guessed = await answerSetup();
+    const { url } = guessed.dialled[0];
+    for (let guess = 0; guess < 3; guess++) await guessed.answering.press(guessed.wrong);
+    expect(guessed.answering.next).toBeNull();
+    expect(await (await takeCode(webhook(url, { Digits: guessed.code }), guessed.services)).text()).toMatch(/expired/);
+    expect(await refusal(guessed.finish())).toBe("expired");
+    expect(await allUsers(guessed.services.store)).toEqual([]);
+  });
+
+  it("gives the same answer when Twilio asks twice", async () => {
+    const { services, dialled, code } = await answerSetup();
+    const type = async () => (await takeCode(webhook(dialled[0].url, { Digits: code }), services)).text();
+    const first = await type();
+    expect(first).toMatch(/connected now/);
+    expect(await type()).toBe(first);
+  });
+
+  it("connects nothing if nobody types", async () => {
+    const { services, advance, finish } = await answerSetup();
+    advance(11 * 60_000);
+    expect(await refusal(finish())).toBe("expired");
+    expect(await allUsers(services.store)).toEqual([]);
   });
 
   it("refuses signatures that are old, reused, for another site or for another number", async () => {
@@ -87,10 +111,10 @@ describe("connecting a phone", () => {
     expect(placeCall).toHaveBeenCalledTimes(3);
   });
 
-  it("only reads the code to Twilio", async () => {
+  it("only takes the code from Twilio", async () => {
     const { services, dialled } = testServices();
-    await startSetup(post(proof(services.now())), services);
-    expect((await readOutCode(webhook(dialled[0].url, {}, "a guessed token"), services)).status).toBe(403);
+    const { code } = await (await startSetup(post(proof(services.now())), services)).json();
+    expect((await takeCode(webhook(dialled[0].url, { Digits: code }, "a guessed token"), services)).status).toBe(403);
   });
 
   it("limits calls by phone, so moving it to another wallet doesn't reset them", async () => {

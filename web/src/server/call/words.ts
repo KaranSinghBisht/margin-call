@@ -10,12 +10,9 @@ export const LOST_YOU = "Sorry, I lost you for a moment.";
 export const WENT_WRONG = "Sorry, something went wrong on my side. Please check your position on Phoenix.";
 export const DISCONNECTED = "This phone isn't connected to Margin Call any more. Bye.";
 
-export const CODE_OFFER =
-  "It's Margin Call. Someone is connecting this phone to a Margin Call account. If that's you, press any key to hear your code. If not, just hang up.";
+export const CODE_ASK =
+  "It's Margin Call. Someone is connecting this phone to a Margin Call account. If that's you, type the six digits on your screen. If not, just hang up.";
+export const CODE_WRONG = "That's not it. Type the six digits on your screen.";
+export const CODE_MISSED = "That's not it either. Please start again on the site. Bye.";
+export const CODE_RIGHT = "That's it. This phone is connected now. Bye.";
 export const CODE_GONE = "That code has expired. Please start again on the site. Bye.";
-
-/** Digit by digit, twice, with full stops so the voice takes its time. */
-export function readCode(code: string): string {
-  const digits = `${[...code].join(". ")}.`;
-  return `Your code is: ${digits} Once more: ${digits} Bye.`;
-}

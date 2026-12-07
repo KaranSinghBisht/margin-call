@@ -1,12 +1,13 @@
 /**
  * Connecting a phone takes two proofs. The first is of the account: the wallet signs a message that names the phone number, or the
- * person has signed in with Google in the last few minutes. The second is of the phone: its owner types in a code that a call reads out.
+ * person has signed in with Google in the last few minutes. The second is of the phone: we ring it, and whoever answers types
+ * the code that is on the screen. It's never the other way round, because India doesn't allow calls that read out codes.
  */
 
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { connectMessage, toE164 } from "@/core";
-import { CODE_GONE, CODE_OFFER, readCode } from "../call/words";
+import { CODE_ASK, CODE_GONE, CODE_MISSED, CODE_RIGHT, CODE_WRONG } from "../call/words";
 import { link, newId } from "../call/tickets";
 import { onThePhone } from "../call/webhook";
 import { maskPhone } from "../crypto/phones";
@@ -14,9 +15,9 @@ import { callerOf, HttpError, json, readJson } from "../http/http";
 import { within, withinAll } from "../limits";
 import { reportError } from "../log";
 import { isRefused } from "../phone/twilio";
-import { sayAndHangUp, waitForKey } from "../phone/twiml";
+import { askForDigits, sayAndHangUp } from "../phone/twiml";
 import { languageOf, voiceIn } from "../phone/voice";
-import type { Services } from "../services";
+import type { PhoneDesk, Services } from "../services";
 import { kindOf, needSession, sessionCookie } from "../user/session";
 import { connectLine, DEFAULT_SETTINGS, getLine, type Line } from "./lines";
 import { checkProof, ownHost, proofFields } from "./proof";
@@ -34,13 +35,15 @@ const BY_EVERYONE = { name: "connect:all", max: 100, seconds: DAY };
 
 const CODE_MINUTES = 10;
 const CODE_DIGITS = 6;
-const MAX_TRIES = 5;
+const MAX_TRIES = 3;
 
 interface Setup {
   user: string;
   /** Encrypted like the finished line. */
   phone: string;
   code: string;
+  /** Set once the code was typed and the phone is connected. */
+  done: boolean;
 }
 
 const setupKey = (id: string) => `setup:${id}`;
@@ -62,7 +65,7 @@ async function ownerOf(request: Request, services: Services, host: string, body:
   return user;
 }
 
-/** Rings the phone with a code. */
+/** Rings the phone, and gives the page the code to show. */
 export async function startSetup(request: Request, services: Services): Promise<Response> {
   const { store, now, config } = services;
   const desk = needDesk(services);
@@ -78,11 +81,11 @@ export async function startSetup(request: Request, services: Services): Promise<
   if (!(await within(store, BY_EVERYONE, "all"))) throw new HttpError(429, "too-many");
 
   const id = newId();
-  const setup: Setup = { user, phone: desk.vault.encrypt(phone, user), code: String(randomInt(10 ** CODE_DIGITS)).padStart(CODE_DIGITS, "0") };
+  const setup: Setup = { user, phone: desk.vault.encrypt(phone, user), code: String(randomInt(10 ** CODE_DIGITS)).padStart(CODE_DIGITS, "0"), done: false };
   await store.set(setupKey(id), setup, { ttlSeconds: CODE_MINUTES * 60 });
-  const url = link(desk, "code", { setup: id, language: languageOf(phone), offered: false }, now());
+  const url = link(desk, "code", { setup: id, language: languageOf(phone) }, now());
   await desk.twilio.placeCall({ to: phone, url, statusCallback: link(desk, "status", { callId: id, phoneIndex: null }, now()) }).catch(refused);
-  return json({ setup: id, phone: maskPhone(phone), expiresAt: now() + CODE_MINUTES * 60_000 });
+  return json({ setup: id, code: setup.code, phone: maskPhone(phone) });
 }
 
 /** Tells the site why a phone didn't ring, as far as it can do something about it. */
@@ -91,36 +94,55 @@ export function refused(error: unknown): never {
   throw new HttpError(502, isRefused(error) && error.unverified ? "number-not-verified" : "call-failed");
 }
 
-/** The call with the code. It waits for a key first, so a voicemail never records the code. */
-export const readOutCode = (request: Request, services: Services) =>
-  onThePhone("code", request, services, async ({ ticket, desk }) => {
+const isCode = (typed: string, code: string) => typed.length === code.length && timingSafeEqual(Buffer.from(typed), Buffer.from(code));
+
+/** The call itself. The right code connects the phone, whether or not the page is still open. */
+export const takeCode = (request: Request, services: Services) =>
+  onThePhone("code", request, services, async ({ ticket, fields, desk }) => {
+    const { store, now } = services;
     const voice = voiceIn(ticket.language, desk.voice);
-    const setup = await services.store.get<Setup>(setupKey(ticket.setup));
+    const key = setupKey(ticket.setup);
+    const setup = await store.get<Setup>(key);
     if (!setup) return sayAndHangUp(CODE_GONE, voice);
-    if (ticket.offered) return sayAndHangUp(readCode(setup.code), voice);
-    return waitForKey(CODE_OFFER, voice, link(desk, "code", { ...ticket, offered: true }, services.now()));
+    // Twilio asks again if our first answer got lost.
+    if (setup.done) return sayAndHangUp(CODE_RIGHT, voice);
+    const ask = (words: string) => askForDigits(words, voice, CODE_DIGITS, link(desk, "code", ticket, now()));
+    const typed = fields.get("Digits");
+    if (!typed) return ask(CODE_ASK);
+    const tries = await store.increment(`${key}:tries`, 1, CODE_MINUTES * 60);
+    if (tries <= MAX_TRIES && isCode(typed, setup.code)) {
+      if (!(await connectPhone(services, desk, setup))) return sayAndHangUp(CODE_GONE, voice);
+      await store.set(key, { ...setup, done: true } satisfies Setup, { ttlSeconds: CODE_MINUTES * 60 });
+      return sayAndHangUp(CODE_RIGHT, voice);
+    }
+    if (tries < MAX_TRIES) return ask(CODE_WRONG);
+    await store.delete(key);
+    return sayAndHangUp(CODE_MISSED, voice);
   });
 
-const confirmBody = z.object({ setup: z.string().regex(/^[\w-]{16}$/), code: z.string().regex(/^\d{6}$/) });
+async function connectPhone({ store, now }: Services, desk: PhoneDesk, { user, phone: encrypted }: Setup): Promise<boolean> {
+  const phone = desk.vault.decrypt(encrypted, user);
+  if (!phone) return false;
+  // Connecting again keeps what they chose, but always switches the calls back on.
+  const settings = (await getLine(store, user))?.settings ?? DEFAULT_SETTINGS;
+  const line: Line = { phone: encrypted, phoneIndex: desk.vault.index(phone), masked: maskPhone(phone), since: now(), settings: { ...settings, paused: false } };
+  await connectLine(store, user, line);
+  return true;
+}
 
-/** Checks the code and connects the phone. */
-export async function confirmSetup(request: Request, services: Services): Promise<Response> {
-  const { store, now, config } = services;
+const finishBody = z.object({ setup: z.string().regex(/^[\w-]{16}$/) });
+
+/** The page asks this until the code has been typed. Only the page that started it knows the setup's id, so it also signs that page in. */
+export async function finishSetup(request: Request, services: Services): Promise<Response> {
+  const { store, config } = services;
   const desk = needDesk(services);
   ownHost(request, config);
-  const { setup: id, code } = await readJson(request, confirmBody);
+  const { setup: id } = await readJson(request, finishBody);
   const setup = await store.get<Setup>(setupKey(id));
-  const tries = setup ? await store.increment(`${setupKey(id)}:tries`, 1, CODE_MINUTES * 60) : 0;
-  if (!setup || tries > MAX_TRIES) throw new HttpError(410, "expired");
-  if (!timingSafeEqual(Buffer.from(code), Buffer.from(setup.code))) return json({ error: "wrong-code", triesLeft: MAX_TRIES - tries }, 400);
+  if (!setup) throw new HttpError(410, "expired");
+  if (!setup.done) return json({ line: null });
   await store.delete(setupKey(id));
-  const phone = desk.vault.decrypt(setup.phone, setup.user);
-  if (!phone) throw new HttpError(410, "expired");
-  // Connecting again keeps what they chose, but always switches the calls back on.
-  const settings = (await getLine(store, setup.user))?.settings ?? DEFAULT_SETTINGS;
-  const line: Line = {
-    phone: setup.phone, phoneIndex: desk.vault.index(phone), masked: maskPhone(phone), since: now(), settings: { ...settings, paused: false },
-  };
-  await connectLine(store, setup.user, line);
+  const line = await getLine(store, setup.user);
+  if (!line) throw new HttpError(410, "expired");
   return json({ line: await viewOf(store, line, desk) }, 200, sessionCookie(services, setup.user));
 }

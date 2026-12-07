@@ -14,7 +14,7 @@ import { deriveKey, sealer } from "./crypto/seal";
 import type { GuardClient, GuardStatus, SendResult } from "./guard/chain";
 import type { ChainOutcome } from "./guard/outcome";
 import { connectLine, DEFAULT_SETTINGS, type LineSettings } from "./line/lines";
-import { readOutCode } from "./line/setup";
+import { takeCode } from "./line/setup";
 import { afterLive } from "./live/handover";
 import type { Thought } from "./model/claude";
 import type { Account } from "./phoenix/facts";
@@ -138,7 +138,7 @@ export function testServices(change: Partial<World> = {}) {
   return { services, world, dialled, guard, model, placeCall, advance, finishWork, connect };
 }
 
-const HANDLERS = { voice: pickedUp, turn: answered, result: settled, status: callStatus, code: readOutCode, after: afterLive };
+const HANDLERS = { voice: pickedUp, turn: answered, result: settled, status: callStatus, code: takeCode, after: afterLive };
 
 /** A webhook as Twilio would send it. */
 export function webhook(url: string, fields: Record<string, string> = {}, token = TOKEN): Request {

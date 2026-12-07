@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isFromTwilio, twilioSignature } from "./signature";
 import { twilioPhone } from "./twilio";
-import { escapeXml, goTo, listen, rejectCall, sayAndHangUp, sayThenGo, waitForKey } from "./twiml";
+import { askForDigits, escapeXml, goTo, listen, rejectCall, sayAndHangUp, sayThenGo } from "./twiml";
 import { forTheEar, languageOf, voiceIn } from "./voice";
 
 describe("Twilio's signature", () => {
@@ -39,7 +39,7 @@ describe("TwiML", () => {
   it("escapes everything", () => {
     expect(escapeXml(nasty)).toBe("&lt;/Say&gt;&lt;Dial&gt;+1900&lt;/Dial&gt; &amp; &quot;quotes&quot; &apos;too&apos; ");
     expect(escapeXml("lone \ud800 surrogate, emoji \u{1f600}")).toBe("lone  surrogate, emoji \u{1f600}");
-    for (const twiml of [listen(nasty, voice, `https://a.b/?x="><Dial>`), sayThenGo(nasty, voice, "https://a.b/?a=1&b=<2>"), waitForKey(nasty, voice, nasty), sayAndHangUp(nasty, { ...voice, name: `"><Dial>` }), goTo(nasty)]) {
+    for (const twiml of [listen(nasty, voice, `https://a.b/?x="><Dial>`), sayThenGo(nasty, voice, "https://a.b/?a=1&b=<2>"), askForDigits(nasty, voice, 6, nasty), sayAndHangUp(nasty, { ...voice, name: `"><Dial>` }), goTo(nasty)]) {
       expect(twiml).not.toContain("<Dial>");
       expect(twiml.match(/<Response>/g)).toHaveLength(1);
     }

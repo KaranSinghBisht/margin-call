@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toE164 } from "@/core";
 import type { DeskView } from "@/server/app/desk";
-import { ApiProblem, type CodeSent, confirmCode, sendCode, sendCodeTo } from "../phone/api";
+import { ApiProblem, checkPhone, type Connecting, ringNumber, signAndRing } from "../phone/api";
 import phoneStyles from "../phone/phone.module.css";
 import { Problem } from "../phone/Problem";
-import { useTask } from "../phone/useTask";
+import { explain, useTask } from "../phone/useTask";
 import { useWallets } from "../phone/wallets";
 import { WaysIn } from "./WaysIn";
 import styles from "./desk.module.css";
@@ -18,9 +18,9 @@ interface Props {
   refresh: () => Promise<void>;
 }
 
-/** From no phone to a connected one: sign in, type the number, type the code. */
+/** From no phone to a connected one: sign in, type the number here, type the code there. */
 export function ConnectPhone({ view, google, refresh }: Props) {
-  const [sent, setSent] = useState<CodeSent | null>(null);
+  const [ringing, setRinging] = useState<Connecting | null>(null);
   if (view.kind === "guest") {
     return (
       <>
@@ -29,19 +29,19 @@ export function ConnectPhone({ view, google, refresh }: Props) {
       </>
     );
   }
-  if (sent) return <Code sent={sent} onDone={refresh} onStartOver={() => setSent(null)} />;
-  return <PhoneNumber view={view} google={google} refresh={refresh} onSent={setSent} />;
+  if (ringing) return <Code ringing={ringing} onDone={refresh} onStartOver={() => setRinging(null)} />;
+  return <PhoneNumber view={view} google={google} refresh={refresh} onRinging={setRinging} />;
 }
 
-function PhoneNumber({ view, google, refresh, onSent }: Props & { onSent: (sent: CodeSent) => void }) {
+function PhoneNumber({ view, google, refresh, onRinging }: Props & { onRinging: (ringing: Connecting) => void }) {
   const [phone, setPhone] = useState("");
   const wallets = useWallets();
   const { busy, problem, code, run } = useTask();
-  const send = (how: (number: string) => Promise<CodeSent>) =>
+  const ring = (how: (number: string) => Promise<Connecting>) =>
     run(async () => {
       const number = toE164(phone);
       if (!number) throw new ApiProblem("bad-phone");
-      onSent(await how(number));
+      onRinging(await how(number));
     });
   return (
     <form className={phoneStyles.form} onSubmit={(event) => event.preventDefault()}>
@@ -51,12 +51,12 @@ function PhoneNumber({ view, google, refresh, onSent }: Props & { onSent: (sent:
       </label>
       <div className={phoneStyles.actions}>
         {view.kind === "google" ? (
-          <button type="button" className={styles.main} disabled={busy} onClick={() => send(sendCodeTo)}>
-            Ring me with a code
+          <button type="button" className={styles.main} disabled={busy} onClick={() => ring(ringNumber)}>
+            Ring me
           </button>
         ) : (
           wallets.map((wallet) => (
-            <button key={wallet.name} type="button" className={styles.main} disabled={busy} onClick={() => send((number) => sendCode(wallet, view.wallet!, number))}>
+            <button key={wallet.name} type="button" className={styles.main} disabled={busy} onClick={() => ring((number) => signAndRing(wallet, view.wallet!, number))}>
               Sign with {wallet.name} and ring me
             </button>
           ))
@@ -69,36 +69,51 @@ function PhoneNumber({ view, google, refresh, onSent }: Props & { onSent: (sent:
   );
 }
 
-function Code({ sent, onDone, onStartOver }: { sent: CodeSent; onDone: () => Promise<void>; onStartOver: () => void }) {
-  const [digits, setDigits] = useState("");
-  const { busy, problem, run } = useTask();
-  const check = () =>
-    run(async () => {
-      await confirmCode(sent.setup, digits);
-      await onDone();
-    });
+const CHECK_MS = 1_500;
+
+/** Asks our server until the code has been typed on the phone. Returns what went wrong, if anything did. */
+function usePhoneCheck(setup: string, onDone: () => Promise<void>): string | null {
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let over = false;
+    let timer = setTimeout(check, CHECK_MS);
+    async function check() {
+      try {
+        const { line } = await checkPhone(setup);
+        if (over) return;
+        if (line) return await onDone();
+      } catch (error) {
+        if (over) return;
+        setProblem(explain(error));
+        if (error instanceof ApiProblem && error.code === "expired") return;
+      }
+      timer = setTimeout(check, CHECK_MS);
+    }
+    return () => {
+      over = true;
+      clearTimeout(timer);
+    };
+  }, [setup, onDone]);
+  return problem;
+}
+
+function Code({ ringing, onDone, onStartOver }: { ringing: Connecting; onDone: () => Promise<void>; onStartOver: () => void }) {
+  const { setup, code, phone } = ringing;
+  const problem = usePhoneCheck(setup, onDone);
   return (
-    <form
-      className={phoneStyles.form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void check();
-      }}
-    >
-      <p>It’s ringing {sent.phone}. Answer, press any key, and it reads out a 6-digit code.</p>
-      <label className={phoneStyles.field}>
-        The code
-        <input className="figures" inputMode="numeric" autoComplete="one-time-code" autoFocus value={digits} onChange={(event) => setDigits(event.target.value.replace(/\D/g, "").slice(0, 6))} />
-      </label>
-      <div className={phoneStyles.actions}>
-        <button type="submit" className={styles.main} disabled={busy || digits.length < 6}>
-          Connect this phone
-        </button>
-        <button type="button" className={phoneStyles.quiet} onClick={onStartOver}>
-          It didn’t ring. Start again
-        </button>
-      </div>
+    <div className={phoneStyles.form}>
+      <p>It’s ringing {phone}. Answer, open the keypad and type:</p>
+      <p className={`figures ${phoneStyles.code}`} aria-label={[...code].join(" ")}>
+        {[...code].map((digit, place) => (
+          <span key={place} aria-hidden>
+            {digit}
+          </span>
+        ))}
+      </p>
+      <button type="button" className={phoneStyles.quiet} onClick={onStartOver}>
+        It didn’t ring. Start again
+      </button>
       <Problem text={problem} />
-    </form>
+    </div>
   );
 }

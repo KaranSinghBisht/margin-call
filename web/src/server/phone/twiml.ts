@@ -75,9 +75,9 @@ export function talkLive({ socket, after, voice, greeting, call }: LiveTalk): st
   return response(`<Connect action="${escapeXml(after)}" method="POST">${relay}</Connect>`);
 }
 
-/** Waits for any key before going on, so a voicemail recording never gets to the next step. */
-export function waitForKey(text: string, voice: Voice, next: string): string {
-  return response(`<Gather input="dtmf" numDigits="1" timeout="10" method="POST" action="${escapeXml(next)}">${say(text, voice)}</Gather>`, "<Hangup/>");
+/** Waits for that many keys. Without any, it hangs up, which is also what happens to a voicemail. */
+export function askForDigits(text: string, voice: Voice, digits: number, next: string): string {
+  return response(`<Gather input="dtmf" numDigits="${digits}" timeout="20" method="POST" action="${escapeXml(next)}">${say(text, voice)}</Gather>`, "<Hangup/>");
 }
 
 /** Speaks, then carries on at another URL. */

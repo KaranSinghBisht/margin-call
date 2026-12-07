@@ -62,7 +62,7 @@ export interface Tickets {
   after: Pick<Ticket, "callId" | "language"> & { live: string };
   /** `phoneIndex` is null for calls that don't count towards the free minutes. */
   status: { callId: string; phoneIndex: string | null };
-  code: { setup: string; language: Voice["language"]; offered: boolean };
+  code: { setup: string; language: Voice["language"] };
 }
 
 const CALL_MS = 15 * 60_000;
