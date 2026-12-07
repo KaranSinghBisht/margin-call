@@ -13,7 +13,7 @@ import { link, newId } from "../call/tickets";
 import { onThePhone } from "../call/webhook";
 import { maskPhone } from "../crypto/phones";
 import { callerOf, HttpError, json, readJson } from "../http/http";
-import { within, withinAll } from "../limits";
+import { takeAll, within } from "../limits";
 import { reportError } from "../log";
 import { minutesFor } from "../phone/rates";
 import { isRefused } from "../phone/twilio";
@@ -29,10 +29,11 @@ import { viewOf } from "./view";
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
-const BY_CALLER = { name: "connect:caller", max: 10, seconds: HOUR };
-const BY_USER = { name: "connect:user", max: 10, seconds: DAY };
-const BY_PHONE = { name: "connect:phone", max: 5, seconds: HOUR };
-const BY_PHONE_DAILY = { name: "connect:phone-day", max: 10, seconds: DAY };
+const BY_CALLER = { name: "connect-from", max: 30, seconds: HOUR };
+const BY_USER = { name: "connect-by", max: 20, seconds: DAY };
+/** Enough for someone whose phone is silenced or who mistypes the code, and few enough that nobody can pester a stranger. */
+const BY_PHONE = { name: "connect-to", max: 8, seconds: HOUR };
+const BY_PHONE_DAILY = { name: "connect-to-day", max: 16, seconds: DAY };
 /** Every code costs a phone call, so there's a limit for everyone together too. */
 const BY_EVERYONE = { name: "connect:all", max: 100, seconds: DAY };
 
@@ -80,7 +81,7 @@ export async function startSetup(request: Request, services: Services): Promise<
   const user = await ownerOf(request, services, host, body, phone);
   const index = desk.vault.index(phone);
   // Counted only after the proof, so nobody can use up someone else's tries.
-  if (!(await withinAll(store, [[BY_USER, user], [BY_PHONE, index], [BY_PHONE_DAILY, index]]))) throw new HttpError(429, "too-many");
+  if (!(await takeAll(store, [[BY_USER, user], [BY_PHONE, index], [BY_PHONE_DAILY, index]]))) throw new HttpError(429, "too-many-calls");
   if (!(await within(store, BY_EVERYONE, "all"))) throw new HttpError(429, "too-many");
   if (!(await openToday(services, "setup"))) throw new HttpError(429, "full-today");
 

@@ -21,3 +21,10 @@ export const giveBack = (store: Store, limit: Limit, who: string) => store.incre
 export async function withinAll(store: Store, uses: readonly (readonly [Limit, string])[]): Promise<boolean> {
   return (await Promise.all(uses.map(([limit, who]) => within(store, limit, who)))).every(Boolean);
 }
+
+/** Like `withinAll`, but a try that is refused doesn't count, so asking again doesn't make the wait longer. */
+export async function takeAll(store: Store, uses: readonly (readonly [Limit, string])[]): Promise<boolean> {
+  if (await withinAll(store, uses)) return true;
+  await Promise.all(uses.map(([limit, who]) => giveBack(store, limit, who)));
+  return false;
+}
