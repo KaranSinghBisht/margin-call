@@ -1,7 +1,7 @@
 /** The voice: facts in, sentences out. Pure and isomorphic, so the phone and the site say the same things. */
 
 export { openAlert } from "./buying";
-export { afterAction, menu, openCall, outOfTime, quickAnswer, soundsLikeYes, takeTurn, tookPart } from "./call";
+export { afterAction, isNoise, keyAgrees, menu, openCall, outOfTime, quickAnswer, soundsLikeYes, takeTurn, tookPart } from "./call";
 export { shortName } from "./names";
 export { takeReworded } from "./reword";
 export { checkNumbers } from "./maths/numberCheck";

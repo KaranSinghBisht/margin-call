@@ -66,6 +66,7 @@ export function talkLive({ socket, after, voice, greeting, call }: LiveTalk): st
     'interruptible="any"',
     'interruptSensitivity="medium"',
     'reportInputDuringAgentSpeech="any"',
+    'echoPromptFiltering="true"',
     'dtmfDetection="true"',
     'partialPrompts="true"',
     'applicationReconnect="true"',

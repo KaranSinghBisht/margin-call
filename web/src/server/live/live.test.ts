@@ -83,6 +83,51 @@ describe("a warning on the live voice", () => {
     expect(guard.cut).toHaveBeenCalledTimes(1);
   });
 
+  it("doesn't apologise for a stray sound while it's talking, and still takes the key", async () => {
+    const { twiml, guard, pass, say, press } = await warning();
+    expect(twiml).toContain('echoPromptFiltering="true"');
+    await pass(2_000);
+    for (const sound of ["Beep.", "Mhmm.", "It's margin call.", ""]) expect(await say(sound)).toBe("");
+    expect(await press("1")).toContain("Cutting your Sol long in half now.");
+    expect(guard.cut).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads out the keys again if a stray sound cut it off", async () => {
+    const { line, pass, say, quiet } = await warning();
+    await pass(2_000);
+    await line.receive({ type: "interrupt" });
+    expect(await say("Beep.")).toBe("");
+    expect(await quiet(1_300)).toMatch(/^Press one to cut .* in half, two to close it, or three to hold\.$/);
+  });
+
+  it("still answers when something unclear is said after it has finished", async () => {
+    const { pass, say } = await warning();
+    await pass(16_000);
+    expect(await say("Beep.")).toContain("Sorry");
+  });
+
+  it("never lets an echo of the menu change what 1 does", async () => {
+    const { guard, pass, say, press } = await warning();
+    await pass(9_000);
+    expect(await say("or three to hold")).toContain("leaves it alone");
+    await pass(400);
+    expect(await press("1")).toMatch(/^Press one to cut .* in half, two to close it, or three to hold\.$/);
+    expect(guard.hold).not.toHaveBeenCalled();
+    await pass(400);
+    expect(await press("1")).toContain("Cutting your Sol long in half now.");
+    expect(guard.cut).toHaveBeenCalledTimes(1);
+    expect(guard.hold).not.toHaveBeenCalled();
+  });
+
+  it("goes ahead at once when the echo and the key mean the same", async () => {
+    const { guard, pass, say, press } = await warning();
+    await pass(9_000);
+    expect(await say("cut it in half")).toContain("to confirm");
+    await pass(400);
+    expect(await press("1")).toContain("Cutting your Sol long in half now.");
+    expect(guard.cut).toHaveBeenCalledTimes(1);
+  });
+
   it("answers from an account it has ready", async () => {
     const { services, pass, say } = await warning();
     await pass(2_000);

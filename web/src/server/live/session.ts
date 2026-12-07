@@ -1,6 +1,6 @@
 /** One call on the live voice. Twilio turns speech into text and back; what is said and done comes from the same code as any call. */
 
-import { outOfTime, soundsLikeYes } from "@/core";
+import { isNoise, keyAgrees, menu, outOfTime, soundsLikeYes } from "@/core";
 import { decide, type Said } from "../call/decide";
 import { resultOf } from "../call/result";
 import { see } from "../call/scene";
@@ -30,6 +30,10 @@ const SILENCE_MS = 6_000;
 const FETCHING_MS = 45_000;
 /** A yes this soon after a question can't be an answer to it. */
 const TOO_SOON_MS = 1_500;
+/** Words are reported about this long after they were said. */
+const HEARING_MS = 1_500;
+/** If a stray sound cut us off, this is how long someone gets to say or press something before we read out the keys again. */
+const CUT_OFF_MS = 1_200;
 /** After this, the next answer is the last. */
 const LONGEST_MS = 8 * 60_000;
 const LET_ME_SEE = "Let me see. ";
@@ -47,6 +51,9 @@ export class LiveCall {
   /** Working on an answer, or saying goodbye. Anything said meanwhile isn't an answer to what comes next. */
   private busy = false;
   private askedAt = 0;
+  private talkingUntil = 0;
+  /** Twilio stopped our voice because it heard something. */
+  private cutOff = false;
 
   constructor(
     private readonly services: Services,
@@ -58,6 +65,7 @@ export class LiveCall {
       case "setup":
         return this.start(message.customParameters?.call ?? "", message.connectionType === "reconnect");
       case "prompt":
+        if (message.last && this.isStray(message.voicePrompt)) return this.carryOn();
         if (message.last) return this.answer({ heard: message.voicePrompt, digits: null });
         // Still talking. Have the account ready by the time they finish.
         clearTimeout(this.quiet);
@@ -66,6 +74,7 @@ export class LiveCall {
       case "dtmf":
         return this.answer({ heard: null, digits: message.digit });
       case "interrupt":
+        this.cutOff = true;
         return this.waitForAnswer(SILENCE_MS);
       case "error":
         // The description can quote what was said, so only its code is logged.
@@ -92,6 +101,7 @@ export class LiveCall {
     keeper.warm();
     this.refreshing = setInterval(() => keeper.warm(), KEEP_FRESH_MS);
     this.askedAt = now();
+    this.talkingUntil = now() + (again ? 0 : speakingMs(saved.said));
     await saveCall(store, id, this.saved);
     if (saved.waiting) return this.work(() => this.tellResult(saved.waiting!));
     this.waitForAnswer((again ? 0 : speakingMs(saved.said)) + this.patience());
@@ -105,13 +115,45 @@ export class LiveCall {
     this.quiet = setTimeout(() => void this.answer({ heard: null, digits: null }), ms);
   }
 
+  /** A sound during a warning that isn't worth an apology. The keys we were reading out matter more. */
+  private isStray(heard: string): boolean {
+    const state = this.saved?.call.state;
+    return state?.mode === "ring" && !state.pending && this.services.now() < this.talkingUntil + HEARING_MS && isNoise(heard);
+  }
+
+  private carryOn(): void {
+    if (!this.cutOff) return this.waitForAnswer(Math.max(0, this.talkingUntil - this.services.now()) + this.patience());
+    clearTimeout(this.quiet);
+    if (!this.busy) this.quiet = setTimeout(() => void this.work(() => this.readKeys()), CUT_OFF_MS);
+  }
+
+  /** Reads out a ring's keys again. Whatever was waiting for a yes is dropped. */
+  private async readKeys(): Promise<void> {
+    const scene = await this.keeper?.take().catch(() => null);
+    if (!this.saved) return;
+    const { call } = this.saved;
+    const state = { ...call.state, pending: null };
+    const said = menu(state, scene?.facts).trim();
+    await this.remember({ call: { ...call, state }, said });
+    this.say(said, false);
+  }
+
   private answer(said: Said): Promise<void> {
     const { saved, keeper } = this;
     if (!saved || !keeper || this.busy) return Promise.resolve();
     const { now } = this.services;
     // They can't have heard what they'd be agreeing to, so read it back again.
     const tooSoon = saved.call.state.pending && now() - this.askedAt < TOO_SOON_MS && soundsLikeYes(said);
-    const heard = tooSoon ? { heard: "say that again", digits: null } : said;
+    if (tooSoon && said.digits && saved.call.state.mode === "ring") {
+      // The key was for the menu before. An echo of that menu may have asked this question, so only go on if both mean the same.
+      if (!keyAgrees(saved.call.state, said.digits)) return this.work(() => this.readKeys());
+      return this.decideOn(saved, keeper, said);
+    }
+    return this.decideOn(saved, keeper, tooSoon ? { heard: "say that again", digits: null } : said);
+  }
+
+  private decideOn(saved: SavedCall, keeper: Keeper, heard: Said): Promise<void> {
+    const { now } = this.services;
     return this.work(async () => {
       const thinking = () => this.wire.send({ type: "text", token: LET_ME_SEE, last: false });
       const step = await decide(this.services, saved.call, heard, { deadline: now() + TURN_MS, load: () => keeper.take(), previous: saved.said, thinking });
@@ -171,6 +213,8 @@ export class LiveCall {
     this.wire.send({ type: "text", token, last: true });
     this.askedAt = this.services.now();
     const ms = speakingMs(token);
+    this.talkingUntil = this.askedAt + ms;
+    this.cutOff = false;
     clearTimeout(this.quiet);
     if (end) this.ending = setTimeout(() => this.wire.send({ type: "end" }), ms);
     // `busy` is still set here, so this can't go through `waitForAnswer`.

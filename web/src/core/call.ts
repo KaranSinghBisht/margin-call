@@ -109,6 +109,20 @@ export function tookPart({ heard, digits }: Pick<TurnInput, "heard" | "digits">)
   return text !== "" && (spokenKey(text) !== null || !MAYBE_A_MACHINE.has(classify(text).kind));
 }
 
+const LONGEST_NOISE = 4;
+
+/** Means nothing and is too short to be a question: a cough, the tone of a key, or a bit of our own voice coming back. */
+export function isNoise(heard: string): boolean {
+  const text = normalize(heard);
+  return text.split(" ").length <= LONGEST_NOISE && spokenKey(text) === null && classify(text).kind === "unknown";
+}
+
+/** Would this key do to a ring's menu what it would also confirm? Then it doesn't matter which of the two it answers. */
+export function keyAgrees({ pending, ...state }: CallState, key: string): boolean {
+  const action = keyAction({ ...state, pending: null }, key);
+  return key === "1" && pending?.kind === "cut" && action?.kind === "cut" && pending.symbol === action.symbol && pending.bps === action.bps;
+}
+
 function keyPress(turn: TurnInput, key: string): TurnOutput {
   const { state, facts } = turn;
   if (state.pending) {
