@@ -1,0 +1,61 @@
+/** What travels in the URLs of a call. Sealed, so nobody can read or change it, and only good for one kind of request. */
+
+import { randomBytes } from "node:crypto";
+import type { Action, CallState, PositionFacts } from "@/core";
+import type { Voice } from "../phone/voice";
+import type { PhoneDesk } from "../services";
+import type { PracticeStage } from "./practice";
+
+/** In every ticket of a call. */
+export interface Ticket {
+  callId: string;
+  wallet: string;
+  /** When the line was connected. If it has been removed or changed since, the call ends. */
+  since: number;
+  language: Voice["language"];
+  /** Webhooks so far. A trial ends the call at the tenth. */
+  hop: number;
+  /** Where a practice call has got to, or null for the real account. */
+  practice: PracticeStage | null;
+}
+
+export interface OpeningTicket extends Ticket {
+  /** The position a warning is about, or null when the person asked for the call. */
+  symbol: string | null;
+}
+
+/** Waiting for an answer to one prompt. */
+export interface TurnTicket extends Ticket {
+  /** Each prompt can be answered once. */
+  nonce: string;
+  state: CallState;
+  /** How often each guard had acted when the prompt was spoken, by subaccount. The guard refuses a cut if that has changed. */
+  counts: Record<string, string>;
+}
+
+/** Waiting for the network to confirm a transaction. */
+export interface ResultTicket extends Ticket {
+  state: CallState;
+  action: Action;
+  signature: string;
+  /** The position as it was before a cut. */
+  before: PositionFacts | null;
+}
+
+export interface Tickets {
+  voice: OpeningTicket;
+  turn: TurnTicket;
+  result: ResultTicket;
+  status: { callId: string };
+  code: { setup: string; language: Voice["language"]; offered: boolean };
+}
+
+const CALL_MS = 15 * 60_000;
+const STATUS_MS = 2 * 3600_000;
+
+export const newId = () => randomBytes(12).toString("base64url");
+
+/** The address of a phone webhook with its sealed ticket. */
+export function link<K extends keyof Tickets>(desk: PhoneDesk, path: K, ticket: Tickets[K], now: number): string {
+  return `${desk.baseUrl}/api/phone/${path}?t=${desk.tokens.seal(path, ticket, now + (path === "status" ? STATUS_MS : CALL_MS))}`;
+}

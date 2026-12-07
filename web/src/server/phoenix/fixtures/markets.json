@@ -1,0 +1,98 @@
+[
+ {
+  "symbol": "kBONK",
+  "assetId": 87,
+  "marketPubkey": "3buzmSTXNBCqkheACHT1epmxNYP3GwMKCFEZiXLwbNrk",
+  "splinePubkey": "9YFLdx4Naj9wojyy7F9DCP9D8NjoZwTTRF5UQQy3yYm",
+  "tickSize": 100,
+  "baseLotsDecimals": -2,
+  "metadata": {
+   "name": "Bonk",
+   "assetClass": "crypto"
+  }
+ },
+ {
+  "symbol": "SOL",
+  "assetId": 0,
+  "marketPubkey": "71Si24E4uc3oCaPbPZTozC1ptSNNqygjjebxSmErSsC2",
+  "splinePubkey": "EVhkquLbfm5rDRXtZu9FoyDSXX5mYq2EYU6yD8zfKEqM",
+  "tickSize": 100,
+  "baseLotsDecimals": 2,
+  "metadata": {
+   "name": "Solana",
+   "assetClass": "crypto"
+  }
+ },
+ {
+  "symbol": "TSLA",
+  "assetId": 42,
+  "marketPubkey": "9ZKCwuQDRYkxoMhwk8aiKfYmUYfymdtnYhprf995JmD2",
+  "splinePubkey": "2QmJ5bTxadZm9o9vGt5PTU6ho9u3yz5d5xCM5VsSuQeH",
+  "tickSize": 10,
+  "baseLotsDecimals": 3,
+  "metadata": {
+   "name": "Tesla",
+   "assetClass": "equities"
+  }
+ },
+ {
+  "symbol": "BTC",
+  "assetId": 1,
+  "marketPubkey": "AXFz1MuzMUBHi5UKJuK3FDCQ73o3rSzubGU2mPr4LLU7",
+  "splinePubkey": "Dh9NrYjzzdvcYgFSbrkATQ1rPkPjDovXWnFVhfWmD2ZF",
+  "tickSize": 100,
+  "baseLotsDecimals": 4,
+  "metadata": {
+   "name": "Bitcoin",
+   "assetClass": "crypto"
+  }
+ },
+ {
+  "symbol": "ETH",
+  "assetId": 2,
+  "marketPubkey": "9u7aqptdRFbsnnoHtjK13E5JkeM14EW5fAKTRPidVF88",
+  "splinePubkey": "DN7uE4FBSs9Uy6V3GNvAbTdUMufY1hBkdy3JV1UfYdg",
+  "tickSize": 100,
+  "baseLotsDecimals": 3,
+  "metadata": {
+   "name": "Ethereum",
+   "assetClass": "crypto"
+  }
+ },
+ {
+  "symbol": "GOLD",
+  "assetId": 65556,
+  "marketPubkey": "7B7hDscDNBGFpNGypFygoiANCpdM3JR2PY3JbvPvQtmk",
+  "splinePubkey": "4Xf7mkyTyWfiWnRo4oHjfwopSF46aLk8XciWotfG8voB",
+  "tickSize": 100,
+  "baseLotsDecimals": 3,
+  "metadata": {
+   "name": "Gold",
+   "assetClass": "commodities"
+  }
+ },
+ {
+  "symbol": "USDJPY",
+  "assetId": 65643,
+  "marketPubkey": "BYg7gMEExVWeDYsqEKxnFUftWEXqKnVDZkYN3XwzhNTb",
+  "splinePubkey": "GyAnFzT1NMSM1SBTk7CsVJ355u6aLztY2ugBtDFpvYjb",
+  "tickSize": 1,
+  "baseLotsDecimals": 3,
+  "metadata": {
+   "name": "Yen",
+   "assetClass": null
+  }
+ },
+ {
+  "symbol": "AAPL",
+  "assetId": 40,
+  "marketPubkey": "5pheia5Tou27SJnJjQdrRUMpbWmXF5jU7cXMLBt8upzz",
+  "splinePubkey": "DAc9d2y8M2Bc2KuN2VRUWdBWN8idBfJF9Z9gS57eVASq",
+  "tickSize": 10,
+  "baseLotsDecimals": 3,
+  "metadata": {
+   "name": "Apple",
+   "assetClass": "equities"
+  }
+ }
+]

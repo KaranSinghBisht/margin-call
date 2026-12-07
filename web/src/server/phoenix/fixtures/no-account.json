@@ -1,0 +1,36 @@
+{
+ "authority": "Cu7JZ8C7pZfPGtoXKT9NbXbSoPmvPkyDsqPMCSkBDFh5",
+ "traderPdaIndex": 0,
+ "slot": 478410816,
+ "slotIndex": 378,
+ "snapshot": {
+  "version": 1,
+  "capabilities": {
+   "flags": 0,
+   "state": "uninitialized",
+   "capabilities": {
+    "placeLimitOrder": {
+     "immediate": false
+    },
+    "placeMarketOrder": {
+     "immediate": false
+    },
+    "riskIncreasingTrade": {
+     "immediate": false
+    },
+    "riskReducingTrade": {
+     "immediate": false
+    },
+    "depositCollateral": {
+     "immediate": false
+    },
+    "withdrawCollateral": {
+     "immediate": false
+    }
+   }
+  },
+  "makerFeeOverrideMultiplier": 1.0,
+  "takerFeeOverrideMultiplier": 1.0,
+  "subaccounts": []
+ }
+}

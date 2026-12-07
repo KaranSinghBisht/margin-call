@@ -1,0 +1,81 @@
+/** Carries out what the person decided. The guard on-chain has the last word on every cut. */
+
+import { afterAction, type Action, type ActionProblem, type TurnOutput } from "@/core";
+import { MAX_HOLD_SLOTS } from "@/core/guard";
+import type { SendResult } from "../guard/chain";
+import type { ChainOutcome } from "../guard/outcome";
+import { reportError } from "../log";
+import { sayThenGo } from "../phone/twiml";
+import { voiceIn } from "../phone/voice";
+import type { Services } from "../services";
+import { guardOf, type Guarded, type Look } from "./look";
+import { practiceFacts, practiceStep } from "./practice";
+import { reportOutcome } from "./reports";
+import { reply, type Scene } from "./scene";
+import { link, type TurnTicket } from "./tickets";
+import type { Webhook } from "./webhook";
+
+type Decided = TurnOutput & { action: Action };
+/** Either on its way to the network, or settled already: with a problem, or because nothing had to be sent. */
+type Started = { signature: string } | { problem: ActionProblem | undefined };
+
+const SLOTS_PER_MINUTE = 150;
+/** Don't start a transaction that couldn't be reported in time. */
+const LEAST_MS = 700;
+
+export const problemOf = ({ kind }: ChainOutcome): ActionProblem | undefined => (kind === "done" ? undefined : kind);
+
+export async function act(services: Services, webhook: Webhook<"turn">, scene: Scene, decided: Decided): Promise<string> {
+  const { ticket, desk } = webhook;
+  const { action, state } = decided;
+  if (!scene.live) return practise(services, webhook, decided);
+  const started = await start(services, webhook, scene.live, decided);
+  if ("signature" in started) {
+    const before = action.kind === "cut" ? (scene.facts.positions.find((position) => position.symbol === action.symbol) ?? null) : null;
+    const { callId, wallet, since, language, practice, hop } = ticket;
+    const waiting = { callId, wallet, since, language, practice, hop: hop + 1, state, action, signature: started.signature, before };
+    return sayThenGo(decided.say, voiceIn(language, desk.voice), link(desk, "result", waiting, services.now()));
+  }
+  const settled = afterAction(scene.facts, scene.facts, action, state, started.problem);
+  const say = started.problem ? settled.say : `${decided.say} ${settled.say}`;
+  return reply(desk, services.now(), ticket, { ...settled, say }, scene.counts);
+}
+
+async function start(services: Services, { ticket, deadline }: Webhook<"turn">, live: Look, { action, state }: Decided): Promise<Started> {
+  const { store, now } = services;
+  const guarded = guardOf(live, action.kind === "cut" ? action.symbol : state.focus);
+  if (action.kind === "hold") {
+    // The watcher keeps quiet whatever happens to the transaction, because the voice is about to promise it.
+    await reportOutcome(store, ticket.callId, { outcome: "held", holdMinutes: action.minutes });
+    if (!guarded) return { problem: undefined };
+  }
+  const expected = guarded && ticket.counts[guarded.status.subaccount];
+  if (!guarded || !expected || deadline - now() < LEAST_MS) return { problem: "failed" };
+  // Written before sending, so that a crash in between leaves the watcher looking again instead of going quiet.
+  if (action.kind === "cut") await reportOutcome(store, ticket.callId, { outcome: "unsure" });
+  try {
+    const result = await send(services, guarded, action, BigInt(expected), () => deadline - now());
+    if (result.sent) return { signature: result.signature };
+    if (action.kind === "cut" && result.outcome.kind === "stale") await reportOutcome(store, ticket.callId, { outcome: "acted" });
+    return { problem: problemOf(result.outcome) };
+  } catch (error) {
+    reportError(`sending a ${action.kind}`, error);
+    return { problem: "failed" };
+  }
+}
+
+async function send({ guard, phoenix }: Services, { status, market }: Guarded, action: Action, expected: bigint, left: () => number): Promise<SendResult> {
+  if (!guard) return { sent: false, outcome: { kind: "failed" } };
+  if (action.kind === "hold") return guard.hold(status, Math.min(MAX_HOLD_SLOTS, Math.round(action.minutes * SLOTS_PER_MINUTE)), expected, left());
+  const accounts = await phoenix.marketAccounts(market);
+  return guard.cut(status, accounts, action.bps, expected, left());
+}
+
+/** The same words as a real trade, with recorded numbers. */
+function practise({ now }: Services, { ticket, desk }: Webhook<"turn">, { action, state, say }: Decided): string {
+  const stage: NonNullable<TurnTicket["practice"]> = ticket.practice ?? "ringing";
+  const next = practiceStep(stage, action);
+  if ("refusal" in next) return reply(desk, now(), ticket, { say: next.refusal, state: { ...state, mode: "ask" }, action: null, needsModel: false, end: false }, {});
+  const settled = afterAction(practiceFacts(stage), practiceFacts(next.stage), action, state);
+  return reply(desk, now(), { ...ticket, practice: next.stage }, { ...settled, say: `${say} ${settled.say}` }, {});
+}

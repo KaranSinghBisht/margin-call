@@ -1,0 +1,389 @@
+{
+ "authority": "Cu7JZ8C7pZfPGtoXKT9NbXbSoPmvPkyDsqPMCSkBDFh5",
+ "traderPdaIndex": 0,
+ "slot": 478410811,
+ "slotIndex": 322,
+ "snapshot": {
+  "version": 1,
+  "capabilities": {
+   "flags": 63,
+   "state": "active",
+   "capabilities": {
+    "placeLimitOrder": {
+     "immediate": true
+    },
+    "placeMarketOrder": {
+     "immediate": true
+    },
+    "riskIncreasingTrade": {
+     "immediate": true
+    },
+    "riskReducingTrade": {
+     "immediate": true
+    },
+    "depositCollateral": {
+     "immediate": true
+    },
+    "withdrawCollateral": {
+     "immediate": true
+    }
+   }
+  },
+  "makerFeeOverrideMultiplier": 1.0,
+  "takerFeeOverrideMultiplier": 1.0,
+  "subaccounts": [
+   {
+    "subaccountIndex": 0,
+    "sequence": 0,
+    "collateral": "515976350661",
+    "spotCollaterals": [
+     {
+      "assetIndex": 4294901760,
+      "symbol": "SOL",
+      "balance": "0",
+      "decimals": 9,
+      "maxBalance": "1000000000000"
+     }
+    ],
+    "lockedDeposit": {
+     "lockedQuoteLots": "0",
+     "consumedQuoteLots": "0"
+    },
+    "escrowRequests": [],
+    "cooldownStatus": {
+     "lastDepositSlot": 476827527,
+     "cooldownPeriodInSlots": 0
+    },
+    "margin": {
+     "effectiveCollateral": {
+      "value": 360975571224,
+      "decimals": 6,
+      "ui": "360975.571224"
+     },
+     "effectiveCollateralForWithdrawals": {
+      "value": 180041940632,
+      "decimals": 6,
+      "ui": "180041.940632"
+     },
+     "withdrawableQuoteCollateral": {
+      "value": 0,
+      "decimals": 6,
+      "ui": "0.000000"
+     },
+     "lockedDepositRemaining": {
+      "value": 0,
+      "decimals": 6,
+      "ui": "0.000000"
+     },
+     "unrealizedPnl": {
+      "value": -155000779437,
+      "decimals": 6,
+      "ui": "-155000.779437"
+     },
+     "discountedUnrealizedPnl": {
+      "value": -155000779437,
+      "decimals": 6,
+      "ui": "-155000.779437"
+     },
+     "unsettledFundingOwed": {
+      "value": 0,
+      "decimals": 6,
+      "ui": "0.000000"
+     },
+     "accumulatedFunding": {
+      "value": 3272633975,
+      "decimals": 6,
+      "ui": "3272.633975"
+     },
+     "portfolioValue": {
+      "value": 360975571224,
+      "decimals": 6,
+      "ui": "360975.571224"
+     },
+     "maintenanceMargin": {
+      "value": 115978459714,
+      "decimals": 6,
+      "ui": "115978.459714"
+     },
+     "cancelMargin": {
+      "value": 173887720257,
+      "decimals": 6,
+      "ui": "173887.720257"
+     },
+     "initialMargin": {
+      "value": 231956919431,
+      "decimals": 6,
+      "ui": "231956.919431"
+     },
+     "initialMarginForWithdrawals": {
+      "value": 231956919431,
+      "decimals": 6,
+      "ui": "231956.919431"
+     },
+     "riskState": "healthy",
+     "riskTier": "safe",
+     "positions": {
+      "AAPL": {
+       "positionValue": {
+        "value": -69220000000,
+        "decimals": 6,
+        "ui": "-69220.000000"
+       },
+       "positionInitialMargin": {
+        "value": 3461000000,
+        "decimals": 6,
+        "ui": "3461.000000"
+       },
+       "initialMargin": {
+        "value": 3461000000,
+        "decimals": 6,
+        "ui": "3461.000000"
+       },
+       "maintenanceMargin": {
+        "value": 1730500000,
+        "decimals": 6,
+        "ui": "1730.500000"
+       },
+       "backstopMargin": {
+        "value": 692200000,
+        "decimals": 6,
+        "ui": "692.200000"
+       },
+       "limitOrderMargin": {
+        "value": 0,
+        "decimals": 6,
+        "ui": "0.000000"
+       },
+       "liquidationPrice": {
+        "value": 1541210,
+        "decimals": 3,
+        "ui": "1541.210"
+       }
+      },
+      "BTC": {
+       "positionValue": {
+        "value": 1149687000,
+        "decimals": 6,
+        "ui": "1149.687000"
+       },
+       "positionInitialMargin": {
+        "value": 28742175,
+        "decimals": 6,
+        "ui": "28.742175"
+       },
+       "initialMargin": {
+        "value": 28742175,
+        "decimals": 6,
+        "ui": "28.742175"
+       },
+       "maintenanceMargin": {
+        "value": 14371087,
+        "decimals": 6,
+        "ui": "14.371087"
+       },
+       "backstopMargin": {
+        "value": 5748435,
+        "decimals": 6,
+        "ui": "5.748435"
+       },
+       "limitOrderMargin": {
+        "value": 0,
+        "decimals": 6,
+        "ui": "0.000000"
+       },
+       "liquidationPrice": {
+        "value": -1,
+        "decimals": 0,
+        "ui": "-1"
+       }
+      },
+      "ETH": {
+       "positionValue": {
+        "value": 39266100000,
+        "decimals": 6,
+        "ui": "39266.100000"
+       },
+       "positionInitialMargin": {
+        "value": 1570644000,
+        "decimals": 6,
+        "ui": "1570.644000"
+       },
+       "initialMargin": {
+        "value": 1570644000,
+        "decimals": 6,
+        "ui": "1570.644000"
+       },
+       "maintenanceMargin": {
+        "value": 785322000,
+        "decimals": 6,
+        "ui": "785.322000"
+       },
+       "backstopMargin": {
+        "value": 314128800,
+        "decimals": 6,
+        "ui": "314.128800"
+       },
+       "limitOrderMargin": {
+        "value": 0,
+        "decimals": 6,
+        "ui": "0.000000"
+       },
+       "liquidationPrice": {
+        "value": -1,
+        "decimals": 0,
+        "ui": "-1"
+       }
+      },
+      "SOL": {
+       "positionValue": {
+        "value": 125419200,
+        "decimals": 6,
+        "ui": "125.419200"
+       },
+       "positionInitialMargin": {
+        "value": 5016768,
+        "decimals": 6,
+        "ui": "5.016768"
+       },
+       "initialMargin": {
+        "value": 235124112,
+        "decimals": 6,
+        "ui": "235.124112"
+       },
+       "maintenanceMargin": {
+        "value": 117562056,
+        "decimals": 6,
+        "ui": "117.562056"
+       },
+       "backstopMargin": {
+        "value": 47024822,
+        "decimals": 6,
+        "ui": "47.024822"
+       },
+       "limitOrderMargin": {
+        "value": 230107344,
+        "decimals": 6,
+        "ui": "230.107344"
+       },
+       "liquidationPrice": {
+        "value": -1,
+        "decimals": 0,
+        "ui": "-1"
+       }
+      },
+      "kBONK": {
+       "positionValue": {
+        "value": 31209200000,
+        "decimals": 6,
+        "ui": "31209.200000"
+       },
+       "positionInitialMargin": {
+        "value": 3120920000,
+        "decimals": 6,
+        "ui": "3120.920000"
+       },
+       "initialMargin": {
+        "value": 3120920000,
+        "decimals": 6,
+        "ui": "3120.920000"
+       },
+       "maintenanceMargin": {
+        "value": 1560460000,
+        "decimals": 6,
+        "ui": "1560.460000"
+       },
+       "backstopMargin": {
+        "value": 624184000,
+        "decimals": 6,
+        "ui": "624.184000"
+       },
+       "limitOrderMargin": {
+        "value": 0,
+        "decimals": 6,
+        "ui": "0.000000"
+       },
+       "liquidationPrice": {
+        "value": -1,
+        "decimals": 0,
+        "ui": "-1"
+       }
+      }
+     }
+    },
+    "positions": [
+     {
+      "symbol": "AAPL",
+      "positionSequenceNumber": "37",
+      "basePositionLots": "-200000",
+      "entryPriceTicks": "33744",
+      "entryPriceUsd": "337.44",
+      "virtualQuotePositionLots": "67488054810",
+      "unsettledFundingQuoteLots": "0",
+      "accumulatedFundingQuoteLots": "498800000",
+      "takeProfitTriggers": [],
+      "stopLossTriggers": [],
+      "conditionalTakeProfitTriggers": [],
+      "conditionalStopLossTriggers": []
+     },
+     {
+      "symbol": "BTC",
+      "positionSequenceNumber": "91",
+      "basePositionLots": "245",
+      "entryPriceTicks": "46771",
+      "entryPriceUsd": "46771",
+      "virtualQuotePositionLots": "-1145889500",
+      "unsettledFundingQuoteLots": "0",
+      "accumulatedFundingQuoteLots": "-142345",
+      "takeProfitTriggers": [],
+      "stopLossTriggers": [],
+      "conditionalTakeProfitTriggers": [],
+      "conditionalStopLossTriggers": []
+     },
+     {
+      "symbol": "ETH",
+      "positionSequenceNumber": "254",
+      "basePositionLots": "27000",
+      "entryPriceTicks": "22881",
+      "entryPriceUsd": "2288.1",
+      "virtualQuotePositionLots": "-61779104000",
+      "unsettledFundingQuoteLots": "0",
+      "accumulatedFundingQuoteLots": "-469422000",
+      "takeProfitTriggers": [],
+      "stopLossTriggers": [],
+      "conditionalTakeProfitTriggers": [],
+      "conditionalStopLossTriggers": []
+     },
+     {
+      "symbol": "SOL",
+      "positionSequenceNumber": "94",
+      "basePositionLots": "204",
+      "entryPriceTicks": "6069",
+      "entryPriceUsd": "60.69",
+      "virtualQuotePositionLots": "-123807600",
+      "unsettledFundingQuoteLots": "0",
+      "accumulatedFundingQuoteLots": "-6120",
+      "takeProfitTriggers": [],
+      "stopLossTriggers": [],
+      "conditionalTakeProfitTriggers": [],
+      "conditionalStopLossTriggers": []
+     },
+     {
+      "symbol": "kBONK",
+      "positionSequenceNumber": "173",
+      "basePositionLots": "164000",
+      "entryPriceTicks": "2785",
+      "entryPriceUsd": "0.002785",
+      "virtualQuotePositionLots": "-45677125700",
+      "unsettledFundingQuoteLots": "0",
+      "accumulatedFundingQuoteLots": "1430572000",
+      "takeProfitTriggers": [],
+      "stopLossTriggers": [],
+      "conditionalTakeProfitTriggers": [],
+      "conditionalStopLossTriggers": []
+     }
+    ],
+    "orders": []
+   }
+  ]
+ }
+}
