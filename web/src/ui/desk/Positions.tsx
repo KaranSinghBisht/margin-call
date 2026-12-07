@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlayTrade, PositionFacts } from "@/core";
-import { COVER_USD, payoutOf } from "@/core/bets/types";
+import { COVER_USD, COVER_WITHIN_PCT, payoutOf } from "@/core/bets/types";
 import accountStyles from "../account/account.module.css";
 import { dollars, percent, price, quantity, result } from "../format";
 import { Problem } from "../phone/Problem";
@@ -72,7 +72,9 @@ function CoverCell({ desk, position }: { desk: Desk; position: PositionFacts }) 
   const covered = coveredUsd(desk.view, position);
   const cover = desk.view.cover.find(({ symbol }) => symbol === position.symbol);
   if (covered > 0) return <span className={styles.covered}>Pays {dollars(covered)}</span>;
-  if (!cover) return <span className={styles.soft}>Not close yet</span>;
+  // Close enough, but no market fits, or Jupiter hasn't answered yet.
+  const close = position.distancePct !== null && position.distancePct <= COVER_WITHIN_PCT;
+  if (!cover) return <span className={styles.soft}>{close ? "None on offer now" : "Not close yet"}</span>;
   return (
     <span className={styles.cover}>
       <button type="button" disabled={busy || desk.view.betCashUsd < COVER_USD} onClick={() => void send(placeBet(cover.marketId, "yes", COVER_USD))} title={`Pays if ${cover.spoken}`} aria-label={`Cover your ${position.symbol} ${position.side} for ${dollars(COVER_USD)}. It pays if ${cover.spoken}.`}>

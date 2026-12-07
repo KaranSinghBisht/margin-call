@@ -2,14 +2,11 @@
 
 import type { AccountFacts } from "@/core";
 import { bestCover, type PriceMarket } from "@/core/bets/cover";
-import type { Cover } from "@/core/bets/types";
+import { COVER_WITHIN_PCT, type Cover } from "@/core/bets/types";
 import type { Jupiter } from "./jupiter";
 
 /** How the price markets name each asset. */
 const ASSETS: Record<string, string> = { SOL: "Solana", BTC: "Bitcoin", ETH: "Ethereum", XRP: "XRP" };
-/** Cover is worth looking for this close to liquidation, in percent. */
-export const COVER_WITHIN_PCT = 20;
-
 export const assetOf = (symbol: string): string | null => ASSETS[symbol] ?? null;
 export const ASSET_NAMES = Object.values(ASSETS);
 

@@ -43,6 +43,9 @@ export interface Cover {
   closesAt: number | null;
 }
 
+/** Cover is worth looking for this close to liquidation, in percent. */
+export const COVER_WITHIN_PCT = 20;
+
 /** Cover is bought for this much play money. */
 export const COVER_USD = 10;
 
