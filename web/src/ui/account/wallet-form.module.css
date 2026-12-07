@@ -2,7 +2,7 @@
   display: flex;
   max-width: 620px;
   border: 2px solid var(--ink);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--paper);
   color: var(--ink);
 }
@@ -29,7 +29,7 @@
 .form button {
   padding: 0 24px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 0;
   background: var(--ink);
   color: #fff;
   font-weight: 620;

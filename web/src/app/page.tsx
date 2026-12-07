@@ -1,4 +1,3 @@
-import { CrashIt } from "@/ui/home/CrashIt";
 import { Ending } from "@/ui/home/Ending";
 import { Passage } from "@/ui/home/Passage";
 import { Thief } from "@/ui/home/Thief";
@@ -12,7 +11,6 @@ export default function Home() {
         <Passage>
           <Night />
         </Passage>
-        <CrashIt />
         <Thief />
         <Ending />
       </main>

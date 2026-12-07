@@ -1,3 +1,4 @@
+import { HANDSET } from "../../brand/glyphs";
 import { type Framing, toScreen, type Vec3 } from "../gl/view";
 import type { BoxList } from "./boxes";
 import { AMBER } from "./room";
@@ -8,12 +9,11 @@ const DEEP = 4.4;
 const [LEFT, BACK] = [-WIDE / 2, -DEEP / 2];
 const FACE = BACK + DEEP;
 /** One pixel of the picture on its screen. */
-const DOT = 1.5;
+const DOT = 1.7;
 
 const BODY = "#1b2766";
 const INK = "#1a1440";
 
-const HANDSET = ["..##.......", ".####......", ".####......", ".####......", "..##.......", "..###......", "...###.....", "....####.##", ".....######", "......#####", ".......###."];
 const BUTTON = [".###.", "#####", "#####", "#####", ".###."];
 
 /** Draws rows of `#` on the screen, from the top left corner. */
@@ -35,7 +35,7 @@ export function bigPhone(boxes: BoxList, ringing: boolean, seconds: number): voi
     boxes.add(LEFT + WIDE, 30, BACK + 1.4, 0.5, 6, 1.6, "#4d63cf");
     boxes.add(LEFT + 1.8, 2, FACE, WIDE - 3.6, TALL - 4, 0.25, AMBER, lit);
     boxes.add(LEFT + WIDE / 2 - 3.4, TALL - 4.6, FACE + 0.3, 6.8, 1.3, 0.25, BODY, 1);
-    stamp(boxes, HANDSET, (WIDE - 11 * DOT) / 2, TALL - 8.4, DOT, INK, 1);
+    stamp(boxes, HANDSET, (WIDE - HANDSET[0].length * DOT) / 2, TALL - 8.4, DOT, INK, 1);
     stamp(boxes, BUTTON, 4, 12, 1.3, "#e0334a", 1);
     stamp(boxes, BUTTON, WIDE - 4 - 5 * 1.3, 12, 1.3, "#12a866", 1);
   });

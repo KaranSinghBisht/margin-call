@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { isDot } from "./bayer";
-import styles from "./gradient.module.css";
+import styles from "./edge.module.css";
 
 const CELL = 8;
 const ROWS = 12;

@@ -54,21 +54,19 @@
   font-weight: 500;
 }
 
+/* Around the whole control: the key's own corners are cut off, and an outline on it would be too. */
 .control:focus-visible {
-  outline: none;
-}
-
-.control:focus-visible .disc {
   outline: 3px solid var(--call-text);
-  outline-offset: 4px;
+  outline-offset: 8px;
 }
 
 .disc {
+  --notch: 8px;
   display: grid;
   place-items: center;
   width: 88px;
   height: 88px;
-  border-radius: 50%;
+  clip-path: polygon(var(--notch) 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch), 100% var(--notch), 100% calc(100% - var(--notch)), calc(100% - var(--notch)) calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, var(--notch) 100%, var(--notch) calc(100% - var(--notch)), 0 calc(100% - var(--notch)), 0 var(--notch), var(--notch) var(--notch));
   font-size: 2.5rem;
   font-weight: 480;
   line-height: 1;
@@ -88,13 +86,10 @@
   background: #ffe0a1;
 }
 
-.control[data-kind="answer"] .disc,
-.control[data-kind="ignore"] .disc {
-  font-size: 3.5rem;
-}
-
+/* Whole numbers of screen pixels for each pixel of the handset: 4, 4 and 2. */
 .control[data-kind="answer"] .disc {
   background: var(--answer);
+  font-size: 40px;
 }
 
 .control[data-kind="answer"]:hover .disc {
@@ -108,6 +103,7 @@
 
 .control[data-kind="ignore"] .disc {
   background: var(--call-disc);
+  font-size: 48px;
 }
 
 .control[data-kind="ignore"]:hover .disc {
@@ -124,8 +120,9 @@
 .control[data-kind="hang-up"] .disc {
   width: 48px;
   height: 48px;
+  --notch: 4px;
   background: var(--danger);
-  font-size: 2rem;
+  font-size: 24px;
 }
 
 .ask {

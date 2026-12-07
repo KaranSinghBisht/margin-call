@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Mark } from "../brand/Mark";
 import { SoundSwitch } from "./SoundSwitch";
 import styles from "./shell.module.css";
 
@@ -7,9 +8,7 @@ export const REPOSITORY = "https://github.com/KaranSinghBisht/margin-call";
 export function Wordmark() {
   return (
     <Link href="/" className={styles.wordmark}>
-      <span className={styles.key} aria-hidden>
-        1
-      </span>
+      <Mark className={styles.mark} />
       Margin Call
     </Link>
   );

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { DeskView } from "@/server/app/desk";
 import { phone } from "../call/phone-audio";
-import { Gradient } from "../dots/Gradient";
+import { cityScene } from "../flyover/scenes";
+import { World } from "../flyover/World";
 import { GuardPanel } from "../phone/GuardPanel";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
@@ -81,7 +82,7 @@ function Door({ session, onIn }: { session: SessionView; onIn: () => Promise<voi
           <p>Accounts aren’t switched on here yet.</p>
         )}
       </div>
-      <Gradient />
+      <World scene={cityScene} className={styles.city} />
     </div>
   );
 }

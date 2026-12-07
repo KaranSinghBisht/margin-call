@@ -16,7 +16,7 @@
 .field input,
 .inline input {
   border: 2px solid var(--ink);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--paper);
   color: var(--ink);
 }
@@ -50,7 +50,7 @@
 .dark {
   padding: 14px 24px 15px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--window);
   color: var(--ink);
   font-weight: 620;
@@ -95,7 +95,7 @@
 /* A solid background, because the sky behind it can be any colour. */
 .problem {
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--danger);
   color: #fff;
 }

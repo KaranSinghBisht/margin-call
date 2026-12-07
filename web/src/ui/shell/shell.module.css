@@ -20,16 +20,11 @@
   white-space: nowrap;
 }
 
-.key {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--window);
-  color: var(--ink);
-  font-size: 1.125rem;
-  line-height: 1;
+/* Two screen pixels for each of its own. */
+.mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
 
 .links {
@@ -53,8 +48,8 @@
   margin-right: -7px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: none;
+  font-size: 24px;
 }
 
 .sound:hover {
