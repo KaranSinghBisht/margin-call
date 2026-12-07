@@ -5,6 +5,10 @@ half, 2 to close it, 3 to hold. If you sleep through it, a program on Solana mak
 
 You can also call it: "How am I doing?", "What if SOL drops to 60?", "Close it."
 
+It knows your bets on prediction markets too, through Jupiter. It rings when one wins or moves 20 cents, answers "What are the odds
+SOL hits 80?" with what the markets charge, and while a position rides it offers cover: a bet that pays if the price keeps going the
+wrong way, near your liquidation price. If you like, it also calls every morning with a briefing.
+
 Built for the Solana Perps and Prediction Markets hackathon, December 2026.
 
 ## The night it's for
@@ -31,6 +35,8 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
    on-chain, then sends one reduce-only order. If the position wouldn't end up smaller, the whole transaction fails.
 4. **The backstop**: at 2% from liquidation, unless you said hold, anyone may ask the guard to make the cut you chose. It doesn't depend on
    our key. Our watcher asks too.
+5. **Bets** come from Jupiter's prediction API: anyone's positions, and the "What price will SOL hit" markets that cover and the odds
+   are taken from. We only read them. Cover and bets on the site are play money; we never bet with anyone's wallet.
 
 This only works on an exchange whose positions, prices and trading rights all live on-chain. The guard checks every rule in the same
 transaction as the trade, so you don't have to trust our server with your account.
@@ -79,7 +85,7 @@ We learned how to call Phoenix from its MIT-licensed examples in
 [rise-public](https://github.com/Ellipsis-Labs/rise-public), mainly `close-position-and-withdraw`. The guard's code is our own. The tests and
 the replay use Phoenix's published `phoenix-rise-*` crates.
 
-Also used: pinocchio, LiteSVM, Next.js, Solana Kit, Twilio for calls, Claude for questions the built-in answers don't cover, and the Kokoro
+Also used: pinocchio, LiteSVM, Next.js, Solana Kit, Jupiter's prediction API for bets and odds, Twilio for calls, Claude for questions the built-in answers don't cover, and the Kokoro
 voice (Apache 2.0) for the recordings on the site.
 
 ## Layout
@@ -88,7 +94,7 @@ voice (Apache 2.0) for the recordings on the site.
 |---|---|
 | `program/` | The guard, its tests, and the replay |
 | `web/src/core/` | What the voice says and when the phone rings. No network, no clock |
-| `web/src/server/` | Phoenix, Twilio, storage and the guard's client |
+| `web/src/server/` | Phoenix, Jupiter, Twilio, storage and the guard's client |
 | `web/src/ui/` | The site |
 | `data/` | That night's prices, and the script that counts the liquidations |
 | `docs/` | The build spec and the design notes |

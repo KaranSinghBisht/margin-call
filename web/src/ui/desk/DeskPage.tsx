@@ -69,7 +69,7 @@ function Door({ session, onIn }: { session: SessionView; onIn: () => Promise<voi
     <div className={styles.door}>
       <div className={styles.offer}>
         <h1 className="voice">Trade with play money. It calls when it goes wrong.</h1>
-        <p>You get $1,000 of play money and Phoenix’s live prices. Buy something, crash the market, and pick up.</p>
+        <p>You get $1,000 of play money at Phoenix’s live prices, and $200 more for bets on Jupiter’s markets. Buy something, crash the market, and pick up.</p>
         {session.ready ? (
           <>
             <button type="button" className={styles.start} onClick={look} disabled={busy}>

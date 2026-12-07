@@ -28,7 +28,7 @@ export function Ending() {
       <div className={styles.shade} aria-hidden />
       <div className={styles.words}>
         <h2 className={`voice ${styles.title}`}>A margin call used to be a phone call.</h2>
-        <p className={styles.text}>Your broker rang before closing your trade. An exchange on Solana knows your wallet, not your phone number. So Margin Call rings you.</p>
+        <p className={styles.text}>Your broker rang before closing your trade. An exchange on Solana knows your wallet, not your phone number. So Margin Call rings you: before a liquidation, when a bet on Jupiter wins, or every morning with a briefing. While a position rides, it can cover it with a bet that pays if the price keeps going the wrong way.</p>
         <Link className={styles.go} href="/app" onPointerEnter={bell.ring} onPointerLeave={bell.hush} onFocus={bell.ring} onBlur={bell.hush}>
           Open the dashboard
         </Link>
