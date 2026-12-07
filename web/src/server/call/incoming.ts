@@ -5,10 +5,10 @@
 
 import { toE164 } from "@/core";
 import { HttpError } from "../http/http";
-import { withinAll } from "../limits";
 import { getLine, walletOfPhone } from "../line/lines";
 import { rejectCall } from "../phone/twiml";
 import type { PhoneDesk, Services } from "../services";
+import { mayAsk } from "./budget";
 import { ringBack } from "./place";
 import { fromTwilio, twimlResponse } from "./webhook";
 
@@ -36,7 +36,7 @@ async function answerLater(services: Services, desk: PhoneDesk, from: string): P
   const phone = toE164(from);
   const wallet = phone && (await walletOfPhone(store, desk.vault.index(phone)));
   const line = wallet && (await getLine(store, wallet));
-  if (!line || !(await withinAll(store, [[FEW_MINUTES, wallet], [PER_DAY, wallet]]))) return;
+  if (!line || !(await mayAsk(store, line, [FEW_MINUTES, PER_DAY]))) return;
   await sleep(BEFORE_RINGING_MS);
   await ringBack(services, wallet, line);
 }

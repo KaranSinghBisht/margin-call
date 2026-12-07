@@ -47,6 +47,7 @@ export function upstashStore({ url, token }: UpstashConfig, send: typeof fetch =
       const command: Command = ["SET", key, JSON.stringify(value)];
       if (options.ttlSeconds) command.push("EX", Math.ceil(options.ttlSeconds));
       if (options.onlyIfNew) command.push("NX");
+      if (options.onlyIfThere) command.push("XX");
       return (await run(command)) === "OK";
     },
     async delete(...keys: string[]) {

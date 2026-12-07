@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef } from "react";
-import type { AccountFacts } from "@/core";
+import { type AccountFacts, shortName } from "@/core";
 import { CallPanel } from "../call/CallPanel";
 import { useOutgoingCall } from "../call/useCall";
 import { Flight } from "./Flight";
@@ -23,7 +23,7 @@ const ACT_LINE_PCT = 2;
 function questionsAbout(facts: AccountFacts): string[] {
   const [nearest] = facts.positions;
   if (!nearest) return ["How much is my account worth?"];
-  return ["How am I doing?", `What if ${nearest.symbol} ${nearest.side === "long" ? "drops" : "goes up"} 10%?`, "Where do I get liquidated?"];
+  return ["How am I doing?", `What if ${shortName(nearest)} ${nearest.side === "long" ? "drops" : "goes up"} 10%?`, "Where do I get liquidated?"];
 }
 
 export function AccountView({ wallet }: { wallet: string }) {

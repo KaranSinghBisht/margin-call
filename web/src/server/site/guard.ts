@@ -30,7 +30,7 @@ export async function showGuards(request: Request, services: Services): Promise<
   const found = await phoenix.readAccount(owner.data);
   if (!found) throw new HttpError(404, "no-account");
   const { slot, guards } = await client.read(address(owner.data), found.subaccounts.slice(0, MAX_ACCOUNTS), found.pdaIndex);
-  const symbols = (subaccount: number) => found.facts.positions.filter((_, index) => found.holdings[index].subaccount === subaccount).map(({ symbol }) => symbol);
+  const symbols = (subaccount: number) => found.holdings.filter((holding) => holding.subaccount === subaccount).map(({ market }) => market);
   const accounts = guards.map((status) => ({ ...viewOf(status, slot, now()), symbols: symbols(status.subaccount) }));
   return json({ program: client.program, operator: client.operator, accounts });
 }

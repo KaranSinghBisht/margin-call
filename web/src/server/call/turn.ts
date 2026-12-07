@@ -7,8 +7,8 @@ import { sayAndHangUp } from "../phone/twiml";
 import { voiceIn } from "../phone/voice";
 import type { Services } from "../services";
 import { act } from "./act";
-import { reportEngaged } from "./reports";
-import { reply, see } from "./scene";
+import { reportEngaged, reportOutcome } from "./reports";
+import { outOfHops, reply, see } from "./scene";
 import { onThePhone, type Webhook } from "./webhook";
 import { DISCONNECTED, NO_ACCOUNT, TRY_AGAIN, WENT_WRONG } from "./words";
 
@@ -49,7 +49,7 @@ async function respond(services: Services, webhook: Webhook<"turn">): Promise<st
       reportError("loading an account during a call", error);
       return "unreachable" as const;
     }),
-    tookPart({ heard, digits, state }) ? reportEngaged(store, ticket.callId) : null,
+    tookPart({ heard, digits }) ? reportEngaged(store, ticket.callId) : null,
   ]);
   if (line?.since !== ticket.since) return sayAndHangUp(DISCONNECTED, voice);
   if (scene === "unreachable") return reply(desk, now(), ticket, { say: TRY_AGAIN, state, action: null, needsModel: false, end: false }, ticket.counts);
@@ -57,6 +57,8 @@ async function respond(services: Services, webhook: Webhook<"turn">): Promise<st
   const focus = (state.focus && scene.scopes[state.focus]) || { scope: "none" as const };
   const turn = takeTurn({ facts: scene.facts, state, heard, digits, ...focus, scopes: scene.scopes });
   if (turn.action) return act(services, webhook, scene, { ...turn, action: turn.action });
+  // They wanted something, but the call is over before they can confirm it. The watcher should look again at once.
+  if (turn.state.pending && outOfHops(ticket)) await reportOutcome(store, ticket.callId, { outcome: "unsure" });
   const spoken = turn.needsModel && heard ? await think(services, heard, scene.facts, turn, deadline) : turn;
   return reply(desk, now(), ticket, spoken, scene.counts);
 }

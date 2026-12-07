@@ -27,6 +27,7 @@ export function memoryStore(now: () => number = Date.now): Store {
     },
     async set(key: string, value: unknown, options: SetOptions = {}) {
       if (options.onlyIfNew && read(key)) return false;
+      if (options.onlyIfThere && !read(key)) return false;
       values.set(key, { json: JSON.stringify(value), expiresAt: expiry(options.ttlSeconds) });
       return true;
     },

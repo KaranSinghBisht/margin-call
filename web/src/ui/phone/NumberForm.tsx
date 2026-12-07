@@ -32,7 +32,7 @@ export function NumberForm({ onCode, onSignedIn }: Props) {
     <>
       <h1 className={`voice ${accountStyles.headline}`}>{returning ? "Welcome back." : "Which phone should it ring?"}</h1>
       <p className={accountStyles.detail}>
-        {returning ? "Sign a message with the wallet you used before." : "Your wallet signs a message to show it’s yours. Then we ring you with a 4-digit code."}
+        {returning ? "Sign a message with the wallet you used before." : "Your wallet signs a message to show it’s yours. Then we ring you with a 6-digit code."}
       </p>
       <form className={styles.form} onSubmit={(event) => event.preventDefault()}>
         {!returning && (

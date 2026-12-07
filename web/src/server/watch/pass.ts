@@ -1,13 +1,17 @@
 /** One look at every connected line: ring, ring again, or let the backstop act. Meant to run every 15 seconds or so. */
 
-import { joinCall, stepWatch, type WatchInput } from "@/core";
+import { joinCall, notPlaced, stepWatch, type WatchInput, type WatchState } from "@/core";
 import type { Guard } from "@/core/guard";
-import { guardOf, look, nearestDanger, PATIENT, scopesOf, type Look } from "../call/look";
+import { mayWarn, neverRang } from "../call/budget";
+import { dangersIn, guardOf, look, PATIENT, type Look } from "../call/look";
 import { ring } from "../call/place";
 import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
+import { confirmation } from "../guard/confirmation";
+import type { ChainOutcome } from "../guard/outcome";
 import { allWallets, getLine, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
+import { CallRefused } from "../phone/twilio";
 import type { Services } from "../services";
 import { readWatch, saveWatch, takeNote } from "./memory";
 
@@ -25,9 +29,14 @@ const AT_ONCE = 5;
 const LOCK_SECONDS = 45;
 /** The guard's own rule between an action and the next backstop. */
 const COOLDOWN_SLOTS = BigInt(25);
+/** How long to wait for the network to confirm a backstop before ringing instead. */
+const CONFIRM_MS = 8_000;
+
+/** In a new order each time, so that a pass which runs out of time doesn't always skip the same lines. */
+const shuffled = (wallets: string[]) => wallets.map((wallet) => ({ wallet, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ wallet }) => wallet);
 
 export async function watchPass(services: Services): Promise<PassSummary> {
-  const wallets = await allWallets(services.store);
+  const wallets = shuffled(await allWallets(services.store));
   const summary: PassSummary = { lines: wallets.length, rang: 0, backstops: 0, failed: 0 };
   const work = async () => {
     for (let wallet = wallets.pop(); wallet; wallet = wallets.pop()) {
@@ -58,7 +67,11 @@ async function watchLine(services: Services, wallet: string): Promise<Did> {
 
 async function step(services: Services, wallet: string, line: Line): Promise<Did> {
   const { store } = services;
-  const seen = await look(services, wallet, PATIENT);
+  const seen = await look(services, wallet, PATIENT, (error) => {
+    // Phoenix alone is enough to see the danger and ring.
+    reportError("reading a guard", error);
+    return null;
+  });
   const input = await gather(services, wallet, line, seen);
   let next = stepWatch(input);
   if (next.decision.kind === "backstop" && seen) {
@@ -73,11 +86,25 @@ async function step(services: Services, wallet: string, line: Line): Promise<Did
     await saveWatch(store, wallet, next.state);
     return null;
   }
+  await warn(services, wallet, line, next.state);
+  return "rang";
+}
+
+async function warn(services: Services, wallet: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>): Promise<void> {
+  const { store, now } = services;
   const callId = newId();
   // Saved before dialling: if this process dies now, the worst case is one call that counts as missed.
-  await saveWatch(store, wallet, { ...next.state, callId });
-  await ring(services, wallet, line, { callId, symbol: next.decision.symbol, practice: null });
-  return "rang";
+  await saveWatch(store, wallet, { ...state, callId });
+  if (!(await mayWarn(store, line))) throw new KnownError("this phone has had all its warning calls for today");
+  try {
+    await ring(services, wallet, line, { callId, symbol: state.symbol, practice: null });
+  } catch (error) {
+    if (error instanceof CallRefused) {
+      await saveWatch(store, wallet, notPlaced(state.tries, now(), state.before));
+      await neverRang(store, line);
+    }
+    throw error;
+  }
 }
 
 async function gather({ store, now }: Services, wallet: string, line: Line, seen: Look | null): Promise<WatchInput> {
@@ -88,7 +115,7 @@ async function gather({ store, now }: Services, wallet: string, line: Line, seen
     state,
     now: now(),
     nearestPct: seen?.facts.positions[0]?.distancePct ?? null,
-    danger: seen && !line.settings.paused ? nearestDanger(seen.facts, scopesOf(seen), line.settings.callLinePct) : null,
+    dangers: seen && !line.settings.paused ? dangersIn(seen, line.settings.callLinePct) : [],
     call: state.phase === "ringing" ? await readReport(store, state.callId) : null,
     backstop: seen && dueBackstop(seen),
   };
@@ -106,14 +133,19 @@ export function dueBackstop(seen: Look): { symbol: string } | null {
   return null;
 }
 
-/** True unless the backstop failed. If the price moved back, or someone else was faster, there is nothing left to do. */
-async function backstop({ guard, phoenix }: Services, seen: Look, symbol: string): Promise<boolean> {
+/** Nothing is left to do after these: it was cut, someone else was faster, or the position is gone. */
+const SETTLED = new Set<ChainOutcome["kind"]>(["done", "stale", "closed"]);
+
+/** True only once the network says so. A transaction that was merely sent can still be dropped. */
+async function backstop(services: Services, seen: Look, symbol: string): Promise<boolean> {
+  const { guard, phoenix, now } = services;
   const guarded = guardOf(seen, symbol);
   if (!guard || !guarded) return false;
   try {
     const result = await guard.backstop(guarded.status, await phoenix.marketAccounts(guarded.market), guarded.guard.actions);
-    if (result.sent || result.outcome.kind !== "failed") return true;
-    throw new KnownError("the transaction was refused; does the operator have SOL for fees?");
+    const outcome = result.sent ? await confirmation(services, result.signature, now() + CONFIRM_MS) : result.outcome;
+    if (outcome?.kind === "failed") throw new KnownError("the transaction was refused; does the operator have SOL for fees?");
+    return outcome !== null && SETTLED.has(outcome.kind);
   } catch (error) {
     reportError("the backstop", error);
     return false;

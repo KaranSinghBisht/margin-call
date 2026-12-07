@@ -19,7 +19,7 @@ export function EnterCode({ sent, onConnected, onStartOver }: Props) {
   return (
     <>
       <h1 className={`voice ${accountStyles.headline}`}>We’re ringing you.</h1>
-      <p className={accountStyles.detail}>Answer {sent.phone}, press any key, and it reads out a 4-digit code.</p>
+      <p className={accountStyles.detail}>Answer {sent.phone}, press any key, and it reads out a 6-digit code.</p>
       <form
         className={styles.form}
         onSubmit={(event) => {
@@ -35,11 +35,11 @@ export function EnterCode({ sent, onConnected, onStartOver }: Props) {
             autoComplete="one-time-code"
             autoFocus
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
           />
         </label>
         <div className={styles.actions}>
-          <button type="submit" className={styles.main} disabled={busy || code.length < 4}>
+          <button type="submit" className={styles.main} disabled={busy || code.length < 6}>
             Connect this phone
           </button>
         </div>

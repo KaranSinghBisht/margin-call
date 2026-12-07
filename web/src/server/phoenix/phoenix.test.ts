@@ -81,7 +81,7 @@ describe("isolated subaccounts", () => {
     expect(named).toEqual([["SOL (isolated 1)", "isolated SOL"], ["SOL", "SOL"]]);
     const alone = withIsolated();
     alone.snapshot.subaccounts[0].positions = [];
-    expect(read(alone)!.facts.positions[0]).toMatchObject({ symbol: "SOL", spoken: "SOL" });
+    expect(read(alone)!.facts.positions[0]).toMatchObject({ symbol: "SOL (isolated 1)", spoken: "SOL" });
   });
 
   it("count as zero distance once they're past liquidation", () => {

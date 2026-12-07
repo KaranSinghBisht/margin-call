@@ -1,4 +1,4 @@
-/** The call that reads out the 4-digit code. */
+/** The call that reads out the 6-digit code. */
 
 import { readOutCode } from "@/server/line/setup";
 import { post } from "@/server/route";

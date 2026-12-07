@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { solLong } from "@/core/testFacts";
+import { btcShort, solLong } from "@/core/testFacts";
+import { CallRefused } from "../phone/twilio";
 import { person, PHONE, send, SITE, testServices, WALLET, webhook } from "../testServices";
 import { watchPass } from "../watch/pass";
 import { incoming } from "./incoming";
@@ -66,6 +67,41 @@ describe("a warning call", () => {
     expect(await someone.press("3")).toContain("it may still cut the position");
   });
 
+  it("reads a spoken hold back, so a switchboard can't start one", async () => {
+    const { services, guard, dialled, advance, someone } = await ringing();
+    await someone.pickUp();
+    await someone.say("Please hold while I try to connect you");
+    await someone.say("Please hold");
+    await someone.hangUp();
+    expect(guard.hold).not.toHaveBeenCalled();
+    for (let pass = 0; pass < 6; pass++) {
+      await watchPass(services);
+      advance(15_000);
+    }
+    expect(dialled).toHaveLength(2);
+  });
+
+  it("never sounds like it traded when there's no time left to confirm, and rings again", async () => {
+    const { services, guard, dialled, someone } = await ringing();
+    await someone.pickUp();
+    for (let question = 0; question < 6; question++) await someone.say("what's the price");
+    const heard = await someone.say("close it");
+    expect(heard).toBe("There's no time left to confirm that. Nothing was changed. That's all the time I have on this call. Call me back any time.");
+    expect(someone.next).toBeNull();
+    expect(guard.cut).not.toHaveBeenCalled();
+    await someone.hangUp();
+    await watchPass(services);
+    expect(dialled).toHaveLength(2);
+  });
+
+  it("says when a no won't stop the guard", async () => {
+    const { world, someone } = await ringing();
+    await someone.pickUp();
+    expect(await someone.say("don't touch it")).toContain("The guard will still step in at 2 percent. Press 3 if you want it to hold.");
+    world.guard = { ...world.guard!, backstopCutBps: 0 };
+    expect(await someone.say("no")).not.toContain("step in");
+  });
+
   it("can't trade without a guard", async () => {
     const { guard, someone } = await ringing({ guard: null });
     await someone.pickUp();
@@ -109,6 +145,76 @@ describe("the watcher", () => {
     expect((await watchPass(services)).backstops).toBe(1);
     expect(guard.backstop).toHaveBeenCalledTimes(1);
     expect(dialled).toHaveLength(1);
+  });
+
+  it("rings when the backstop was sent but never went through", async () => {
+    for (const outcome of [null, { kind: "failed" }, { kind: "moved" }] as const) {
+      const test = testServices({ positions: [critical], outcome });
+      await test.connect();
+      expect(await watchPass(test.services)).toMatchObject({ rang: 1, backstops: 0 });
+      expect(test.guard.backstop).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("rings even if the guard can't be read", async () => {
+    const { summary } = await ringing({ rpcDown: true });
+    expect(summary).toMatchObject({ rang: 1, failed: 0 });
+  });
+
+  it("rings again after a voicemail greeting in two pieces", async () => {
+    const { services, dialled, advance, someone } = await ringing();
+    await someone.pickUp();
+    await someone.say("Your call has been forwarded to an automatic voice message system");
+    await someone.say("At the tone, please record your message");
+    await someone.hangUp();
+    await watchPass(services);
+    advance(MINUTE);
+    await watchPass(services);
+    expect(dialled).toHaveLength(2);
+  });
+
+  it("doesn't count calls that the phone company refused", async () => {
+    const test = testServices();
+    await test.connect();
+    test.placeCall.mockRejectedValue(new CallRefused(503, null));
+    for (let minute = 0; minute < 60; minute++) {
+      await watchPass(test.services);
+      test.advance(MINUTE);
+    }
+    test.placeCall.mockImplementation(async (call) => void test.dialled.push(call));
+    expect((await watchPass(test.services)).rang).toBe(1);
+  });
+
+  it("stops at 40 warning calls a day for one phone", async () => {
+    const { services, dialled, advance } = await ringing();
+    for (let pass = 0; pass < 23 * 60; pass++) {
+      advance(MINUTE);
+      await watchPass(services);
+    }
+    expect(dialled).toHaveLength(40);
+  });
+
+  it("uses the phone's line when it's further out than the guard's, without offering keys yet", async () => {
+    const test = testServices({ positions: [{ ...solLong, distancePct: 9 }] });
+    await test.connect({ callLinePct: 10 });
+    await watchPass(test.services);
+    const someone = person(test.services, test.dialled[0]);
+    expect(await someone.pickUp()).toContain("I can cut it once it's within 5 percent.");
+    await someone.press("1");
+    expect(test.guard.cut).not.toHaveBeenCalled();
+  });
+
+  it("rings about a separate position while the first one is on hold", async () => {
+    const { services, world, dialled, advance, someone } = await ringing();
+    await someone.pickUp();
+    await someone.press("3");
+    await someone.hangUp();
+    await watchPass(services);
+    world.positions = [{ ...btcShort, symbol: "BTC (isolated 1)", distancePct: 4.6 }, solLong];
+    advance(15_000);
+    await watchPass(services);
+    expect(dialled).toHaveLength(2);
+    expect(await person(services, dialled[1]).pickUp()).toContain("Your bitcoin short is 4.6 percent from liquidation.");
   });
 
   it("gives someone who just picked up a moment before the backstop", async () => {

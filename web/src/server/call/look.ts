@@ -1,7 +1,7 @@
 /** A wallet's account together with its guards: what the voice may say, and what it may do. */
 
 import { address } from "@solana/kit";
-import type { AccountFacts, PositionScope } from "@/core";
+import type { AccountFacts, Danger, PositionScope } from "@/core";
 import type { Guard } from "@/core/guard";
 import type { GuardReading, GuardStatus } from "../guard/chain";
 import type { Holding } from "../phoenix/facts";
@@ -26,13 +26,25 @@ export const PATIENT: Pace = { phoenixMs: 5_000, guardMs: 4_000 };
 /** The RPC reads at most 100 accounts at once, two for each guard. */
 const MAX_GUARDS = 50;
 
-/** Null when the wallet has no Phoenix account. Throws when Phoenix or the network can't be reached. */
-export async function look({ phoenix, guard }: Pick<Services, "phoenix" | "guard">, wallet: string, pace: Pace): Promise<Look | null> {
+const rethrow = (error: unknown): never => {
+  throw error;
+};
+
+/**
+ * Null when the wallet has no Phoenix account. Throws when Phoenix can't be reached, and when the guards can't be read, unless
+ * `withoutGuards` settles for the positions alone.
+ */
+export async function look(
+  { phoenix, guard }: Pick<Services, "phoenix" | "guard">,
+  wallet: string,
+  pace: Pace,
+  withoutGuards: (error: unknown) => null = rethrow,
+): Promise<Look | null> {
   const account = await phoenix.readAccount(wallet, pace.phoenixMs);
   if (!account) return null;
   const { facts, holdings, pdaIndex } = account;
   const used = [...new Set(holdings.map((holding) => holding.subaccount))].slice(0, MAX_GUARDS);
-  const reading = guard && used.length > 0 ? await guard.read(address(wallet), used, pdaIndex, pace.guardMs) : null;
+  const reading = guard && used.length > 0 ? await guard.read(address(wallet), used, pdaIndex, pace.guardMs).catch(withoutGuards) : null;
   return { facts, holdings, reading };
 }
 
@@ -51,10 +63,13 @@ export function guardOf({ facts, holdings, reading }: Look, symbol: string | nul
 }
 
 export function scopesOf(seen: Look): Record<string, PositionScope> {
+  const slot = seen.reading?.slot ?? BigInt(0);
   const scope = (symbol: string): PositionScope => {
     const guarded = guardOf(seen, symbol);
     if (!guarded) return { scope: "none" };
-    return { scope: guarded.guard.anytime ? "anytime" : "danger", callLinePct: guarded.guard.callLineBps / 100 };
+    const { anytime, callLineBps, actLineBps, backstopCutBps, holdUntilSlot } = guarded.guard;
+    const actsAlone = backstopCutBps > 0 && slot > holdUntilSlot;
+    return { scope: anytime ? "anytime" : "danger", callLinePct: callLineBps / 100, ...(actsAlone && { actLinePct: actLineBps / 100 }) };
   };
   return Object.fromEntries(seen.facts.positions.map(({ symbol }) => [symbol, scope(symbol)]));
 }
@@ -63,10 +78,11 @@ export function scopesOf(seen: Look): Record<string, PositionScope> {
 export const countsOf = ({ reading }: Look): Record<string, string> =>
   Object.fromEntries((reading?.guards ?? []).flatMap(({ subaccount, guard }) => (guard ? [[String(subaccount), String(guard.actions)]] : [])));
 
-/** The position closest to liquidation that is inside its call line. An armed guard's line comes before the phone's own setting. */
-export function nearestDanger(facts: AccountFacts, scopes: Record<string, PositionScope>, callLinePct: number) {
-  for (const { symbol, distancePct } of facts.positions) {
-    if (distancePct !== null && distancePct <= (scopes[symbol]?.callLinePct ?? callLinePct)) return { symbol, distancePct };
-  }
-  return null;
+/** The positions inside their call line, closest first. The phone and the guard each have one, and the wider one counts. */
+export function dangersIn(seen: Look, callLinePct: number): Danger[] {
+  const scopes = scopesOf(seen);
+  return seen.facts.positions.flatMap(({ symbol, distancePct }, index) => {
+    const line = Math.max(callLinePct, scopes[symbol]?.callLinePct ?? 0);
+    return distancePct !== null && distancePct <= line ? [{ symbol, distancePct, account: seen.holdings[index].subaccount }] : [];
+  });
 }

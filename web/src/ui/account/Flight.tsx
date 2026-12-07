@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { PositionFacts } from "@/core";
+import { type PositionFacts, shortName } from "@/core";
 import { percent } from "../format";
 import { altitudeOf } from "./altitude";
 import styles from "./account.module.css";
@@ -31,7 +31,7 @@ export function Flight({ positions, callLinePct, actLinePct }: Props) {
           <li key={`${position.symbol}-${position.side}-${position.entryPrice}`} style={at(position.distancePct ?? 0, (index + 0.35) / flying.length)}>
             <span className={styles.dot} />
             <span className={styles.name}>
-              {position.symbol} {position.side}
+              {shortName(position)} {position.side}
               <b className="figures">{percent(position.distancePct ?? 0)}</b>
             </span>
           </li>

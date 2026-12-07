@@ -1,7 +1,7 @@
 /** A cut or a hold was sent. Waits for the network, then says what the account looks like now. */
 
 import { afterAction, type ActionProblem } from "@/core";
-import type { ChainOutcome } from "../guard/outcome";
+import { confirmation } from "../guard/confirmation";
 import { reportError } from "../log";
 import { sayThenGo } from "../phone/twiml";
 import { voiceIn } from "../phone/voice";
@@ -26,23 +26,12 @@ async function tell(services: Services, { ticket, desk, deadline }: Webhook<"res
     return sayThenGo(STILL_WAITING, voiceIn(ticket.language, desk.voice), link(desk, "result", { ...ticket, hop: ticket.hop + 1 }, now()));
   }
   const problem = outcome ? problemOf(outcome) : "unsure";
-  if (ticket.action.kind === "cut" && (!problem || problem === "stale")) await reportOutcome(store, ticket.callId, { outcome: "acted" });
+  // After a "stale" the watcher looks again: what the guard did before could have been a hold.
+  if (ticket.action.kind === "cut" && !problem) await reportOutcome(store, ticket.callId, { outcome: "acted" });
   const scene = await fresh(services, ticket, problem, deadline);
   const before = { positions: ticket.before ? [ticket.before] : [] };
   const shown = !problem && ticket.action.kind === "cut" && !(scene && changed(ticket, scene)) ? "lagging" : problem;
   return reply(desk, now(), ticket, afterAction(before, scene?.facts ?? null, ticket.action, ticket.state, shown), scene?.counts ?? {});
-}
-
-async function confirmation({ guard, now, sleep }: Services, signature: string, until: number): Promise<ChainOutcome | null> {
-  for (;;) {
-    const outcome = await guard?.outcome(signature).catch((error: unknown) => {
-      reportError("checking a transaction", error);
-      return null;
-    });
-    if (outcome) return outcome;
-    if (now() + PAUSE_MS >= until) return null;
-    await sleep(PAUSE_MS);
-  }
 }
 
 /** Phoenix's API trails the chain a little. After a cut, read until the position has changed or time is up. */

@@ -20,7 +20,7 @@ export class WalletProblem extends Error {
 const SEND = "solana:signAndSendTransaction";
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
-const shorten = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
+export const shorten = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`;
 
 /** Wallets word a refusal in their own ways; most use code 4001. */
 function explain(error: unknown): WalletProblem {

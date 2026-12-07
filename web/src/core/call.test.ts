@@ -10,6 +10,19 @@ interface Said { heard?: string; key?: string; facts?: AccountFacts; scope?: Sco
 const turn = (state: CallState, { heard, key, facts = oneLong, scope = "danger" }: Said): TurnOutput =>
   takeTurn({ facts, state, heard: heard ?? null, digits: key ?? null, scope });
 
+/** What voicemail, phone networks and call screeners say, often in several pieces. */
+const MACHINES = [
+  "Your call has been forwarded to an automatic voice message system", "At the tone, please record your message",
+  "When you have finished recording, you may hang up or press 1 for more options", "The person you're trying to reach is not available",
+  "The person you are calling is unavailable right now. Please try again later", "The number you have dialed is not in service",
+  "The number you are calling is currently switched off", "The subscriber you have dialled is not reachable at the moment",
+  "The person you are speaking with has put your call on hold. Please stay on the line", "Please hold while I try to connect you",
+  "Hi, if you record your name and reason for calling, I'll see if this person is available", "One moment please", "Please stay on the line",
+  "Go ahead and say your name, and why you're calling", "Please state your name after the tone, and we will try to connect you",
+  "Sorry, the mailbox is full. Goodbye", "Hi, this is Sam. I can't take your call right now, so leave your name and number",
+  "The customer you are calling is busy. Please try again later", "You may hang up now",
+];
+
 describe("opening", () => {
   it("says what's wrong first, then the keys", () => {
     expect(openCall(oneLong, "ring", "SOL").say).toBe(
@@ -28,6 +41,13 @@ describe("opening", () => {
     expect(openCall(twoPositions, "ask").say).toBe(
       "It's Margin Call. You have 2 positions, and you're up $195 overall. Your SOL long is 5 percent from liquidation. What would you like to know?",
     );
+  });
+
+  it("says when the phone rang before the guard may act", () => {
+    const { say, state } = openCall(account([{ ...solLong, distancePct: 9 }]), "ring", "SOL", "danger", 5);
+    expect(say).toBe("It's Margin Call. Your SOL long is 9 percent from liquidation. I can cut it once it's within 5 percent. Ask me anything.");
+    expect(state.mode).toBe("ask");
+    expect(openCall(oneLong, "ring", "SOL", "danger", 5).state.mode).toBe("ring");
   });
 
   it("ends politely when there's nothing to talk about", () => {
@@ -212,10 +232,26 @@ describe("questions", () => {
 });
 
 describe("holding", () => {
-  it("needs no confirmation and is capped at an hour", () => {
-    expect(turn(ring(), { heard: "hold it for 20 minutes" }).action).toEqual({ kind: "hold", minutes: 20 });
-    expect(turn(ring(), { heard: "hold for three hours" })).toMatchObject({ action: { minutes: 60 }, say: "Okay. An hour is the longest I can hold." });
-    expect(turn(ring(), { heard: "hold on" }).action).toBeNull();
+  it("is read back like a trade, and capped at an hour", () => {
+    const asked = turn(ring(), { heard: "hold it for 20 minutes" });
+    expect(asked).toMatchObject({ action: null, say: "That leaves it alone for 20 minutes. Press 1 or say yes to confirm." });
+    for (const answer of [{ heard: "yes" }, { heard: "yes, hold it" }, { heard: "yes, hold it for 20 minutes" }, { key: "1" }]) {
+      expect(turn(asked.state, answer).action).toEqual({ kind: "hold", minutes: 20 });
+    }
+    expect(turn(asked.state, { heard: "yes, hold it for 30 minutes" })).toMatchObject({ action: null, state: { pending: { minutes: 30 } } });
+    expect(turn(ring(), { heard: "hold for three hours" })).toMatchObject({
+      state: { pending: { minutes: 60 } }, say: "An hour is the longest I can hold. That leaves it alone for an hour. Press 1 or say yes to confirm.",
+    });
+    expect(turn(ring(), { heard: "hold on" }).state.pending).toBeNull();
+  });
+
+  it("never starts because a switchboard says hold", () => {
+    let state = ring();
+    for (const heard of ["Please hold while I try to connect you", "Please hold", "Thank you for holding", "Please hold", "Please stay on the line"]) {
+      const heardIt = turn(state, { heard });
+      expect([heard, heardIt.action]).toEqual([heard, null]);
+      state = heardIt.state;
+    }
   });
 });
 
@@ -243,6 +279,7 @@ describe("afterAction", () => {
     const hold = { kind: "hold", minutes: 60 } as const;
     expect(afterAction(oneLong, oneLong, hold, ring()).say).toBe("I'll leave it alone for an hour. If it gets much closer, I'll call again. Anything else?");
     expect(afterAction(oneLong, null, hold, ring(), "failed").say).toContain("it may still cut the position");
+    expect(afterAction(oneLong, null, hold, ring(), "unsure").say).toBe("I can't tell yet whether the guard is paused. Check it on the Margin Call site. Anything else?");
   });
 
   it("ends on the next silence", () => {
@@ -266,14 +303,17 @@ describe("silence, voicemail and endings", () => {
   it("leaves a message on voicemail and hangs up", () => {
     const greeting = "Hi, you've reached Sam, please leave a message after the tone";
     expect(turn(ring(), { heard: greeting })).toMatchObject({ end: true, action: null, say: "It's Margin Call. Your SOL long is 5 percent from liquidation. I'll try you again." });
-    expect(tookPart({ heard: greeting, digits: null, state: ring() })).toBe(false);
+    expect(tookPart({ heard: greeting, digits: null })).toBe(false);
   });
 
   it("knows a person from a machine", () => {
-    expect(tookPart({ heard: null, digits: "3", state: ring() })).toBe(true);
-    expect(tookPart({ heard: "how am I doing", digits: null, state: ring() })).toBe(true);
-    expect(tookPart({ heard: "hello", digits: null, state: ring() })).toBe(false);
-    expect(tookPart({ heard: "", digits: null, state: { ...ring(), turns: 3 } })).toBe(false);
+    expect(tookPart({ heard: null, digits: "3" })).toBe(true);
+    for (const heard of ["how am I doing", "close it", "two", "no", "don't touch it", "bye"]) expect([heard, tookPart({ heard, digits: null })]).toEqual([heard, true]);
+    for (const heard of ["", "hello", ...MACHINES]) expect([heard, tookPart({ heard, digits: null })]).toEqual([heard, false]);
+  });
+
+  it("never trades or holds for a machine, whatever it says first", () => {
+    for (const heard of MACHINES) expect([heard, turn(ring(), { heard }).action]).toEqual([heard, null]);
   });
 
   it("doesn't hang up on an okay during a ring", () => {
@@ -285,6 +325,26 @@ describe("silence, voicemail and endings", () => {
     expect(outOfTime(turn(ask(), { heard: "what's the price" }))).toMatchObject({
       end: true, say: "SOL is at 66 dollars 91. That's all the time I have on this call. Call me back any time.",
     });
+  });
+
+  it("doesn't sound like it traded when there's no time left to confirm", () => {
+    for (const heard of ["close it", "cut it in half", "hold it"]) {
+      expect(outOfTime(turn(ring(), { heard }))).toMatchObject({
+        end: true, action: null, state: { pending: null },
+        say: "There's no time left to confirm that. Nothing was changed. That's all the time I have on this call. Call me back any time.",
+      });
+    }
+  });
+
+  it("says that a no doesn't stop the guard, and offers to hold", () => {
+    const no = (state: CallState, heard = "don't touch it") => takeTurn({ facts: oneLong, state, heard, digits: null, scope: "danger", actLinePct: 2 });
+    const first = no(ring());
+    expect(first).toMatchObject({ end: false, say: "Okay. Nothing was changed. The guard will still step in at 2 percent. Press 3 if you want it to hold." });
+    expect(turn(first.state, { key: "3" }).action).toEqual({ kind: "hold", minutes: 60 });
+    const bye = "Okay. Nothing was changed. The guard will still step in at 2 percent. I'll keep watching. Bye.";
+    expect(no(first.state)).toMatchObject({ end: true, say: bye });
+    expect(no(ring(), "goodbye")).toMatchObject({ end: true, say: bye });
+    expect(turn(ring(), { heard: "don't touch it" })).toMatchObject({ end: true, say: "Okay. Nothing was changed. I'll keep watching. Bye." });
   });
 
   it("keeps the menu the site relies on", () => {
@@ -302,6 +362,13 @@ describe("one market held twice", () => {
   it("is told apart by name", () => {
     expect(pending("close my isolated SOL")).toMatchObject({ symbol: "SOL (isolated 1)" });
     expect(pending("close my SOL")).toMatchObject({ symbol: "SOL" });
+    expect(pending("close my solana")).toMatchObject({ symbol: "SOL" });
+  });
+
+  it("keeps a key off the other one when the first closes during the call", () => {
+    const left = account([{ ...isolated, spoken: "SOL" }]);
+    expect(turn(openCall(facts, "ring", "SOL").state, { key: "2", facts: left })).toMatchObject({ action: null, say: "That position is already closed. Anything else?" });
+    expect(takeTurn({ facts: left, state: ask(left), heard: "close my solana", digits: null, scope: "anytime" }).state.pending).toMatchObject({ symbol: "SOL (isolated 1)" });
   });
 });
 

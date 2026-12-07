@@ -56,7 +56,6 @@ async function start(services: Services, { ticket, deadline }: Webhook<"turn">, 
   try {
     const result = await send(services, guarded, action, BigInt(expected), () => deadline - now());
     if (result.sent) return { signature: result.signature };
-    if (action.kind === "cut" && result.outcome.kind === "stale") await reportOutcome(store, ticket.callId, { outcome: "acted" });
     return { problem: problemOf(result.outcome) };
   } catch (error) {
     reportError(`sending a ${action.kind}`, error);

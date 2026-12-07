@@ -7,7 +7,7 @@ import { sayAndHangUp, sayThenGo } from "../phone/twiml";
 import { voiceIn } from "../phone/voice";
 import type { Services } from "../services";
 import { noteCall } from "../watch/memory";
-import { nearestDanger } from "./look";
+import { dangersIn } from "./look";
 import { reportAnswered } from "./reports";
 import { reply, see } from "./scene";
 import { link } from "./tickets";
@@ -36,10 +36,12 @@ async function open(services: Services, { ticket, desk, deadline }: Webhook<"voi
     return sayAndHangUp(ticket.symbol ? CANT_LOAD_DANGER : CANT_LOAD, voice);
   }
   if (!scene) return sayAndHangUp(NO_ACCOUNT, voice);
-  const { facts, scopes, counts } = scene;
-  const symbol = ticket.symbol ?? nearestDanger(facts, scopes, line.settings.callLinePct)?.symbol;
+  const { facts, scopes, counts, live } = scene;
+  const danger = ticket.symbol || !live ? undefined : dangersIn(live, line.settings.callLinePct)[0];
   // They asked for this call, but it turns out to be a warning too. The watcher should treat it as one.
-  if (symbol && !ticket.symbol) await noteCall(store, wallet, { callId, placedAt: now(), symbol, chat: false });
-  const opening = symbol ? openCall(facts, "ring", symbol, scopes[symbol]?.scope ?? "none") : openCall(facts, "ask");
+  if (danger) await noteCall(store, wallet, { callId, placedAt: now(), symbol: danger.symbol, account: danger.account, chat: false });
+  const symbol = ticket.symbol ?? danger?.symbol;
+  const { scope, callLinePct } = (symbol && scopes[symbol]) || { scope: "none" as const };
+  const opening = symbol ? openCall(facts, "ring", symbol, scope, callLinePct) : openCall(facts, "ask");
   return reply(desk, now(), ticket, ticket.practice ? { ...opening, say: `${PRACTICE} ${opening.say}` } : opening, counts);
 }

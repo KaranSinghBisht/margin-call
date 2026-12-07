@@ -25,6 +25,8 @@ export function readBack({ position, size, bps }: CutPlan): string {
   return bps >= 10_000 ? `That closes ${its(position)}. It ${trade}. ${CONFIRM}` : `That ${trade}. ${CONFIRM}`;
 }
 
+export const readBackHold = (minutes: number) => `That leaves it alone for ${duration(minutes)}. ${CONFIRM}`;
+
 export function preview({ position, size, bps }: CutPlan): string {
   const trade = `That would ${position.side === "long" ? "sell" : "buy back"} ${amount(size, position.spoken)}`;
   if (bps >= 10_000) return `${trade} at about ${price(position.markPrice)}, and close the position.`;
@@ -48,9 +50,13 @@ export function onlyInDanger(position: PositionFacts, callLinePct: number): stri
   return `I can only cut it within ${percent(callLinePct)} of liquidation. ${now}, so nothing was changed.`;
 }
 
-export const HOLD_LIMIT = "Okay. An hour is the longest I can hold.";
+export const HOLD_LIMIT = "An hour is the longest I can hold.";
 export const holding = (minutes: number) => `I'll leave it alone for ${duration(minutes)}. If it gets much closer, I'll call again.`;
 export const HOLD_FAILED = "I couldn't pause the guard, so it may still cut the position if it gets very close.";
+export const HOLD_UNSURE = "I can't tell yet whether the guard is paused. Check it on the Margin Call site.";
+/** "No" on the phone doesn't reach the program. Only a hold does. */
+export const guardStillActs = (actLinePct: number) => `The guard will still step in at ${percent(actLinePct)}.`;
+export const OFFER_HOLD = "Press 3 if you want it to hold.";
 
 // Results
 

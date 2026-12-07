@@ -2,9 +2,10 @@
 
 import { z } from "zod";
 import { signInMessage } from "@/core";
+import { mayAsk } from "../call/budget";
 import { ringBack, ringPractice } from "../call/place";
 import { callerOf, HttpError, json, readJson } from "../http/http";
-import { within, withinAll } from "../limits";
+import { within } from "../limits";
 import type { Services } from "../services";
 import { changeSettings, getLine, removeLine } from "./lines";
 import { checkProof, ownHost, proofFields } from "./proof";
@@ -41,7 +42,9 @@ export async function saveSettings(request: Request, services: Services): Promis
   ownHost(request, services.config);
   const { wallet, line, desk } = await needSignedIn(request, services);
   const change = await readJson(request, settingsBody);
-  return json({ line: viewOf(wallet, await changeSettings(services.store, wallet, line, change), desk) });
+  const changed = await changeSettings(services.store, wallet, line, change);
+  if (!changed) throw new HttpError(401, "signed-out");
+  return json({ line: viewOf(wallet, changed, desk) });
 }
 
 /** Deletes the number and the line at once. Notes about its last calls expire within hours. */
@@ -59,7 +62,7 @@ export async function ringMe(request: Request, services: Services): Promise<Resp
   ownHost(request, services.config);
   const { wallet, line } = await needSignedIn(request, services);
   const { practice } = await readJson(request, ringBody);
-  if (!(await withinAll(services.store, [[RINGS, wallet], [RINGS_PER_DAY, wallet]]))) throw new HttpError(429, "too-many");
+  if (!(await mayAsk(services.store, line, [RINGS, RINGS_PER_DAY]))) throw new HttpError(429, "too-many");
   await (practice ? ringPractice : ringBack)(services, wallet, line).catch(refused);
   return json({ ringing: true, phone: line.masked });
 }

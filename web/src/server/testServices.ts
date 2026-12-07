@@ -42,8 +42,9 @@ export interface World {
   send: () => SendResult;
   /** What the network says about a sent transaction. */
   outcome: ChainOutcome | null;
-  /** Throws when Phoenix or the RPC is down. */
   phoenixDown: boolean;
+  /** Reading guards fails, for example because the RPC limits us. */
+  rpcDown: boolean;
   /** Runs when a transaction has been sent, for example to shrink the position. */
   onSent: () => void;
 }
@@ -65,6 +66,7 @@ function fakeGuard(world: World) {
     program: KEY,
     operator: KEY,
     read: vi.fn<GuardClient["read"]>(async (_, subaccounts) => {
+      if (world.rpcDown) throw new Error("The RPC is down");
       const guards = subaccounts.map((subaccount): GuardStatus => ({ subaccount, traderAccount: KEY, address: KEY, guard: world.guard, delegate: world.guard ? "guard" : "nobody", armed: world.guard !== null }));
       return { slot: world.slot, guards };
     }),
@@ -78,7 +80,7 @@ function fakeGuard(world: World) {
 
 export function testServices(change: Partial<World> = {}) {
   let time = START;
-  const world: World = { positions: [solLong], guard: GUARD, slot: 1000n, send: () => ({ sent: true, signature: "signature" }), outcome: { kind: "done" }, phoenixDown: false, onSent: () => undefined, ...change };
+  const world: World = { positions: [solLong], guard: GUARD, slot: 1000n, send: () => ({ sent: true, signature: "signature" }), outcome: { kind: "done" }, phoenixDown: false, rpcDown: false, onSent: () => undefined, ...change };
   const now = () => time;
   const advance = (ms: number) => void (time += ms);
   const store = memoryStore(now);

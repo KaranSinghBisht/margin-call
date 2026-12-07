@@ -45,11 +45,11 @@ const HAS_NUMBER = /\d|\b(ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|si
 
 /** Who or what is on the line, and requests to wait, repeat or stop. */
 const MANNERS: Rule[] = [
-  when(/\b(leave (a|your|me a) (message|name)|(after|at) the (tone|beep)|voice ?mail|mailbox|youve reached|you have reached|cant (come to|take your|get to)|(not|is un|currently un)available|person you are (calling|trying)|number you (have|are)|switched off|not reachable|record your message)\b/, "voicemail"),
+  when(/\b(leave (a|your|me a) (message|name)|(after|at) the (tone|beep)|voice ?mail|mailbox|youve reached|you have reached|cant (come to|take your|get to)|(not |un)available|(person|customer|subscriber) (you are|youre|you have) (calling|trying|speaking|dial\w*)|number you (have|are)|switched off|not reachable|record your (message|name)|finished recording|been forwarded|(say|state) your name|you may hang up)\b/, "voicemail"),
   when(/^((hi|hello|hey|yo|yes|yeah|yep|yup|yea|who is this|whos this|who is it|whos calling|speaking|im here|i am here|here|good (morning|evening|afternoon)|there|margin call)\s?)+$/, "present"),
   when(/^(what|sorry|pardon|huh|excuse me|come again|again|one more time|repeat)( (me|please|sorry))*$/, "repeat"),
   when(/\b(repeat (that|it)|say (that|it) again|what (did you|was that|were you)( just)?( say(ing)?)?$|didnt (hear|catch|get) (that|you|it))/, "repeat"),
-  when(/\b(hold (on|up|the line|please)|hang on|wait a (second|sec|minute|moment)|one (second|sec|moment)|(just|give me) a (second|sec|minute|moment)|let me think)\b|^(wait|hm+|um+|uh+|er+)$/, "pause"),
+  when(/\b(hold (on|up|the line|please|while)|(stay|remain) on the line|hang on|wait a (second|sec|minute|moment)|one (second|sec|moment)|(just|give me) a (second|sec|minute|moment)|let me think)\b|^(wait|hm+|um+|uh+|er+)$/, "pause"),
   when(/\b(dont|do not|never) (you )?(cut|sell|close|exit|touch|do (it|that|anything)|trade|reduce)\b/, "leave"),
   when(/^(no|nope|nah|cancel|stop|never ?mind|forget it|dont)( (no|nope|thanks|thank you|it|that|please|dont|stop))*$/, "leave"),
   when(/\b(not now|not right now|not yet|ignore it|do nothing|maybe later)\b|^later$/, "leave"),

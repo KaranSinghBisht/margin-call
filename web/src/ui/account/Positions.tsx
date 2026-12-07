@@ -1,4 +1,4 @@
-import type { PositionFacts } from "@/core";
+import { type PositionFacts, shortName } from "@/core";
 import { dollars, percent, price, quantity, result } from "../format";
 import styles from "./account.module.css";
 
@@ -19,7 +19,7 @@ export function Positions({ positions }: { positions: readonly PositionFacts[] }
         {positions.map((position) => (
           <tr key={`${position.symbol}-${position.side}-${position.entryPrice}`}>
             <th scope="row">
-              {position.symbol} {position.side}
+              {shortName(position)} {position.side}
               <span>
                 {quantity(position.size)} worth {dollars(position.notionalUsd)}
               </span>

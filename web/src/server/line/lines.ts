@@ -4,7 +4,7 @@ import { clearWatch } from "../watch/memory";
 import type { Store } from "../storage/store";
 
 export interface LineSettings {
-  /** Ring when a position gets this close to liquidation, in percent. An armed guard's own call line comes first. */
+  /** Ring when a position gets this close to liquidation, in percent. If an armed guard has a wider call line, that one counts. */
   callLinePct: number;
   /** No warning calls. The guard's backstop still works. */
   paused: boolean;
@@ -37,15 +37,16 @@ export async function connectLine(store: Store, wallet: string, line: Line): Pro
   const formerWallet = await walletOfPhone(store, line.phoneIndex);
   if (formerWallet && formerWallet !== wallet) await removeLine(store, formerWallet);
   await removeLine(store, wallet);
-  await store.set(lineKey(wallet), line);
-  await store.set(ownerKey(line.phoneIndex), wallet);
+  // Listed first: the watcher skips a wallet without a line, but would never see a line that isn't listed.
   await store.addToSet(ALL, wallet);
+  await store.set(ownerKey(line.phoneIndex), wallet);
+  await store.set(lineKey(wallet), line);
 }
 
-export async function changeSettings(store: Store, wallet: string, line: Line, change: Partial<LineSettings>): Promise<Line> {
+/** Null if the line was removed in the meantime. */
+export async function changeSettings(store: Store, wallet: string, line: Line, change: Partial<LineSettings>): Promise<Line | null> {
   const changed = { ...line, settings: { ...line.settings, ...change } };
-  await store.set(lineKey(wallet), changed);
-  return changed;
+  return (await store.set(lineKey(wallet), changed, { onlyIfThere: true })) ? changed : null;
 }
 
 /** Forgets everything about a line. */

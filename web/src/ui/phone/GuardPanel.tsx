@@ -10,7 +10,7 @@ const MISSING: Record<string, string> = {
   "no-account": "This wallet has no Phoenix account yet, so there’s nothing to guard.",
 };
 
-/** The on-chain part: lets the program shrink positions when the owner says so, or when nobody picks up. */
+/** The on-chain part: lets the program shrink positions when the owner says so, or close to liquidation. */
 export function GuardPanel({ wallet, callLinePct }: { wallet: string; callLinePct: number }) {
   const [reading, setReading] = useState<Reading>({ state: "loading" });
   const refresh = useCallback(async () => {
@@ -45,7 +45,7 @@ export function GuardPanel({ wallet, callLinePct }: { wallet: string; callLinePc
             at any time.
           </p>
           {reading.accounts.map((account) => (
-            <GuardForm key={`${account.subaccount} ${account.armed}`} wallet={wallet} account={account} callLinePct={callLinePct} refresh={refresh} />
+            <GuardForm key={`${account.subaccount} ${account.armed} ${account.delegate}`} wallet={wallet} account={account} callLinePct={callLinePct} refresh={refresh} />
           ))}
         </>
       )}

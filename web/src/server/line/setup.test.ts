@@ -3,8 +3,10 @@ import { getAddressDecoder } from "@solana/kit";
 import { describe, expect, it } from "vitest";
 import { connectMessage } from "@/core";
 import { HttpError } from "../http/http";
-import { person, PHONE, SITE, testServices, webhook } from "../testServices";
-import { saveSettings, showLine } from "./manage";
+import { person, PHONE, SITE, testServices, WALLET, webhook } from "../testServices";
+import { changeSettings, getLine, removeLine } from "./lines";
+import { ringMe, saveSettings, showLine } from "./manage";
+import { sessionCookie } from "./session";
 import { confirmSetup, readOutCode, startSetup } from "./setup";
 
 const HOST = new URL(SITE).host;
@@ -33,7 +35,7 @@ async function connectByPhone() {
   const { setup } = await (await startSetup(post(proof(services.now())), services)).json();
   const answering = person(services, dialled[0]);
   const offer = await answering.pickUp();
-  const code = /code is: (\d)\. (\d)\. (\d)\. (\d)\./.exec(await answering.press("5"))!.slice(1).join("");
+  const code = /code is: ((?:\d\. ){6})/.exec(await answering.press("5"))![1].replace(/\D/g, "");
   return { ...test, setup, offer, code };
 }
 
@@ -54,7 +56,7 @@ describe("connecting a phone", () => {
 
   it("gives up after five wrong codes, even if the sixth is right", async () => {
     const { services, setup, code } = await connectByPhone();
-    const wrong = code === "0000" ? "1111" : "0000";
+    const wrong = code === "000000" ? "111111" : "000000";
     for (const triesLeft of [4, 3, 2, 1, 0]) {
       expect(await (await confirmSetup(post({ setup, code: wrong }), services)).json()).toEqual({ error: "wrong-code", triesLeft });
     }
@@ -88,6 +90,28 @@ describe("connecting a phone", () => {
     const { services, dialled } = testServices();
     await startSetup(post(proof(services.now())), services);
     expect((await readOutCode(webhook(dialled[0].url, {}, "a guessed token"), services)).status).toBe(403);
+  });
+
+  it("limits calls by phone, so moving it to another wallet doesn't reset them", async () => {
+    const { services, dialled, connect, advance } = testServices();
+    const answers = [];
+    for (let ask = 0; ask < 20; ask++) {
+      const { wallet } = newWallet();
+      const line = await connect({}, wallet);
+      const cookie = sessionCookie(services, services.desk, wallet, line)["set-cookie"].split(";")[0];
+      answers.push(await refusal(ringMe(post({ practice: true }, { cookie }), services)));
+      advance(60_000);
+    }
+    expect(dialled).toHaveLength(15);
+    expect(answers.slice(15)).toEqual(Array(5).fill("too-many"));
+  });
+
+  it("can't bring a removed phone back by saving its settings", async () => {
+    const { services, connect } = testServices();
+    const line = await connect();
+    await removeLine(services.store, WALLET);
+    expect(await changeSettings(services.store, WALLET, line, { paused: true })).toBeNull();
+    expect(await getLine(services.store, WALLET)).toBeNull();
   });
 
   it("needs the cookie to change anything", async () => {

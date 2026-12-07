@@ -1,5 +1,6 @@
 /** Turns Phoenix's trader snapshot into the facts the voice speaks from. */
 
+import { isolatedName, isolatedSymbol } from "@/core/names";
 import type { AccountFacts, PositionFacts } from "@/core/types";
 import { KnownError } from "../log";
 import type { Subaccount, TraderState } from "./schema";
@@ -19,7 +20,7 @@ export interface Market {
 
 /** Where a position lives on-chain. */
 export interface Holding {
-  /** The market's own symbol. The facts add "(isolated 1)" when a market is held twice. */
+  /** The market's own symbol. The facts add "(isolated 1)" outside cross margin. */
   market: string;
   subaccount: number;
 }
@@ -59,12 +60,11 @@ export function toAccount(state: TraderState, markets: ReadonlyMap<string, Marke
   };
 }
 
-/** A market can be held in cross margin and isolated at once. Each needs its own name, or "close my SOL" could hit the wrong one. */
+/** A market can be held in cross margin and isolated at once. Then each needs its own spoken name, or "close my SOL" could hit the wrong one. */
 function nameTwins(one: Held, _index: number, all: Held[]): Held {
   const { market, subaccount } = one.holding;
   if (subaccount === 0 || !all.some(({ holding }) => holding.market === market && holding.subaccount < subaccount)) return one;
-  const { symbol, spoken } = one.position;
-  return { ...one, position: { ...one.position, symbol: `${symbol} (isolated ${subaccount})`, spoken: `isolated ${spoken}` } };
+  return { ...one, position: { ...one.position, spoken: isolatedName(one.position.spoken) } };
 }
 
 function nearestFirst(a: Held, b: Held): number {
@@ -93,7 +93,7 @@ function toPosition(row: Subaccount["positions"][number], subaccount: Subaccount
   const liquidationPrice = value.liquidationPrice > 0 ? value.liquidationPrice : null;
   const towardsUs = side === "long" ? 1 : -1;
   return {
-    symbol: row.symbol,
+    symbol: subaccount.subaccountIndex === 0 ? row.symbol : isolatedSymbol(row.symbol, subaccount.subaccountIndex),
     spoken: market.spoken,
     assetId: market.assetId,
     side,

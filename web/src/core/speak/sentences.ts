@@ -43,6 +43,10 @@ export function ringOpening(position: PositionFacts, scope: Scope): string {
   return `${warning} ${CHOICES}`;
 }
 
+/** The phone's own line can be further out than the guard's. */
+export const earlyOpening = (position: PositionFacts, callLinePct: number) =>
+  `${NAME} ${Its(position)} is ${fromLiquidation(position)}. I can cut it once it's within ${percent(callLinePct)}. Ask me anything.`;
+
 export function ringWithoutPosition(facts: AccountFacts): string {
   const rest = facts.positions.length ? `You still have ${positionCount(facts)} open. Ask me anything.` : "You have no open positions now. Bye.";
   return `${NAME} The position I was calling about is closed. ${rest}`;
@@ -158,4 +162,5 @@ export const GO_AHEAD = "Go ahead.";
 export const STILL_THERE = "Are you there?";
 export const ASK_ANYTHING = "Ask me anything about your positions.";
 export const HEARD_NOTHING = "I didn't hear anything, so nothing was changed. I'll keep watching.";
+export const NO_TIME_TO_CONFIRM = `There's no time left to confirm that. ${NOTHING_CHANGED}`;
 export const OUT_OF_TIME = "That's all the time I have on this call. Call me back any time.";

@@ -63,6 +63,8 @@ export interface PositionScope {
   scope: Scope;
   /** The guard's call line in percent, for `danger`. Defaults to 5. */
   callLinePct?: number;
+  /** Where the guard cuts by itself, in percent. Missing when it won't: no guard, switched off, or on hold. */
+  actLinePct?: number;
 }
 
 export interface TurnInput extends PositionScope {

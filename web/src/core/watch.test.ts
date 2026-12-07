@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { CALL_TIMEOUT_MS, IDLE, PICKED_UP_MS, QUIET_MS, RETRY_AFTER_MS, RING_TIMEOUT_MS, TALKING_MS, joinCall, stepWatch } from "./watch";
-import type { CallReport, WatchInput, WatchState } from "./watch";
+import { CALL_TIMEOUT_MS, IDLE, PICKED_UP_MS, QUIET_MS, RETRY_AFTER_MS, RING_TIMEOUT_MS, TALKING_MS, joinCall, notPlaced, stepWatch } from "./watch";
+import type { CallReport, Danger, WatchInput, WatchState } from "./watch";
 
 const T = 1_796_300_000_000;
-const near = (distancePct: number) => ({ nearestPct: distancePct, danger: distancePct <= 5 ? { symbol: "SOL", distancePct } : null });
+const sol = (distancePct: number): Danger => ({ symbol: "SOL", distancePct, account: 0 });
+const eth = (distancePct: number): Danger => ({ symbol: "ETH (isolated 1)", distancePct, account: 1 });
+const near = (distancePct: number) => ({ nearestPct: distancePct, dangers: distancePct <= 5 ? [sol(distancePct)] : [] });
 const step = (state: WatchState, change: Partial<WatchInput> = {}) =>
   stepWatch({ state, now: T, ...near(4.9), call: null, backstop: null, ...change });
 
-const ringing = (tries = 1): WatchState => ({ phase: "ringing", callId: "call", tries, placedAt: T, symbol: "SOL" });
+const ringing = (tries = 1): WatchState => ({ phase: "ringing", callId: "call", tries, placedAt: T, symbol: "SOL", account: 0 });
 const report = (change: Partial<CallReport> = {}): CallReport => ({ answeredAt: T + 5_000, engaged: true, outcome: null, endedAt: null, ...change });
 const ended = (change: Partial<CallReport> = {}) => report({ endedAt: T + 40_000, ...change });
 const NOTHING = { kind: "none" };
@@ -21,7 +23,7 @@ describe("ringing", () => {
 
   it("stays quiet while nothing is in danger", () => {
     expect(step(IDLE, near(8))).toEqual({ state: IDLE, decision: NOTHING });
-    expect(step(IDLE, { nearestPct: null, danger: null })).toEqual({ state: IDLE, decision: NOTHING });
+    expect(step(IDLE, { nearestPct: null, dangers: [] })).toEqual({ state: IDLE, decision: NOTHING });
   });
 });
 
@@ -39,7 +41,7 @@ describe("a missed call", () => {
 
   it("gives up after three tries and goes quiet", () => {
     const state = step(ringing(3), { call: ended({ engaged: false }) }).state;
-    expect(state).toEqual({ phase: "quiet", until: T + QUIET_MS, baselinePct: 4.9 });
+    expect(state).toEqual({ phase: "quiet", until: T + QUIET_MS, baselinePct: 4.9, known: [0] });
     expect(step(state, { now: T + QUIET_MS - 1 }).decision).toEqual(NOTHING);
     expect(step(state, { now: T + QUIET_MS }).decision).toMatchObject({ kind: "ring", tries: 1 });
   });
@@ -57,7 +59,7 @@ describe("after a finished call", () => {
   it.each(["acted", "held", null] as const)("is quiet for 30 minutes: %s", (outcome) => {
     const { state, decision } = step(ringing(), { call: ended({ outcome }) });
     expect(decision).toEqual(NOTHING);
-    expect(state).toEqual({ phase: "quiet", until: T + QUIET_MS, baselinePct: 4.9 });
+    expect(state).toEqual({ phase: "quiet", until: T + QUIET_MS, baselinePct: 4.9, known: [0] });
     expect(step(state, { ...near(4), now: T + 60_000 }).decision).toEqual(NOTHING);
     expect(step(state, { now: T + QUIET_MS }).decision).toMatchObject({ kind: "ring" });
   });
@@ -92,9 +94,57 @@ describe("after a finished call", () => {
     expect(step(ringing(), { call: ended({ outcome: "unsure" }), ...near(13) })).toEqual({ state: IDLE, decision: NOTHING });
   });
 
+  it("believes a hold or a cut even if nothing else sounded like a person", () => {
+    expect(step(ringing(), { call: ended({ engaged: false, outcome: "held" }) }).state.phase).toBe("quiet");
+    expect(step(ringing(), { call: ended({ engaged: false, outcome: "acted" }) }).state.phase).toBe("quiet");
+  });
+
+  it("doesn't take a machine for a person when the end is never reported", () => {
+    expect(step(ringing(), { call: report({ engaged: false }), now: T + CALL_TIMEOUT_MS + 1 }).state.phase).toBe("missed");
+  });
+
   it("doesn't wait forever for a call that never reports its end", () => {
     expect(step(ringing(), { call: report(), now: T + CALL_TIMEOUT_MS }).state.phase).toBe("ringing");
     expect(step(ringing(), { call: report(), now: T + CALL_TIMEOUT_MS + 1 }).state.phase).toBe("quiet");
+  });
+});
+
+describe("a second account in danger", () => {
+  const held = () => step(ringing(), { call: ended({ outcome: "held", holdMinutes: 60 }), ...near(4.5) }).state;
+
+  it("rings although the first one is on hold, and keeps that hold afterwards", () => {
+    const both = { nearestPct: 3.1, dangers: [eth(3.1), sol(4.5)], now: T + 60_000 };
+    const { state, decision } = step(held(), both);
+    expect(decision).toEqual({ kind: "ring", symbol: "ETH (isolated 1)", tries: 1 });
+    const after = step({ ...state, callId: "second" } as WatchState, { ...both, call: ended() }).state;
+    expect(after).toMatchObject({ phase: "quiet", until: T + 60 * 60_000, known: [0, 1] });
+    expect(step(after, { ...both, now: T + 120_000 }).decision).toEqual(NOTHING);
+  });
+
+  it("rings even when it's further away than the first", () => {
+    expect(step(held(), { nearestPct: 4.4, dangers: [sol(4.4), eth(4.8)], now: T + 60_000 }).decision).toMatchObject({ symbol: "ETH (isolated 1)" });
+  });
+
+  it("leaves the hold alone while it tries again", () => {
+    const both = { nearestPct: 4.4, dangers: [sol(4.4), eth(4.8)], now: T + 60_000 };
+    const rung = step(held(), both).state;
+    const missed = step(rung, { ...both, call: ended({ answeredAt: null, engaged: false }) }).state;
+    const again = T + 60_000 + RETRY_AFTER_MS;
+    expect(step(missed, { ...both, now: again }).decision).toEqual({ kind: "ring", symbol: "ETH (isolated 1)", tries: 2 });
+    expect(step(missed, { ...near(4.4), now: again }).decision).toEqual(NOTHING);
+    expect(step(missed, { ...near(3), now: again }).decision).toMatchObject({ kind: "ring", symbol: "SOL" });
+  });
+
+  it("isn't another position in the same account, because those go together", () => {
+    expect(step(held(), { nearestPct: 4.4, dangers: [{ ...eth(4.4), account: 0 }, sol(4.5)], now: T + 60_000 }).decision).toEqual(NOTHING);
+  });
+});
+
+describe("a call that couldn't be placed", () => {
+  it("doesn't use up a try", () => {
+    const state = notPlaced(1, T);
+    expect(step(state, { now: T + RETRY_AFTER_MS - 1 }).decision).toEqual(NOTHING);
+    expect(step(state, { now: T + RETRY_AFTER_MS }).decision).toMatchObject({ kind: "ring", tries: 1 });
   });
 });
 
@@ -111,7 +161,7 @@ describe("the backstop", () => {
   it("then measures from the next reading", () => {
     const { state } = step(IDLE, { ...near(1.9), backstop });
     const next = step(state, { ...near(9), now: T + 15_000 });
-    expect(next).toEqual({ state: { phase: "quiet", until: T + QUIET_MS, baselinePct: 9 }, decision: NOTHING });
+    expect(next).toEqual({ state: { phase: "quiet", until: T + QUIET_MS, baselinePct: 9, known: [] }, decision: NOTHING });
     expect(step(next.state, { ...near(4.9), now: T + 30_000 }).decision).toMatchObject({ kind: "ring" });
   });
 

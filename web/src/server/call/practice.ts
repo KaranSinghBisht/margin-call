@@ -3,11 +3,13 @@
  * numbers are the same ones the site shows, so both come from its replay module.
  */
 
-import type { AccountFacts, Action } from "@/core";
-import { CALL_AT, cutOf, factsAt, notRecorded, ONE_TRADE, pointAfter } from "@/ui/night/replay";
+import type { AccountFacts, Action, PositionScope } from "@/core";
+import { ACCOUNT, CALL_AT, cutOf, factsAt, notRecorded, ONE_TRADE, pointAfter } from "@/ui/night/replay";
 
 /** `ringing` is the moment the phone rang; the others are after the one trade a practice call can make. */
 export type PracticeStage = "ringing" | "half" | "close";
+
+export const PRACTICE_SCOPE: PositionScope = { scope: "anytime", actLinePct: ACCOUNT.actLineBps / 100 };
 
 export function practiceFacts(stage: PracticeStage): AccountFacts {
   const cut = stage === "ringing" ? null : cutOf(stage);

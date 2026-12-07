@@ -18,13 +18,16 @@ function reply(state: CallState, change: Change): TurnOutput {
 
 const held = (facts: Pick<AccountFacts, "positions">, symbol: string | null) => facts.positions.find((position) => position.symbol === symbol) ?? null;
 
-/** Starts a call. `scope` decides whether a ring offers the keys; by default it does. */
-export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: string, scope: Scope = "danger"): TurnOutput {
+/** Starts a call. `scope` decides whether a ring offers the keys; by default it does, unless the position is still outside `callLinePct`. */
+export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: string, scope: Scope = "danger", callLinePct?: number): TurnOutput {
   const nearest = facts.positions[0]?.symbol ?? null;
   const state: CallState = { mode, focus: focus ?? nearest, pending: null, turns: 0, misses: 0 };
   if (mode === "ask") return reply(state, { say: say.askOpening(facts), end: facts.positions.length === 0 });
   const position = held(facts, state.focus);
   if (!position) return reply(state, { say: say.ringWithoutPosition(facts), state: { mode: "ask", focus: nearest }, end: nearest === null });
+  if (scope === "danger" && callLinePct !== undefined && !inside(position, callLinePct)) {
+    return reply(state, { say: say.earlyOpening(position, callLinePct), state: { mode: "ask" } });
+  }
   // Without a guard the opening doesn't offer the keys, so the rest is an ordinary call.
   return reply(state, { say: say.ringOpening(position, scope), state: { mode: scope === "none" ? "ask" : "ring" } });
 }
@@ -51,7 +54,7 @@ export function afterAction(
   const finish = (text: string, end = false) =>
     reply(state, { say: end ? text : `${text} ${say.ANYTHING_ELSE}`, state: { mode: "ask", misses: 1 }, end });
   // Only promise to leave it alone when the guard is certainly paused.
-  if (action.kind === "hold") return finish(problem ? trade.HOLD_FAILED : trade.holding(action.minutes));
+  if (action.kind === "hold") return finish(problem === "unsure" ? trade.HOLD_UNSURE : problem ? trade.HOLD_FAILED : trade.holding(action.minutes));
   if (problem === "failed") return finish(trade.FAILED);
   if (problem === "moved") return finish(trade.MOVED_AWAY);
   if (problem === "closed") return finish(trade.ALREADY_CLOSED);
@@ -66,15 +69,19 @@ export function afterAction(
 /** Ends a call that has run out of time, after its last answer. */
 export function outOfTime(output: TurnOutput): TurnOutput {
   if (output.end) return output;
-  const last = [say.ANYTHING_ELSE, say.CHOICES, trade.CONFIRM].reduce((text, prompt) => text.replace(prompt, ""), output.say);
-  return { ...output, say: `${last.trim()} ${say.OUT_OF_TIME}`, state: { ...output.state, pending: null }, end: true };
+  // Without its question, a trade that was read back would sound like one that was made.
+  if (output.state.pending) {
+    return { ...output, say: `${say.NO_TIME_TO_CONFIRM} ${say.OUT_OF_TIME}`, state: { ...output.state, pending: null }, end: true };
+  }
+  const last = [say.ANYTHING_ELSE, say.CHOICES, trade.OFFER_HOLD].reduce((text, prompt) => text.replace(prompt, ""), output.say);
+  return { ...output, say: `${last.trim()} ${say.OUT_OF_TIME}`, end: true };
 }
 
 /** Answers one typed question, without a call around it. It never trades. `say` is null when the rules have no answer. */
 export function quickAnswer(question: string, facts: AccountFacts): { say: string | null; needsModel: boolean } {
   const state: CallState = { mode: "ask", focus: facts.positions[0]?.symbol ?? null, pending: null, turns: 1, misses: 0 };
   const turn = takeTurn({ facts, state, heard: question, digits: null, scope: "none" });
-  if (turn.needsModel || turn.action) return { say: null, needsModel: turn.needsModel };
+  if (turn.needsModel || turn.action || turn.state.pending) return { say: null, needsModel: turn.needsModel };
   return { say: turn.say.replace(say.ANYTHING_ELSE, "").trim(), needsModel: false };
 }
 
@@ -91,12 +98,14 @@ function nextPrompt(state: CallState, facts: AccountFacts, about: PositionFacts 
   return about === ringing ? say.CHOICES : say.choicesFor(ringing);
 }
 
-/** True when a person took part. A voicemail greeting or a lone "hello" doesn't count. */
-export function tookPart(input: Pick<TurnInput, "heard" | "digits" | "state">): boolean {
-  if (input.digits) return true;
-  const text = normalize(input.heard ?? "");
-  if (!text) return false;
-  return input.state.turns > 0 || !["unknown", "present", "voicemail"].includes(classify(text).kind);
+/** Voicemail, switchboards and call screeners say these too, at any point in a call. */
+const MAYBE_A_MACHINE = new Set<Intent["kind"]>(["unknown", "present", "voicemail", "pause", "hold"]);
+
+/** True when a person certainly took part. If in doubt it's false, because a second call does less harm than silence. */
+export function tookPart({ heard, digits }: Pick<TurnInput, "heard" | "digits">): boolean {
+  if (digits) return true;
+  const text = normalize(heard ?? "");
+  return text !== "" && (spokenKey(text) !== null || !MAYBE_A_MACHINE.has(classify(text).kind));
 }
 
 function keyPress(turn: TurnInput, key: string): TurnOutput {
@@ -145,6 +154,7 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
     case "repeat":
       return propose(turn, pending);
     case "cut":
+    case "hold":
       return spoken(turn, text);
     case "goodbye":
       return reply(state, { say: `Okay. ${say.NOTHING_CHANGED} Bye.`, end: true });
@@ -163,10 +173,11 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
   }
 }
 
-/** "Yes, cut it in half" confirms a half of the same position, but "yes, close it" doesn't. */
+/** "Yes, cut it in half" confirms a half of the same position, but "yes, close it" doesn't. "Yes, hold it" confirms any hold. */
 function repeatsTrade(turn: TurnInput, pending: Action, text: string): boolean {
   const intent = classify(text);
-  if (pending.kind !== "cut" || intent.kind !== "cut") return false;
+  if (pending.kind === "hold") return intent.kind === "hold" && (intent.minutes === pending.minutes || !/\b(hours?|hrs?|minutes?|mins?)\b/.test(text));
+  if (intent.kind !== "cut") return false;
   const named = marketIn(text, turn.facts);
   const position = named ? named.position : held(turn.facts, pending.symbol);
   return position?.symbol === pending.symbol && plan(position, intent.amount).bps === pending.bps;
@@ -201,12 +212,12 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   if (intent.kind === "unknown") return { ...tell(say.DIDNT_CATCH), needsModel: true };
   const manners = mind({ ...turn, state }, intent.kind, position);
   if (manners) return manners;
-  if (intent.kind === "hold") return perform(turn, { kind: "hold", minutes: intent.minutes }, intent.capped ? trade.HOLD_LIMIT : undefined);
+  if (intent.kind === "hold") return propose(turn, { kind: "hold", minutes: intent.minutes }, intent.capped ? trade.HOLD_LIMIT : "");
   if (!position) return tell(say.noPositions(facts));
   if (intent.kind === "cutPreview") return tell(trade.preview(plan(position, intent.amount)));
   if (intent.kind !== "cut") return tell(say.summary(facts));
   const everything = facts.positions.length > 1 && /\b(everything|both|all (my|of my|the|of the) positions|all of them)\b/.test(text);
-  return propose(turn, { kind: "cut", symbol: position.symbol, bps: plan(position, intent.amount).bps }, everything);
+  return propose(turn, { kind: "cut", symbol: position.symbol, bps: plan(position, intent.amount).bps }, everything ? trade.ONE_AT_A_TIME : "");
 }
 
 /** Greetings, pauses, repeats and goodbyes. */
@@ -216,7 +227,7 @@ function mind(turn: TurnInput, kind: Intent["kind"], position: PositionFacts | n
   switch (kind) {
     case "goodbye":
     case "leave":
-      return reply(state, { say: ringing ? `Okay. ${say.NOTHING_CHANGED} ${say.BYE}` : `Okay. ${say.BYE}`, end: true });
+      return ringing ? leaveIt(turn, ringing, kind === "goodbye") : reply(state, { say: `Okay. ${say.BYE}`, end: true });
     case "thanks":
       return ringing ? reply(state, { say: say.CHOICES }) : reply(state, { say: `Okay. ${say.BYE}`, end: true });
     case "pause":
@@ -234,18 +245,26 @@ function mind(turn: TurnInput, kind: Intent["kind"], position: PositionFacts | n
   }
 }
 
-/** Reads a spoken trade back and waits for a clear yes. */
-function propose(turn: TurnInput, action: Action, everything = false): TurnOutput {
-  if (action.kind === "hold") return perform(turn, action);
+/** They don't want a cut. That doesn't stop the guard's own cut later, so say so, and offer the one thing that does. */
+function leaveIt(turn: TurnInput, position: PositionFacts, leaving: boolean): TurnOutput {
+  const { actLinePct } = turn.scopes?.[position.symbol] ?? turn;
+  const answer = `Okay. ${say.NOTHING_CHANGED}${actLinePct === undefined ? "" : ` ${trade.guardStillActs(actLinePct)}`}`;
+  if (actLinePct === undefined || leaving || turn.state.misses > 0) return reply(turn.state, { say: `${answer} ${say.BYE}`, end: true });
+  return reply(turn.state, { say: `${answer} ${trade.OFFER_HOLD}`, state: { misses: 1 } });
+}
+
+/** Reads a spoken trade or hold back and waits for a clear yes. A machine can say "please hold", but it won't say yes. */
+function propose(turn: TurnInput, action: Action, first = ""): TurnOutput {
+  const ask = (question: string) => reply(turn.state, { say: `${first} ${question}`.trim(), state: { pending: action } });
+  if (action.kind === "hold") return ask(trade.readBackHold(action.minutes));
   const position = held(turn.facts, action.symbol);
   const refusal = position ? refuse(turn, position) : alreadyClosed(turn);
   if (refusal || !position) return refusal ?? alreadyClosed(turn);
-  const question = trade.readBack(plan(position, { by: "bps", bps: action.bps }));
-  return reply(turn.state, { say: everything ? `${trade.ONE_AT_A_TIME} ${question}` : question, state: { pending: action } });
+  return ask(trade.readBack(plan(position, { by: "bps", bps: action.bps })));
 }
 
-function perform(turn: TurnInput, action: Action, sentence?: string): TurnOutput {
-  if (action.kind === "hold") return reply(turn.state, { say: sentence ?? trade.doing(action, null), action });
+function perform(turn: TurnInput, action: Action): TurnOutput {
+  if (action.kind === "hold") return reply(turn.state, { say: trade.doing(action, null), action });
   const position = held(turn.facts, action.symbol);
   if (!position) return alreadyClosed(turn);
   return refuse(turn, position) ?? reply(turn.state, { say: trade.doing(action, position), action });
@@ -255,12 +274,13 @@ const alreadyClosed = (turn: TurnInput) => reply(turn.state, { say: `${trade.ALR
 
 /** The API's distance can trail the chain a little. Inside this slack, let the guard decide. */
 const LINE_SLACK = 1.05;
+const inside = ({ distancePct }: PositionFacts, linePct: number) => distancePct !== null && distancePct <= linePct * LINE_SLACK;
 
 /** Why a cut isn't allowed right now, or null if it is. The guard checks again on-chain. */
 function refuse(turn: TurnInput, position: PositionFacts): TurnOutput | null {
   const { scope, callLinePct: line = DEFAULT_CALL_LINE_PCT } = turn.scopes?.[position.symbol] ?? turn;
   if (scope === "anytime") return null;
-  if (scope === "danger" && position.distancePct !== null && position.distancePct <= line * LINE_SLACK) return null;
+  if (scope === "danger" && inside(position, line)) return null;
   const reason = scope === "none" ? trade.CANT_TRADE : trade.onlyInDanger(position, line);
   return reply(turn.state, { say: `${reason} ${say.ANYTHING_ELSE}`, state: { mode: "ask" } });
 }

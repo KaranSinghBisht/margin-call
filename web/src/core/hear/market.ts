@@ -1,5 +1,6 @@
 /** Which market a sentence is about. */
 
+import { ownTicker } from "../names";
 import type { AccountFacts, PositionFacts } from "../types";
 
 /** Other names people say for popular markets. Held positions also match their own symbol and spoken name. */
@@ -31,10 +32,10 @@ const COMMON_WORDS = new Set([
   "render", "bp", "mu", "ant", "lit", "uni", "arb", "fil", "ada", "mon", "orca", "pearl", "pons", "shaz", "now", "all",
 ]);
 
-function namesFor(symbol: string, spoken: string): string[] {
-  const names = new Set([...(ALIASES.get(symbol) ?? []), spoken.toLowerCase()]);
-  const ticker = symbol.toLowerCase();
-  if (!COMMON_WORDS.has(ticker)) names.add(ticker);
+function namesFor(position: PositionFacts): string[] {
+  const ticker = ownTicker(position) ?? "";
+  const names = new Set([...(ALIASES.get(ticker) ?? []), position.spoken.toLowerCase()]);
+  if (!COMMON_WORDS.has(ticker.toLowerCase())) names.add(ticker.toLowerCase());
   return [...names].filter((name) => name.length > 1);
 }
 
@@ -54,7 +55,7 @@ export interface MarketMention {
 /** The market named in the text, held or not. */
 export function marketIn(text: string, facts: AccountFacts): MarketMention | null {
   const held = facts.positions
-    .map((position) => ({ position, length: longest(namesFor(position.symbol, position.spoken).filter((name) => mentions(text, name))) }))
+    .map((position) => ({ position, length: longest(namesFor(position).filter((name) => mentions(text, name))) }))
     .filter(({ length }) => length > 0)
     .sort((a, b) => b.length - a.length)[0];
   if (held) return { position: held.position, name: held.position.spoken };

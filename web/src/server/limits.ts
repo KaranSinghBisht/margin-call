@@ -14,6 +14,9 @@ export async function within(store: Store, limit: Limit, who: string): Promise<b
   return (await store.increment(`limit:${limit.name}:${who}`, 1, limit.seconds)) <= limit.max;
 }
 
+/** Takes one use back, for something that didn't happen after all. */
+export const giveBack = (store: Store, limit: Limit, who: string) => store.increment(`limit:${limit.name}:${who}`, -1, limit.seconds);
+
 /** True if this use is within every limit. */
 export async function withinAll(store: Store, uses: readonly (readonly [Limit, string])[]): Promise<boolean> {
   return (await Promise.all(uses.map(([limit, who]) => within(store, limit, who)))).every(Boolean);
