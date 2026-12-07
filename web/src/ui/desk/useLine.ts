@@ -24,7 +24,7 @@ const withBets = (view: DeskView): AccountFacts => ({ ...view.facts, bets: view.
 
 function send(action: Action): Promise<Changed> {
   // News is ours to send. A call can't set it up.
-  if (action.kind === "alert") return action.rule.kind === "news" ? Promise.reject(new Error("news can't be set")) : addAlert(action.rule);
+  if (action.kind === "alert") return action.rule.kind === "news" || action.rule.kind === "briefing" ? Promise.reject(new Error("only we place these calls")) : addAlert(action.rule);
   if (action.kind === "cover") return placeBet(action.cover.marketId, "yes", action.usd);
   return trade("call", action);
 }

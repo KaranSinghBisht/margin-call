@@ -4,6 +4,7 @@ import { z } from "zod";
 import { mayAsk } from "../call/budget";
 import { secondsLeft } from "../call/credits";
 import { ringBack, ringPractice } from "../call/place";
+import { briefNow, isTimeZone } from "../watch/briefing";
 import { HttpError, json, readJson } from "../http/http";
 import type { Services } from "../services";
 import { kindOf } from "../user/session";
@@ -16,7 +17,8 @@ import { viewOf } from "./view";
 const RINGS = { name: "ring-me", max: 1, seconds: 45 };
 const RINGS_PER_DAY = { name: "ring-me-day", max: 15, seconds: 24 * 3600 };
 
-const settingsBody = z.object({ account: z.enum(["play", "phoenix"]), callLinePct: z.number().min(1).max(50), paused: z.boolean() }).partial();
+const briefing = z.object({ minute: z.number().int().min(0).max(24 * 60 - 1), timeZone: z.string().min(1).max(64).refine(isTimeZone) }).nullable();
+const settingsBody = z.object({ account: z.enum(["play", "phoenix"]), callLinePct: z.number().min(1).max(50), paused: z.boolean(), briefing }).partial();
 
 export async function saveSettings(request: Request, services: Services): Promise<Response> {
   ownHost(request, services.config);
@@ -36,15 +38,15 @@ export async function disconnect(request: Request, services: Services): Promise<
   return json({ line: null });
 }
 
-const ringBody = z.object({ practice: z.boolean().optional() });
+const ringBody = z.object({ practice: z.boolean().optional(), briefing: z.boolean().optional() });
 
 /** "Ring me now": about their account, or the recorded night for practice. */
 export async function ringMe(request: Request, services: Services): Promise<Response> {
   ownHost(request, services.config);
   const { user, line } = await needLine(request, services);
-  const { practice } = await readJson(request, ringBody);
+  const { practice, briefing: brief } = await readJson(request, ringBody);
   if ((await secondsLeft(services.store, line)) === 0) throw new HttpError(402, "no-minutes");
   if (!(await mayAsk(services.store, line, [RINGS, RINGS_PER_DAY]))) throw new HttpError(429, "too-many");
-  await (practice ? ringPractice : ringBack)(services, user, line).catch(refused);
+  await (practice ? ringPractice : brief ? briefNow : ringBack)(services, user, line).catch(refused);
   return json({ ringing: true, phone: line.masked });
 }

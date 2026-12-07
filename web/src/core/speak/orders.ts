@@ -54,12 +54,16 @@ export const readyToStart = (facts: AccountFacts) => `You have no open positions
 
 export function alertSet(rule: AlertRule): string {
   if (rule.kind === "news") return rule.said;
+  if (rule.kind === "briefing") return "Okay. I'll call you with a briefing.";
   if (rule.kind === "price") return `Okay. I'll call you when ${rule.spoken} gets ${rule.above ? "up" : "down"} to ${price(rule.at)}.`;
   return `Okay. I'll call you when your account is worth ${money(rule.at)}${rule.above ? "" : " or less"}.`;
 }
 
 /** The reason, at the start of the call. A price may have come back by the time they pick up, so it isn't said as if it were still there. */
-export const alertNews = (rule: AlertRule) => (rule.kind === "price" ? `${capital(rule.spoken)} got ${rule.above ? "up" : "down"} to ${price(rule.at)}.` : rule.said);
+export function alertNews(rule: AlertRule): string {
+  if (rule.kind === "price") return `${capital(rule.spoken)} got ${rule.above ? "up" : "down"} to ${price(rule.at)}.`;
+  return rule.kind === "briefing" ? `${rule.greeting}.` : rule.said;
+}
 /** "Your SOL long is up $200." */
 export const standing = (position: PositionFacts) => `${capital(its(position))} is ${upOrDown(position.pnlUsd)}.`;
 export const YOU_ASKED = "You asked me to call when that happened.";

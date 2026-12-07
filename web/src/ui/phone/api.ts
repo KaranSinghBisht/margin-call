@@ -50,7 +50,7 @@ export async function ask<T>(path: string, body?: object): Promise<T> {
 export const checkPhone = (setup: string) => ask<{ line: LineView | null }>("/api/line/finish", { setup });
 export const saveSettings = (change: Partial<LineSettings>) => ask<{ line: LineView }>("/api/line/settings", change);
 export const removePhone = () => ask<{ line: null }>("/api/line/remove", {});
-export const ringMe = (practice: boolean) => ask<{ phone: string }>("/api/line/ring", { practice });
+export const ringMe = (practice: boolean, briefing = false) => ask<{ phone: string }>("/api/line/ring", { practice, briefing });
 
 const now = () => ({ host: window.location.host, signedAt: new Date().toISOString() });
 

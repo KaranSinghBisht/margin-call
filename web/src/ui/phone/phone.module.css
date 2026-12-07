@@ -183,3 +183,7 @@
   accent-color: var(--ink);
   vertical-align: -0.15em;
 }
+
+.inline input.time {
+  width: 9.5em;
+}

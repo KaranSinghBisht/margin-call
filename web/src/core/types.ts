@@ -70,7 +70,12 @@ export type AlertRule =
   /** The account is worth `at` dollars. `said` is how to put it: "Your account has doubled." */
   | { kind: "equity"; above: boolean; at: number; said: string }
   /** Something worth a call that nobody had to ask for, such as a bet that won. `said` opens the call. Never set by a person. */
-  | { kind: "news"; said: string };
+  | { kind: "news"; said: string }
+  /** The daily call they asked for: where everything stands. `greeting` fits their time of day. */
+  | { kind: "briefing"; greeting: string };
+
+/** Calls that are ours to place. Nobody sets these up from a call or a form. */
+export type Unasked = Extract<AlertRule, { kind: "news" | "briefing" }>;
 
 export type Action =
   /** 5000 bps is half, 10000 closes it. `agreed` is the position the person agreed to cut; the guard refuses a larger or opposite one. */

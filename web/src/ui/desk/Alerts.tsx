@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import type { AlertRule } from "@/core";
+import type { AlertRule, Unasked } from "@/core";
 import { dollars, price } from "../format";
 import { ApiProblem } from "../phone/api";
 import { Problem } from "../phone/Problem";
@@ -12,6 +12,7 @@ import styles from "./desk.module.css";
 
 function inWords(rule: AlertRule): string {
   if (rule.kind === "news") return rule.said;
+  if (rule.kind === "briefing") return "A daily briefing";
   if (rule.kind === "price") return `When ${rule.symbol} gets ${rule.above ? "up" : "down"} to ${price(rule.at)}`;
   return `When your account is ${rule.above ? "up" : "down"} to ${dollars(rule.at)}`;
 }
@@ -28,7 +29,7 @@ export function Alerts({ desk: { view, apply } }: { desk: Desk }) {
   const quote = markets.find(({ symbol }) => symbol === about);
   const wanted = Number(at);
 
-  const ruleFrom = (): Exclude<AlertRule, { kind: "news" }> => {
+  const ruleFrom = (): Exclude<AlertRule, Unasked> => {
     if (!quote) return { kind: "equity", above: true, at: facts.equityUsd * 2, said: "Your account has doubled." };
     if (!(wanted > 0)) throw new ApiProblem("bad-price");
     return { kind: "price", symbol: quote.symbol, spoken: quote.spoken, above: wanted > quote.price, at: wanted };

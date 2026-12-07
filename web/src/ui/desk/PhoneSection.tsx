@@ -7,6 +7,7 @@ import { removePhone, ringMe, saveSettings } from "../phone/api";
 import phoneStyles from "../phone/phone.module.css";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
+import { Briefing } from "./Briefing";
 import { ConnectPhone } from "./ConnectPhone";
 import styles from "./desk.module.css";
 
@@ -86,6 +87,7 @@ function Connected({ view, line, refresh }: { view: DeskView; line: LineView; re
           Remove this phone
         </button>
       </div>
+      <Briefing settings={settings} busy={busy} change={change} />
       {view.kind === "wallet" && <p>Removing the phone doesn’t switch off a guard on your Phoenix account. That’s the section below.</p>}
       <Problem text={problem} />
     </div>

@@ -14,6 +14,8 @@ export interface LineSettings {
   callLinePct: number;
   /** No warning calls. The guard's backstop still works. */
   paused: boolean;
+  /** A call every day at this minute of the day, in their time zone. Missing or null: none. */
+  briefing?: { minute: number; timeZone: string } | null;
 }
 
 export interface Line {
