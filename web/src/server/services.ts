@@ -1,10 +1,11 @@
 /** Puts the adapters together from the environment, once per process. */
 
+import { randomBytes } from "node:crypto";
 import { after } from "next/server";
 import { address, createSolanaRpc, isAddress } from "@solana/kit";
 import { readConfig, type Config } from "./config";
 import { phoneVault, type PhoneVault } from "./crypto/phones";
-import { sealer, type Sealer } from "./crypto/seal";
+import { deriveKey, sealer, type Sealer } from "./crypto/seal";
 import { guardClient, type GuardClient } from "./guard/chain";
 import { operatorFrom } from "./guard/operator";
 import { KnownError, reportError } from "./log";
@@ -14,6 +15,7 @@ import { phoenixReader, type Phoenix } from "./phoenix/reader";
 import { memoryStore } from "./storage/memory";
 import type { Store } from "./storage/store";
 import { upstashStore } from "./storage/upstash";
+import { googleCheck, type GoogleCheck } from "./user/google";
 
 /** What it takes to run the phone line. */
 export interface PhoneDesk {
@@ -34,6 +36,11 @@ export interface Services {
   /** Null without GUARD_PROGRAM_ID, OPERATOR_SECRET_KEY and SOLANA_RPC_URL. Nothing can trade then. */
   guard: GuardClient | null;
   model: Model | null;
+  /** Seals sessions. Null on Vercel until TOKEN_SECRET and storage are set, and then nobody can sign in. */
+  tokens: Sealer | null;
+  /** Turns Google ids into user ids. */
+  userKey: Buffer | null;
+  google: GoogleCheck | null;
   /** Null until Twilio, storage, the secrets and the public address are all set. */
   desk: PhoneDesk | null;
   config: Pick<Config, "baseUrl" | "serverless" | "development" | "watchSecret">;
@@ -51,8 +58,15 @@ function deskFrom({ baseUrl, twilio, tokenSecret, phoneKey, voice, upstash, serv
   return { baseUrl, twilio: twilioPhone(twilio), tokens: sealer(tokenSecret), vault: phoneVault(phoneKey), voice };
 }
 
+/** On one computer, accounts live in memory and a secret that lasts as long is enough. */
+function userSecret({ tokenSecret, serverless, upstash }: Config): string | null {
+  if (serverless) return upstash && tokenSecret;
+  return tokenSecret ?? randomBytes(32).toString("base64url");
+}
+
 async function build(): Promise<Services> {
   const config = readConfig(process.env);
+  const secret = userSecret(config);
   const store = config.upstash ? upstashStore(config.upstash) : memoryStore();
   return {
     now: Date.now,
@@ -64,6 +78,9 @@ async function build(): Promise<Services> {
     // Without shared storage there is no daily limit to keep, so no model either.
     model: config.model && (config.upstash || !config.serverless) ? claudeModel(config.model, store) : null,
     desk: deskFrom(config),
+    tokens: secret ? sealer(secret) : null,
+    userKey: secret ? deriveKey(secret, "google ids") : null,
+    google: secret && config.googleClientId ? googleCheck(config.googleClientId, Date.now) : null,
     config,
   };
 }

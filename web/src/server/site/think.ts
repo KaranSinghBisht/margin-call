@@ -8,7 +8,9 @@ import { z } from "zod";
 import { quickAnswer, type AccountFacts } from "@/core";
 import { callerOf, HttpError, json, readJson } from "../http/http";
 import { withinAll } from "../limits";
+import { seePlay } from "../play/play";
 import type { Services } from "../services";
+import { needSession } from "../user/session";
 
 const PER_MINUTE = { name: "think", max: 12, seconds: 60 };
 const PER_DAY = { name: "think-day", max: 150, seconds: 24 * 3600 };
@@ -51,16 +53,23 @@ const practiceFacts = z.object({
 
 const question = z.string().trim().min(1).max(200);
 const body = z.union([
+  z.object({ question, play: z.literal(true) }),
   z.object({ question, wallet: z.string().refine((text) => isAddress(text), "not an address") }),
   z.object({ question, facts: practiceFacts }),
 ]);
 
+async function factsFor(request: Request, services: Services, asked: z.output<typeof body>): Promise<AccountFacts | undefined> {
+  if ("facts" in asked) return asked.facts;
+  if ("play" in asked) return (await seePlay(services, needSession(request, services).user)).facts;
+  return (await services.phoenix.readAccount(asked.wallet))?.facts;
+}
+
 export async function think(request: Request, services: Services): Promise<Response> {
-  const { store, config, model, phoenix } = services;
+  const { store, config, model } = services;
   const caller = callerOf(request, config.serverless);
   if (!(await withinAll(store, [[PER_MINUTE, caller], [PER_DAY, caller]]))) throw new HttpError(429, "too-many");
   const asked = await readJson(request, body, MAX_BYTES);
-  const facts: AccountFacts | undefined = "facts" in asked ? asked.facts : (await phoenix.readAccount(asked.wallet))?.facts;
+  const facts = await factsFor(request, services, asked);
   if (!facts) throw new HttpError(404, "no-account");
   const { say, needsModel } = quickAnswer(asked.question, facts);
   if (!needsModel || !model) return json({ say });

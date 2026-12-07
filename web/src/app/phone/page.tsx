@@ -1,19 +1,6 @@
-import type { Metadata } from "next";
-import { PhoneView } from "@/ui/phone/PhoneView";
-import { Footer } from "@/ui/shell/Footer";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Your phone, Margin Call",
-  description: "Connect the phone Margin Call should ring before Phoenix liquidates your position.",
-};
-
+/** Phones are connected on the dashboard now. */
 export default function PhonePage() {
-  return (
-    <>
-      <main>
-        <PhoneView />
-      </main>
-      <Footer />
-    </>
-  );
+  redirect("/app#phone");
 }

@@ -10,7 +10,7 @@ import { traderState } from "./schema";
 
 const NOW = 1_796_300_000_000;
 const markets = new Map<string, Market>(
-  marketRows.map((row) => [row.symbol, { ...row, spoken: spokenName(row.symbol, row.metadata.name, row.metadata.assetClass), orderbook: row.marketPubkey, splines: row.splinePubkey }]),
+  marketRows.map((row) => [row.symbol, { ...row, spoken: spokenName(row.symbol, row.metadata.name, row.metadata.assetClass), orderbook: row.marketPubkey, splines: row.splinePubkey, rules: null }]),
 );
 const read = (state: unknown) => toAccount(traderState.parse(state), markets, NOW);
 
@@ -125,6 +125,18 @@ describe("the reader", () => {
     expect(send).toHaveBeenCalledTimes(4);
     expect(await phoenix.marketAccounts("SOL")).toMatchObject({ assetId: 0, perpAssetMap: keys.perpAssetMap, globalTraderIndex: keys.globalTraderIndex });
     await expect(phoenix.marketAccounts("NOPE")).rejects.toThrow("unknown market");
+  });
+
+  it("gives live prices with each market's rules, and leaves out what can't be traded in cross margin", async () => {
+    const rules = { marketStatus: "active", isolatedOnly: false, takerFee: 0.00035, leverageTiers: [{ maxLeverage: 25 }], riskFactors: { maintenanceBps: 5000 } };
+    const rows = marketRows.map((row) => ({ ...row, ...(row.symbol === "SOL" && rules), ...(row.symbol === "BTC" && { ...rules, isolatedOnly: true }), ...(row.symbol === "TSLA" && { ...rules, marketStatus: "paused" }) }));
+    const prices = { markets: ["SOL", "BTC", "TSLA", "NEW"].map((symbol) => ({ symbol, mark_price: 61.7 })) };
+    const send = respond({ ...routes, "/v1/view/exchange/markets": rows, "/v1/markets/stats/latest": prices });
+    const phoenix = phoenixReader("https://phoenix.test", () => NOW, send);
+    expect(await phoenix.quotes()).toEqual([{ symbol: "SOL", spoken: "SOL", assetId: 0, price: 61.7, decimals: 2, maxLeverage: 25, maintenance: 0.02, fee: 0.00035 }]);
+    const asked = send.mock.calls.length;
+    await phoenix.quotes();
+    expect(send).toHaveBeenCalledTimes(asked);
   });
 
   it("fails without passing on what Phoenix said, and recovers", async () => {

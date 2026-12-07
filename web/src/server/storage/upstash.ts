@@ -22,7 +22,9 @@ for _, pair in ipairs(change.expect) do
     return 0
   end
 end
-for _, pair in ipairs(change.set) do redis.call('SET', KEYS[pair[1]], pair[2]) end
+for _, one in ipairs(change.set) do
+  if one[3] > 0 then redis.call('SET', KEYS[one[1]], one[2], 'EX', one[3]) else redis.call('SET', KEYS[one[1]], one[2]) end
+end
 for _, one in ipairs(change.remove) do redis.call('DEL', KEYS[one[1]]) end
 for _, pair in ipairs(change.join) do redis.call('SADD', KEYS[pair[1]], pair[2]) end
 for _, pair in ipairs(change.leave) do redis.call('SREM', KEYS[pair[1]], pair[2]) end
@@ -34,7 +36,7 @@ function commitCommand({ expect, set = [], remove = [], join = [], leave = [] }:
   const place = (key: string) => (keys.includes(key) ? keys.indexOf(key) + 1 : keys.push(key));
   const change = {
     expect: expect.map(([key, value]) => [place(key), value === null ? "" : JSON.stringify(value)]),
-    set: set.map(([key, value]) => [place(key), JSON.stringify(value)]),
+    set: set.map(([key, value, ttlSeconds = 0]) => [place(key), JSON.stringify(value), Math.ceil(ttlSeconds)]),
     remove: remove.map((key) => [place(key)]),
     join: join.map(([key, member]) => [place(key), member]),
     leave: leave.map(([key, member]) => [place(key), member]),

@@ -1,7 +1,8 @@
 /** What travels in the URLs of a call. Sealed, so nobody can read or change it, and only good for one kind of request. */
 
 import { randomBytes } from "node:crypto";
-import type { Action, CallState, PositionFacts } from "@/core";
+import type { Action, AlertRule, CallState, PositionFacts } from "@/core";
+import type { AccountKind } from "../line/lines";
 import type { Voice } from "../phone/voice";
 import type { PhoneDesk } from "../services";
 import type { PracticeStage } from "./practice";
@@ -9,7 +10,9 @@ import type { PracticeStage } from "./practice";
 /** In every ticket of a call. */
 export interface Ticket {
   callId: string;
-  wallet: string;
+  user: string;
+  /** Which of their accounts this call is about. */
+  account: AccountKind;
   /** When the line was connected. If it has been removed or changed since, the call ends. */
   since: number;
   language: Voice["language"];
@@ -22,6 +25,8 @@ export interface Ticket {
 export interface OpeningTicket extends Ticket {
   /** The position a warning is about, or null when the person asked for the call. */
   symbol: string | null;
+  /** The alert that rang, if one did. */
+  because: AlertRule | null;
 }
 
 /** Waiting for an answer to one prompt. */
@@ -39,7 +44,7 @@ export interface ResultTicket extends Ticket {
   action: Action;
   signature: string;
   /** The trader account that the transaction is about. */
-  account: number;
+  subaccount: number;
   /** The position as it was before a cut. */
   before: PositionFacts | null;
 }
@@ -48,7 +53,8 @@ export interface Tickets {
   voice: OpeningTicket;
   turn: TurnTicket;
   result: ResultTicket;
-  status: { callId: string };
+  /** `phoneIndex` is null for calls that don't count towards the free minutes. */
+  status: { callId: string; phoneIndex: string | null };
   code: { setup: string; language: Voice["language"]; offered: boolean };
 }
 

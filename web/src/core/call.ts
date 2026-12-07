@@ -1,27 +1,22 @@
 /** The call, as a pure state machine. Same facts, state and input always give the same answer. */
 
 import { answerQuestion } from "./answers";
+import { afterBuying, answerHowMuch, openAlert, performOrder, proposeOrder, repeatOrder, setAlert } from "./buying";
 import type { CutAmount } from "./hear/amounts";
 import { classify, normalize, spokenKey, type Intent } from "./hear/intent";
 import { marketIn } from "./hear/market";
+import { quoted, readyToStart } from "./speak/orders";
 import * as say from "./speak/sentences";
 import * as trade from "./speak/trading";
+import { held, nextPrompt, reply } from "./turn";
 import { DEFAULT_CALL_LINE_PCT, DEFAULT_HOLD_MINUTES, signedSize } from "./types";
 import type { AccountFacts, Action, ActionProblem, CallState, PositionFacts, Scope, TurnInput, TurnOutput } from "./types";
-
-type Change = Partial<Omit<TurnOutput, "state">> & { state?: Partial<CallState> };
-
-/** Every reply drops a pending trade and resets the silence count, unless it says otherwise. */
-function reply(state: CallState, change: Change): TurnOutput {
-  return { say: "", action: null, needsModel: false, end: false, ...change, state: { ...state, pending: null, misses: 0, ...change.state } };
-}
-
-const held = (facts: Pick<AccountFacts, "positions">, symbol: string | null) => facts.positions.find((position) => position.symbol === symbol) ?? null;
 
 /** Starts a call. `scope` decides whether a ring offers the keys; by default it does, unless the position is still outside `callLinePct`. */
 export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: string, scope: Scope = "danger", callLinePct?: number): TurnOutput {
   const nearest = facts.positions[0]?.symbol ?? null;
   const state: CallState = { mode, focus: focus ?? nearest, pending: null, turns: 0, misses: 0 };
+  if (mode === "ask" && nearest === null && facts.markets) return reply(state, { say: `${say.NAME} ${readyToStart(facts)}` });
   if (mode === "ask") return reply(state, { say: say.askOpening(facts), end: facts.positions.length === 0 });
   state.warning = state.focus ?? undefined;
   const position = held(facts, state.focus);
@@ -39,7 +34,7 @@ function startOver(turn: TurnInput, misses = 0): TurnOutput {
   const { state, facts, scopes } = turn;
   const { warning } = state;
   const { scope, callLinePct } = (warning && scopes?.[warning]) || turn;
-  const opening = warning ? openCall(facts, "ring", warning, scope, callLinePct) : openCall(facts, "ask");
+  const opening = warning ? openCall(facts, "ring", warning, scope, callLinePct) : state.because ? openAlert(facts, state.because, scope !== "none") : openCall(facts, "ask");
   const words = state.practice ? `${say.PRACTICE} ${opening.say}` : opening.say;
   return { ...opening, say: words, state: { ...state, ...opening.state, turns: state.turns, misses } };
 }
@@ -65,6 +60,7 @@ export function afterAction(
   // One silent turn after this ends the call, because the job is done.
   const finish = (text: string, end = false) =>
     reply(state, { say: end ? text : `${text} ${say.ANYTHING_ELSE}`, state: { mode: "ask", misses: 1, warning: undefined }, end });
+  if (action.kind === "add" || action.kind === "alert") return finish(afterBuying(after, action, problem !== undefined));
   if (problem === "stale" && after) return finish(trade.guardActedFirst(held(after, action.kind === "cut" ? action.symbol : state.focus), action.kind));
   // Only promise to leave it alone when the guard is certainly paused.
   if (action.kind === "hold") return finish(problem === "unsure" ? trade.HOLD_UNSURE : problem ? trade.HOLD_FAILED : trade.holding(action.minutes));
@@ -101,13 +97,6 @@ export function quickAnswer(question: string, facts: AccountFacts): { say: strin
 export function menu(state: CallState, facts?: AccountFacts): string {
   if (facts) return ` ${nextPrompt(state, facts)}`;
   return ` ${state.mode === "ring" ? say.CHOICES : say.ANYTHING_ELSE}`;
-}
-
-/** The keys in a ring, an invitation otherwise. `about` is the position the answer was about. */
-function nextPrompt(state: CallState, facts: AccountFacts, about: PositionFacts | null = null): string {
-  const ringing = state.mode === "ring" ? held(facts, state.focus) : null;
-  if (!ringing) return say.ANYTHING_ELSE;
-  return about === ringing ? say.CHOICES : say.choicesFor(ringing);
 }
 
 /** Voicemail, switchboards and call screeners say these too, at any point in a call: "Thank you. Goodbye." */
@@ -168,6 +157,8 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
     case "repeat":
       return propose(turn, pending);
     case "cut":
+    case "order":
+    case "alert":
     case "hold":
       return spoken(turn, text);
     case "goodbye": {
@@ -194,28 +185,43 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
 function repeatsTrade(turn: TurnInput, pending: Action, text: string): boolean {
   const intent = classify(text);
   if (pending.kind === "hold") return intent.kind === "hold" && (intent.minutes === pending.minutes || !/\b(hours?|hrs?|minutes?|mins?)\b/.test(text));
-  if (intent.kind !== "cut") return false;
+  if (pending.kind === "add") return intent.kind === "order" && samePlan(turn, pending, text);
+  if (pending.kind !== "cut" || intent.kind !== "cut") return false;
   const named = marketIn(text, turn.facts);
   const position = named ? named.position : held(turn.facts, pending.symbol);
   return position?.symbol === pending.symbol && plan(position, intent.amount).bps === pending.bps;
 }
 
+/** "Yes, buy it" names nothing new. "Yes, buy 20" does, unless 20 is what we read back. */
+function samePlan(turn: TurnInput, pending: Extract<Action, { kind: "add" }>, text: string): boolean {
+  const intent = classify(text.replace(YES, "").trim());
+  if (intent.kind !== "order" || !intent.amount) return intent.kind === "order" || /\bbuy (it|them|that)\b/.test(text);
+  const again = proposeOrder(turn, intent, marketIn(text, turn.facts), held(turn.facts, pending.symbol)).state.pending;
+  return again?.kind === "add" && again.symbol === pending.symbol && again.side === pending.side && again.size === pending.size;
+}
+
 function spoken(turn: TurnInput, text: string): TurnOutput {
   const { state, facts } = turn;
+  const amount = state.wants && answerHowMuch(turn, text);
+  if (amount) return amount;
   const key = state.mode === "ring" ? spokenKey(text) : null;
   const choice = key && keyAction(state, String(key));
   if (choice) return propose(turn, choice);
   const intent = classify(text);
   const mention = marketIn(text, facts);
   if (mention && !mention.position && !ABOUT_NOBODY.has(intent.kind)) {
+    const quote = facts.markets?.find(({ symbol }) => symbol === mention.symbol);
+    if (quote && intent.kind !== "cut" && intent.kind !== "cutPreview") return reply(state, { say: `${quoted(quote)} ${nextPrompt(state, facts)}` });
     return reply(state, { say: `${say.notHeld(mention.name, facts)} ${nextPrompt(state, facts)}` });
   }
+  if (intent.kind === "order" && facts.markets) return proposeOrder(turn, intent, mention, held(facts, state.focus) ?? facts.positions[0] ?? null);
+  if (intent.kind === "alert") return setAlert(turn, intent, mention, held(facts, state.focus) ?? facts.positions[0] ?? null);
   return respond(turn, intent, mention?.position ?? null, text);
 }
 
 /** Intents that mean the same whichever market is mentioned. */
 const ABOUT_NOBODY = new Set<Intent["kind"]>([
-  "balance", "positions", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "unknown",
+  "balance", "positions", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
 ]);
 
 function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, text = ""): TurnOutput {
@@ -224,7 +230,8 @@ function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, t
   // A ring stays about the position it rang for, so the keys can't slide onto another market.
   const state = turn.state.mode === "ask" && named ? { ...turn.state, focus: named.symbol } : turn.state;
   const tell = (sentence: string) => reply(state, { say: `${sentence} ${nextPrompt(state, facts, position)}` });
-  const answer = answerQuestion(intent, { facts, scope, position, named: named !== null });
+  // Opening and adding only work where the account has markets to buy, which was handled before.
+  const answer = answerQuestion(intent.kind === "order" ? { kind: "cantDo" } : intent, { facts, scope, position, named: named !== null });
   if (answer) return tell(answer);
   // While we wait to be put through, this is either the machine again or someone who hasn't heard what it's about.
   if (state.screened && state.misses < 0 && (intent.kind === "unknown" || intent.kind === "thanks")) return startOver(turn, state.misses);
@@ -281,8 +288,9 @@ function leaveIt(turn: TurnInput, position: PositionFacts, leaving: boolean): Tu
 
 /** Reads a spoken trade or hold back and waits for a clear yes. A machine can say "please hold", but it won't say yes. */
 function propose(turn: TurnInput, action: Action, first = ""): TurnOutput {
+  if (action.kind === "add") return repeatOrder(turn, action, first);
   const ask = (question: string, pending: Action) => reply(turn.state, { say: `${first} ${question}`.trim(), state: { pending } });
-  if (action.kind === "hold") return ask(trade.readBackHold(action.minutes), action);
+  if (action.kind !== "cut") return action.kind === "hold" ? ask(trade.readBackHold(action.minutes), action) : reply(turn.state, { say: "Okay.", action });
   const position = held(turn.facts, action.symbol);
   const refusal = position ? refuse(turn, position) : alreadyClosed(turn);
   if (refusal || !position) return refusal ?? alreadyClosed(turn);
@@ -290,7 +298,8 @@ function propose(turn: TurnInput, action: Action, first = ""): TurnOutput {
 }
 
 function perform(turn: TurnInput, action: Action): TurnOutput {
-  if (action.kind === "hold") return reply(turn.state, { say: trade.doing(action, null), action });
+  if (action.kind === "add") return performOrder(turn, action);
+  if (action.kind !== "cut") return reply(turn.state, { say: trade.doing(action, null), action });
   const position = held(turn.facts, action.symbol);
   if (!position) return alreadyClosed(turn);
   const now = signedSize(position);

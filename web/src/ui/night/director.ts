@@ -28,7 +28,7 @@ export const IDLE: Screen = { phase: "idle", call: null, choice: null, answered:
 
 function choiceOf(action: Action | null): Choice {
   if (!action) return "missed";
-  if (action.kind === "hold") return "hold";
+  if (action.kind !== "cut") return "hold";
   return action.bps === 10_000 ? "close" : "half";
 }
 
@@ -126,7 +126,7 @@ export class NightDirector {
       facts: () => this.facts,
       scope: "danger",
       actLinePct: ACCOUNT.actLineBps / 100,
-      act: (action) => this.act(action, signal),
+      act: async (action) => ({ after: await this.act(action, signal) }),
       think: askAboutPractice,
       refuse: notRecorded,
     });

@@ -36,7 +36,7 @@ export function memoryStore(now: () => number = Date.now): Store {
     async commit({ expect, set = [], remove = [], join = [], leave = [] }: Change) {
       const same = ([key, value]: readonly [string, unknown]) => (read(key)?.json ?? null) === (value === null ? null : JSON.stringify(value));
       if (!expect.every(same)) return false;
-      for (const [key, value] of set) values.set(key, { json: JSON.stringify(value), expiresAt: Infinity });
+      for (const [key, value, ttl] of set) values.set(key, { json: JSON.stringify(value), expiresAt: ttl ? now() + ttl * 1000 : Infinity });
       for (const key of remove) values.delete(key);
       for (const [key, member] of join) sets.set(key, (sets.get(key) ?? new Set()).add(member));
       for (const [key, member] of leave) sets.get(key)?.delete(member);

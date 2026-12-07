@@ -1,0 +1,328 @@
+.desk {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(48px, 6vw, 80px) clamp(32px, 6vw, 96px);
+  max-width: 1440px;
+  padding: clamp(40px, 5vw, 64px) var(--margin) 96px;
+}
+
+.desk > section {
+  min-width: 0;
+}
+
+.desk h2 {
+  margin-bottom: 18px;
+  font-size: var(--size-title);
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+}
+
+.desk.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Amber is the colour of a call. */
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px clamp(32px, 6vw, 96px);
+  padding: clamp(48px, 6vw, 88px) var(--margin);
+  background: var(--window);
+}
+
+.band h2 {
+  max-width: 12ch;
+  font-size: clamp(2.125rem, 1.4rem + 2.6vw, 3.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.022em;
+}
+
+.band > div {
+  max-width: 620px;
+  font-size: var(--size-lead);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.prose,
+.empty {
+  max-width: 62ch;
+}
+
+.empty {
+  color: var(--ink-soft);
+}
+
+.main,
+.start,
+.outline,
+.delete {
+  padding: 13px 22px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+}
+
+.main:hover:enabled {
+  background: #26367a;
+}
+
+.main:disabled,
+.start:disabled,
+.outline:disabled,
+.delete:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.delete {
+  background: var(--danger);
+}
+
+/* Trading */
+
+.trade {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+  max-width: 440px;
+}
+
+.trade > label,
+.alert label {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  font-weight: 560;
+}
+
+.trade select,
+.trade input:not([type="radio"], [type="range"]),
+.alert select,
+.alert input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.trade input[type="range"] {
+  height: 26px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sides legend {
+  margin-bottom: 7px;
+  padding: 0;
+  font-weight: 560;
+}
+
+.sides input {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0 8px 0 0;
+  accent-color: var(--ink);
+  vertical-align: -0.15em;
+}
+
+.preview {
+  min-height: 1.5em;
+  color: var(--ink-soft);
+}
+
+.rowActions button,
+.alerts button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.rowActions button + button {
+  margin-left: 18px;
+}
+
+/* Alerts and history */
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: end;
+}
+
+.alert label {
+  flex: 3 1 200px;
+}
+
+.alert label + label {
+  flex: 1 1 110px;
+}
+
+.alerts li,
+.trades li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding: 11px 0;
+  border-top: 1px solid #b8cbe0;
+}
+
+.alerts {
+  margin-top: 18px;
+}
+
+.trades b {
+  font-weight: 400;
+}
+
+.trades li[data-by="call"] b {
+  padding: 1px 7px 2px;
+  border-radius: 4px;
+  background: var(--window);
+  font-weight: 560;
+}
+
+.trades li[data-by="liquidation"] b {
+  padding: 1px 7px 2px;
+  border-radius: 4px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 560;
+}
+
+.trades time {
+  color: var(--ink-soft);
+}
+
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+}
+
+.credit meter {
+  width: 180px;
+  height: 18px;
+}
+
+/* Ways in */
+
+/* The dots stay out of the words' way. */
+.door canvas {
+  mask-image: linear-gradient(90deg, transparent 8%, #000 62%);
+}
+
+.door {
+  position: relative;
+  display: grid;
+  align-items: start;
+  overflow: hidden;
+}
+
+.waiting {
+  padding: 40px var(--margin);
+}
+
+.offer {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  max-width: 660px;
+  padding: clamp(20px, 6svh, 72px) var(--margin) 56px;
+  color: #dfe6ff;
+  font-size: var(--size-lead);
+}
+
+.offer h1 {
+  color: #fff;
+  font-size: clamp(2.5rem, 1.5rem + 3.6vw, 4.75rem);
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+.start {
+  padding: 17px 30px 18px;
+  background: #fff;
+  color: var(--ink);
+  font-size: var(--size-lead);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.ways > p {
+  flex-basis: 100%;
+  font-size: var(--size-body);
+}
+
+.ways > p:empty {
+  display: none;
+}
+
+.outline {
+  border: 2px solid #7d8be0;
+  background: rgb(5 10 34 / 0.6);
+}
+
+.outline:hover:enabled {
+  border-color: #fff;
+}
+
+.google {
+  min-height: 44px;
+  color-scheme: light;
+}
+
+@media (max-width: 1179px) {
+  .desk {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899px) {
+  .desk,
+  .desk.pair,
+  .band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .door {
+    padding-bottom: 260px;
+  }
+
+  .door canvas {
+    height: 280px;
+    mask-image: none;
+  }
+}

@@ -28,7 +28,7 @@ async function tell(services: Services, { ticket, desk, deadline }: Webhook<"res
   const problem = outcome ? problemOf(outcome) : "unsure";
   // Anything else stays "unsure", so the watcher looks again.
   if (ticket.action.kind === "cut" && (!problem || CERTAIN.has(problem))) {
-    await reportOutcome(store, ticket.callId, ticket.account, { cut: problem ? null : "done" });
+    await reportOutcome(store, ticket.callId, ticket.subaccount, { cut: problem ? null : "done" });
   }
   const scene = await fresh(services, ticket, problem, deadline);
   const before = { positions: ticket.before ? [ticket.before] : [] };

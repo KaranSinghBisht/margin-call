@@ -16,6 +16,8 @@ export interface Market {
   baseLotsDecimals: number;
   orderbook: string;
   splines: string;
+  /** Null when it can't be traded in cross margin right now. */
+  rules: { maxLeverage: number; maintenance: number; fee: number } | null;
 }
 
 /** Where a position lives on-chain. */

@@ -14,7 +14,7 @@ export interface WhatIf {
   distancePct: number | null;
 }
 
-const direction = (position: PositionFacts) => (position.side === "long" ? 1 : -1);
+const direction = (position: Pick<PositionFacts, "side">) => (position.side === "long" ? 1 : -1);
 
 /** Percent from a price to liquidation. 0 when the price is at or past it, null when it can't be reached. */
 export function distanceAt(position: PositionFacts, price: number): number | null {
@@ -37,7 +37,7 @@ export function whatIf(position: PositionFacts, price: number): WhatIf {
 }
 
 /** Turns "60", "down 10 percent" or "10 percent against me" into a price for this market. */
-export function resolveTarget(position: PositionFacts, target: PriceTarget): number {
+export function resolveTarget(position: Pick<PositionFacts, "side" | "markPrice">, target: PriceTarget): number {
   const mark = position.markPrice;
   switch (target.by) {
     case "percent":

@@ -18,7 +18,7 @@ export function practiceFacts(stage: PracticeStage): AccountFacts {
 
 /** Where an action leads, or what to say when the recording doesn't have it. */
 export function practiceStep(stage: PracticeStage, action: Action): { stage: PracticeStage } | { refusal: string } {
-  if (action.kind === "hold") return { stage };
+  if (action.kind !== "cut") return { stage };
   const refusal = stage === "ringing" ? notRecorded(action) : ONE_TRADE;
   return refusal ? { refusal } : { stage: action.bps === 10_000 ? "close" : "half" };
 }

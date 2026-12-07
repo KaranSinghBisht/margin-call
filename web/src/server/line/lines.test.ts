@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Change, Store } from "../storage/store";
 import { testServices, WALLET } from "../testServices";
-import { allWallets, changeSettings, connectLine, getLine, removeLine, walletOfPhone } from "./lines";
+import { allUsers, changeSettings, connectLine, getLine, removeLine, userOfPhone } from "./lines";
 
 const OTHER = "11111111111111111111111111111112";
 const SECOND_PHONE = "+14155550100";
@@ -36,7 +36,7 @@ describe("two changes at the same time", () => {
     const { services, connect } = testServices();
     const { since } = await connect();
     const busy = interrupted(services.store, () => changeSettings(services.store, WALLET, since, { callLinePct: 8 }));
-    expect((await changeSettings(busy, WALLET, since, { paused: true }))?.settings).toEqual({ callLinePct: 8, paused: true });
+    expect((await changeSettings(busy, WALLET, since, { paused: true }))?.settings).toEqual({ account: "phoenix", callLinePct: 8, paused: true });
   });
 
   it("don't remove a phone that was connected after the click", async () => {
@@ -45,16 +45,16 @@ describe("two changes at the same time", () => {
     advance(1_000);
     await removeLine(interrupted(services.store, () => connect({}, WALLET, SECOND_PHONE)), WALLET, old.since);
     expect((await getLine(services.store, WALLET))?.phoneIndex).toBe(services.desk.vault.index(SECOND_PHONE));
-    expect(await walletOfPhone(services.store, old.phoneIndex)).toBeNull();
+    expect(await userOfPhone(services.store, old.phoneIndex)).toBeNull();
   });
 
   it("leave one wallet with the phone when two connect it", async () => {
     const { services, connect } = testServices();
     const line = await connect();
     await connectLine(interrupted(services.store, () => connect({}, OTHER)), WALLET, line);
-    expect(await walletOfPhone(services.store, line.phoneIndex)).toBe(WALLET);
+    expect(await userOfPhone(services.store, line.phoneIndex)).toBe(WALLET);
     expect(await getLine(services.store, OTHER)).toBeNull();
-    expect(await allWallets(services.store)).toEqual([WALLET]);
+    expect(await allUsers(services.store)).toEqual([WALLET]);
   });
 });
 
@@ -62,5 +62,5 @@ it("forgets everything about a removed phone", async () => {
   const { services, connect } = testServices();
   const line = await connect();
   await removeLine(services.store, WALLET, line.since);
-  expect([await getLine(services.store, WALLET), await walletOfPhone(services.store, line.phoneIndex), await allWallets(services.store)]).toEqual([null, null, []]);
+  expect([await getLine(services.store, WALLET), await userOfPhone(services.store, line.phoneIndex), await allUsers(services.store)]).toEqual([null, null, []]);
 });

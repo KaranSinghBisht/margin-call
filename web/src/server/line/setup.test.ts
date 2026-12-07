@@ -5,8 +5,9 @@ import { connectMessage } from "@/core";
 import { HttpError } from "../http/http";
 import { person, PHONE, SITE, testServices, WALLET, webhook } from "../testServices";
 import { changeSettings, getLine, removeLine } from "./lines";
-import { ringMe, saveSettings, showLine } from "./manage";
-import { sessionCookie } from "./session";
+import { showDesk } from "../app/desk";
+import { sessionCookie } from "../user/session";
+import { ringMe, saveSettings } from "./manage";
 import { confirmSetup, readOutCode, startSetup } from "./setup";
 
 const HOST = new URL(SITE).host;
@@ -49,8 +50,8 @@ describe("connecting a phone", () => {
     const done = await confirmSetup(post({ setup, code }), services);
     const cookie = done.headers.get("set-cookie")!;
     expect(cookie).toMatch(/HttpOnly; SameSite=Strict; Secure$/);
-    const seen = await (await showLine(new Request(SITE, { headers: { cookie: cookie.split(";")[0] } }), services)).text();
-    expect(JSON.parse(seen)).toMatchObject({ ready: true, line: { settings: { callLinePct: 5, paused: false } } });
+    const seen = await (await showDesk(new Request(SITE, { headers: { cookie: cookie.split(";")[0] } }), services)).text();
+    expect(JSON.parse(seen)).toMatchObject({ kind: "wallet", line: { phone: "+91 •••• 3210", settings: { account: "play", callLinePct: 5, paused: false }, credit: { left: 1200, of: 1200 } } });
     expect(seen).not.toContain(PHONE.slice(3, 9));
   });
 
@@ -97,8 +98,8 @@ describe("connecting a phone", () => {
     const answers = [];
     for (let ask = 0; ask < 20; ask++) {
       const { wallet } = newWallet();
-      const line = await connect({}, wallet);
-      const cookie = sessionCookie(services, services.desk, wallet, line)["set-cookie"].split(";")[0];
+      await connect({}, wallet);
+      const cookie = sessionCookie(services, wallet)["set-cookie"].split(";")[0];
       answers.push(await refusal(ringMe(post({ practice: true }, { cookie }), services)));
       advance(60_000);
     }
@@ -112,6 +113,25 @@ describe("connecting a phone", () => {
     await removeLine(services.store, WALLET, line.since);
     expect(await changeSettings(services.store, WALLET, line.since, { paused: true })).toBeNull();
     expect(await getLine(services.store, WALLET)).toBeNull();
+  });
+
+  it("takes a Google sign-in instead, if it was just now", async () => {
+    const { services, advance, dialled } = testServices();
+    const cookieOf = (user: string) => sessionCookie(services, user)["set-cookie"].split(";")[0];
+    const cookie = cookieOf("g:someone");
+    expect(await refusal(startSetup(post({ phone: PHONE }), services))).toBe("signed-out");
+    for (const user of ["guest:someone", WALLET]) expect(await refusal(startSetup(post({ phone: PHONE }, { cookie: cookieOf(user) }), services))).toBe("not-signed-in");
+    expect(await refusal(startSetup(post({ phone: PHONE }, { cookie }), services))).toBe("accepted");
+    expect(dialled).toHaveLength(1);
+    advance(11 * 60_000);
+    expect(await refusal(startSetup(post({ phone: PHONE }, { cookie }), services))).toBe("sign-in-again");
+  });
+
+  it("only watches a Phoenix account for someone who signed in with a wallet", async () => {
+    const { services, connect } = testServices();
+    await connect({ account: "play" }, "g:someone");
+    const cookie = sessionCookie(services, "g:someone")["set-cookie"].split(";")[0];
+    expect(await refusal(saveSettings(post({ account: "phoenix" }, { cookie }), services))).toBe("no-account");
   });
 
   it("needs the cookie to change anything", async () => {

@@ -39,7 +39,7 @@ export class ApiProblem extends Error {
   }
 }
 
-async function ask<T>(path: string, body?: object): Promise<T> {
+export async function ask<T>(path: string, body?: object): Promise<T> {
   const options = body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {};
   const response = await fetch(path, { cache: "no-store", ...options }).catch(() => null);
   const reply = (await response?.json().catch(() => null)) as (T & { error?: string; triesLeft?: number }) | null;
@@ -47,7 +47,6 @@ async function ask<T>(path: string, body?: object): Promise<T> {
   return reply;
 }
 
-export const readLine = () => ask<{ ready: boolean; line: LineView | null }>("/api/line");
 export const confirmCode = (setup: string, code: string) => ask<{ line: LineView }>("/api/line/confirm", { setup, code });
 export const saveSettings = (change: Partial<LineSettings>) => ask<{ line: LineView }>("/api/line/settings", change);
 export const removePhone = () => ask<{ line: null }>("/api/line/remove", {});
@@ -55,19 +54,22 @@ export const ringMe = (practice: boolean) => ask<{ phone: string }>("/api/line/r
 
 const now = () => ({ host: window.location.host, signedAt: new Date().toISOString() });
 
-/** `phone` must be in international format already. Our server checks the signature, then rings with a code. */
-export async function sendCode(wallet: Wallet, phone: string): Promise<CodeSent> {
-  const account = await connect(wallet);
+/** For someone who has just signed in with Google. `phone` must be in international format already. */
+export const sendCodeTo = (phone: string) => ask<CodeSent>("/api/line/start", { phone });
+
+/** The same, for a wallet: our server checks its signature, then rings with a code. */
+export async function sendCode(wallet: Wallet, address: string, phone: string): Promise<CodeSent> {
+  const account = await connect(wallet, address);
   const { host, signedAt } = now();
   const signature = await signText(wallet, account, connectMessage({ host, wallet: account.address, phone, signedAt }));
   return ask("/api/line/start", { wallet: account.address, phone, signedAt, signature });
 }
 
-export async function signIn(wallet: Wallet): Promise<{ line: LineView }> {
+export async function signIn(wallet: Wallet): Promise<void> {
   const account = await connect(wallet);
   const { host, signedAt } = now();
   const signature = await signText(wallet, account, signInMessage({ host, wallet: account.address, signedAt }));
-  return ask("/api/line/session", { wallet: account.address, signedAt, signature });
+  await ask("/api/session/wallet", { wallet: account.address, signedAt, signature });
 }
 
 export const readGuards = (wallet: string) => ask<{ accounts: GuardedAccount[] }>(`/api/guard?wallet=${encodeURIComponent(wallet)}`);

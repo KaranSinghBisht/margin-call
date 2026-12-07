@@ -1,18 +1,21 @@
 /** One look at every connected line: ring, ring again, or let the backstop act. Meant to run every 15 seconds or so. */
 
-import { joinCall, noCallsLeft, notPlaced, stepWatch, type WatchInput, type WatchState } from "@/core";
+import { PLAY_ACT_LINE_PCT, joinCall, noCallsLeft, notPlaced, stepWatch, type WatchInput, type WatchState } from "@/core";
 import type { Guard } from "@/core/guard";
+import { markRung, nextAlert } from "../alerts";
 import { neverRang, takeWarning } from "../call/budget";
+import { secondsLeft } from "../call/credits";
 import { dangersIn, distancesIn, guardOf, look, PATIENT, type Look } from "../call/look";
 import { ring } from "../call/place";
 import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
-import { allWallets, getLine, type Line } from "../line/lines";
+import { allUsers, getLine, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
 import { CallRefused } from "../phone/twilio";
 import type { Services } from "../services";
-import { readWatch, saveWatch, takeNote } from "./memory";
+import { actOnPlay } from "../play/play";
+import { noteCall, notePass, readWatch, saveWatch, takeNote } from "./memory";
 
 export interface PassSummary {
   lines: number;
@@ -32,15 +35,15 @@ const COOLDOWN_SLOTS = BigInt(25);
 const CONFIRM_MS = 8_000;
 
 /** In a new order each time, so that a pass which runs out of time doesn't always skip the same lines. */
-const shuffled = (wallets: string[]) => wallets.map((wallet) => ({ wallet, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ wallet }) => wallet);
+const shuffled = (users: string[]) => users.map((user) => ({ user, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ user }) => user);
 
 export async function watchPass(services: Services): Promise<PassSummary> {
-  const wallets = shuffled(await allWallets(services.store));
-  const summary: PassSummary = { lines: wallets.length, rang: 0, backstops: 0, failed: 0 };
+  const users = shuffled(await allUsers(services.store));
+  const summary: PassSummary = { lines: users.length, rang: 0, backstops: 0, failed: 0 };
   const work = async () => {
-    for (let wallet = wallets.pop(); wallet; wallet = wallets.pop()) {
+    for (let user = users.pop(); user; user = users.pop()) {
       try {
-        const did = await watchLine(services, wallet);
+        const did = await watchLine(services, user);
         if (did) summary[did]++;
       } catch (error) {
         summary.failed++;
@@ -49,80 +52,99 @@ export async function watchPass(services: Services): Promise<PassSummary> {
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
+  await notePass(services.store, services.now());
   return summary;
 }
 
-async function watchLine(services: Services, wallet: string): Promise<Did> {
+/** One look at one person's line. Does nothing if another pass is on it already. */
+export async function watchLine(services: Services, user: string): Promise<Did> {
   const { store } = services;
-  const lock = `watching:${wallet}`;
+  const lock = `watching:${user}`;
   const mine = newId();
   if (!(await store.set(lock, mine, { onlyIfNew: true, ttlSeconds: LOCK_SECONDS }))) return null;
   try {
-    const line = await getLine(store, wallet);
-    return line ? await step(services, wallet, line) : null;
+    const line = await getLine(store, user);
+    return line ? await step(services, user, line) : null;
   } finally {
     // If this pass took too long, the lock may belong to the next one by now.
     await store.commit({ expect: [[lock, mine]], remove: [lock] });
   }
 }
 
-async function step(services: Services, wallet: string, line: Line): Promise<Did> {
+async function step(services: Services, user: string, line: Line): Promise<Did> {
   const { store } = services;
-  const seen = await lookAt(services, wallet);
-  const state = await stateOf(services, wallet);
+  const { account } = line.settings;
+  const seen = await lookAt(services, user, account);
+  const state = await stateOf(services, user);
   const input = { ...(await readings(services, line, seen, state)), state, backstop: seen && dueBackstop(seen) };
   let next = stepWatch(input);
   if (next.decision.kind === "backstop" && seen) {
-    if (await backstop(services, seen, next.decision.symbol)) {
-      await saveWatch(store, wallet, next.state);
+    if (await backstop(services, user, seen, next.decision.symbol)) {
+      await saveWatch(store, user, next.state);
       return "backstops";
     }
     // Nothing was cut, so the person may be the only one who can act. Whatever stopped it may also have ended the danger: look again.
-    const now = await lookAt(services, wallet).catch((error: unknown) => {
+    const now = await lookAt(services, user, account).catch((error: unknown) => {
       reportError("looking again after a refused backstop", error);
       return seen;
     });
     next = stepWatch({ ...(await readings(services, line, now, state)), state, backstop: null });
   }
   if (next.decision.kind !== "ring" || next.state.phase !== "ringing") {
-    await saveWatch(store, wallet, next.state);
-    return null;
+    await saveWatch(store, user, next.state);
+    return next.state.phase !== "ringing" && seen && (await ringAlert(services, user, line, seen)) ? "rang" : null;
   }
-  await warn(services, wallet, line, next.state, next.decision.urgent);
+  await warn(services, user, line, next.state, next.decision.urgent);
   return "rang";
 }
 
-async function warn(services: Services, wallet: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>, urgent: boolean): Promise<void> {
+async function warn(services: Services, user: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>, urgent: boolean): Promise<void> {
   const { store, now } = services;
-  const taken = await takeWarning(store, line, urgent);
+  const taken = (await mayRing(services, line)) ? await takeWarning(store, line, urgent) : null;
   if (!taken) {
-    await saveWatch(store, wallet, noCallsLeft(state, now()));
-    throw new KnownError("this phone has had all its warning calls for today");
+    await saveWatch(store, user, noCallsLeft(state, now()));
+    throw new KnownError("this phone has no calls left for now");
   }
   const callId = newId();
   // Saved before dialling: if this process dies now, the worst case is one call that counts as missed.
-  await saveWatch(store, wallet, { ...state, callId });
+  await saveWatch(store, user, { ...state, callId });
   try {
-    await ring(services, wallet, line, { callId, symbol: state.symbol, practice: null });
+    await ring(services, user, line, { callId, symbol: state.symbol, practice: null });
   } catch (error) {
     if (error instanceof CallRefused) {
-      await saveWatch(store, wallet, notPlaced(state, now()));
+      await saveWatch(store, user, notPlaced(state, now()));
       await neverRang(store, line, taken);
     }
     throw error;
   }
 }
 
+/** Free minutes run out for play money. A warning about real money always goes through, up to the daily limit. */
+const mayRing = async ({ store }: Services, line: Line) => line.settings.account === "phoenix" || (await secondsLeft(store, line)) > 0;
+
+/** Rings about an alert that has come true. */
+async function ringAlert(services: Services, user: string, line: Line, seen: Look): Promise<boolean> {
+  const { store, now } = services;
+  const { account, paused } = line.settings;
+  const alert = paused ? null : await nextAlert(store, user, account, seen.facts, now());
+  if (!alert || !(await mayRing(services, line)) || !(await takeWarning(store, line, false))) return false;
+  const callId = newId();
+  if (!(await markRung(store, user, alert, callId, now()))) return false;
+  await noteCall(store, user, { callId, placedAt: now(), symbol: "", chat: true });
+  await ring(services, user, line, { callId, symbol: null, practice: null, because: alert.rule });
+  return true;
+}
+
 /** Phoenix alone is enough to see the danger and ring. */
-const lookAt = (services: Services, wallet: string) =>
-  look(services, wallet, PATIENT, (error) => {
+const lookAt = (services: Services, user: string, account: Line["settings"]["account"]) =>
+  look(services, { user, account }, PATIENT, (error) => {
     reportError("reading a guard", error);
     return null;
   });
 
-async function stateOf({ store }: Services, wallet: string): Promise<WatchState> {
-  const note = await takeNote(store, wallet);
-  const saved = await readWatch(store, wallet);
+async function stateOf({ store }: Services, user: string): Promise<WatchState> {
+  const note = await takeNote(store, user);
+  const saved = await readWatch(store, user);
   return note ? joinCall(saved, note) : saved;
 }
 
@@ -138,6 +160,7 @@ async function readings({ store, now }: Services, line: Line, seen: Look | null,
 
 /** The nearest position whose guard would let the backstop cut it now. The guard checks all of this again on-chain. */
 export function dueBackstop(seen: Look): WatchInput["backstop"] {
+  if (seen.play) return duePlayBackstop(seen, seen.play.holdUntil);
   const slot = seen.reading?.slot ?? BigInt(0);
   const ready = ({ backstopCutBps, actLineBps, holdUntilSlot, lastActionSlot }: Guard, distancePct: number) =>
     backstopCutBps > 0 && distancePct * 100 <= actLineBps && slot > holdUntilSlot && slot - lastActionSlot >= COOLDOWN_SLOTS;
@@ -148,9 +171,16 @@ export function dueBackstop(seen: Look): WatchInput["backstop"] {
   return null;
 }
 
+function duePlayBackstop({ facts }: Look, holdUntil: number): WatchInput["backstop"] {
+  const [nearest] = facts.positions;
+  const due = nearest && nearest.distancePct !== null && nearest.distancePct <= PLAY_ACT_LINE_PCT && facts.asOf >= holdUntil;
+  return due ? { symbol: nearest.symbol, account: 0 } : null;
+}
+
 /** True only once the network says that it cut the position. A transaction that was merely sent can still be dropped. */
-async function backstop(services: Services, seen: Look, symbol: string): Promise<boolean> {
+async function backstop(services: Services, user: string, seen: Look, symbol: string): Promise<boolean> {
   const { guard, phoenix, now } = services;
+  if (seen.play) return !(await actOnPlay(services, user, { kind: "cut", symbol, bps: 5_000 }, "guard")).problem;
   const guarded = guardOf(seen, symbol);
   if (!guard || !guarded) return false;
   try {

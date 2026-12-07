@@ -4,7 +4,7 @@ import { ownTicker } from "../names";
 import type { AccountFacts, PositionFacts } from "../types";
 
 /** Other names people say for popular markets. Held positions also match their own symbol and spoken name. */
-const ALIASES = new Map<string, string[]>([
+export const ALIASES: ReadonlyMap<string, string[]> = new Map<string, string[]>([
   ["SOL", ["sol", "solana", "soul"]],
   ["BTC", ["btc", "bitcoin", "bit coin"]],
   ["ETH", ["eth", "ethereum", "ether"]],
@@ -50,6 +50,8 @@ export interface MarketMention {
   position: PositionFacts | null;
   /** The market's name, for "you don't have a ... position". */
   name: string;
+  /** Its ticker on Phoenix. */
+  symbol: string;
 }
 
 /** The market named in the text, held or not. */
@@ -58,9 +60,9 @@ export function marketIn(text: string, facts: AccountFacts): MarketMention | nul
     .map((position) => ({ position, length: longest(namesFor(position).filter((name) => mentions(text, name))) }))
     .filter(({ length }) => length > 0)
     .sort((a, b) => b.length - a.length)[0];
-  if (held) return { position: held.position, name: held.position.spoken };
-  for (const names of ALIASES.values()) {
-    if (names.some((name) => mentions(text, name))) return { position: null, name: names[0].toUpperCase() };
+  if (held) return { position: held.position, name: held.position.spoken, symbol: held.position.symbol };
+  for (const [symbol, names] of ALIASES) {
+    if (names.some((name) => mentions(text, name))) return { position: null, name: names[0].toUpperCase(), symbol };
   }
   return null;
 }

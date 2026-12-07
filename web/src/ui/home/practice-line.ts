@@ -1,5 +1,5 @@
 import type { AccountFacts, Action } from "@/core";
-import { Conversation } from "../call/conversation";
+import { type Acted, Conversation } from "../call/conversation";
 import type { PhoneAudio } from "../call/phone-audio";
 import { askAboutPractice } from "../call/think";
 import { NIGHT_END } from "../night/night-data";
@@ -9,12 +9,12 @@ import { askedCut, factsAt, notRecorded, ONE_TRADE } from "../night/replay";
 export function callPracticeLine(audio: PhoneAudio): Conversation {
   let facts: AccountFacts = factsAt("half", NIGHT_END);
   let traded = false;
-  const act = async (action: Action): Promise<AccountFacts | null> => {
+  const act = async (action: Action): Promise<Acted> => {
     const result = action.kind === "cut" ? askedCut(action.bps) : null;
-    if (!result) return facts;
+    if (!result) return { after: facts };
     traded = true;
     facts = factsAt("half", NIGHT_END, result.event.mark, result.after);
-    return facts;
+    return { after: facts };
   };
   const call = new Conversation(audio, {
     facts: () => facts,

@@ -26,18 +26,18 @@ export const outOfHops = ({ hop }: Pick<Ticket, "hop">) => hop > LAST_QUESTION_H
 /** Leaves time for whatever follows the reading, and never more than what's left. */
 const hurry = (leftMs: number): Pace => ({ phoenixMs: Math.round(Math.min(1_800, leftMs * 0.6)), guardMs: Math.round(Math.min(1_000, leftMs * 0.4)) });
 
-/** Null when the wallet has no Phoenix account. Throws when it can't be read in time. */
-export async function see(services: Services, ticket: Pick<Ticket, "wallet" | "practice">, deadline: number): Promise<Scene | null> {
+/** Null when they have no Phoenix account. Throws when it can't be read in time. */
+export async function see(services: Services, ticket: Pick<Ticket, "user" | "account" | "practice">, deadline: number): Promise<Scene | null> {
   if (ticket.practice) return { facts: practiceFacts(ticket.practice), scopes: { SOL: PRACTICE_SCOPE }, counts: {}, live: null };
-  const live = await look(services, ticket.wallet, hurry(Math.max(100, deadline - services.now())));
+  const live = await look(services, ticket, hurry(Math.max(100, deadline - services.now())));
   return live && { facts: live.facts, scopes: scopesOf(live), counts: countsOf(live), live };
 }
 
 /** Speaks, then waits for an answer, or hangs up when the call is over. */
 export function reply(desk: PhoneDesk, now: number, ticket: Ticket, output: TurnOutput, counts: Scene["counts"]): string {
-  const { callId, wallet, since, language, hop, practice } = ticket;
+  const { callId, user, account, since, language, hop, practice } = ticket;
   const { say, state, end } = outOfHops(ticket) ? outOfTime(output) : output;
   const voice = voiceIn(language, desk.voice);
   if (end) return sayAndHangUp(say, voice);
-  return listen(say, voice, link(desk, "turn", { callId, wallet, since, language, practice, hop: hop + 1, nonce: newId(), state, counts }, now), state.misses < 0);
+  return listen(say, voice, link(desk, "turn", { callId, user, account, since, language, practice, hop: hop + 1, nonce: newId(), state, counts }, now), state.misses < 0);
 }

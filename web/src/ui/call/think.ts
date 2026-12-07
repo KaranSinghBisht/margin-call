@@ -24,3 +24,8 @@ export function askAboutPractice(question: string, facts: AccountFacts): Promise
 export function askAboutWallet(question: string, facts: AccountFacts): Promise<string | null> {
   return ask({ question, wallet: facts.wallet });
 }
+
+/** A free-form question about the visitor's own play account. The server knows who they are. */
+export function askAboutPlay(question: string): Promise<string | null> {
+  return ask({ question, play: true });
+}

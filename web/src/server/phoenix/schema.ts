@@ -64,8 +64,15 @@ export const marketList = z.array(
     splinePubkey: z.string(),
     baseLotsDecimals: z.number().int(),
     metadata: z.object({ name: z.string().nullish(), assetClass: z.string().nullish() }).nullish(),
+    marketStatus: z.string().nullish(),
+    isolatedOnly: z.boolean().nullish(),
+    takerFee: z.number().nullish(),
+    leverageTiers: z.array(z.object({ maxLeverage: z.number() })).nullish(),
+    riskFactors: z.object({ maintenanceBps: z.number() }).nullish(),
   }),
 );
+
+export const latestStats = z.object({ markets: z.array(z.object({ symbol: z.string(), mark_price: z.number() })) });
 
 export const exchangeKeys = z.object({
   perpAssetMap: z.string(),

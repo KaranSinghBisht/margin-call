@@ -2,7 +2,7 @@
 
 import { address } from "@solana/kit";
 import { vi } from "vitest";
-import { signedSize, type AccountFacts, type PositionFacts } from "@/core";
+import { signedSize, type AccountFacts, type PositionFacts, type Quote } from "@/core";
 import type { Guard, MarketAccounts } from "@/core/guard";
 import { account, solLong } from "@/core/testFacts";
 import { pickedUp } from "./call/open";
@@ -10,7 +10,7 @@ import { settled } from "./call/result";
 import { callStatus } from "./call/status";
 import { answered } from "./call/turn";
 import { phoneVault } from "./crypto/phones";
-import { sealer } from "./crypto/seal";
+import { deriveKey, sealer } from "./crypto/seal";
 import type { GuardClient, GuardStatus, SendResult } from "./guard/chain";
 import type { ChainOutcome } from "./guard/outcome";
 import { connectLine, DEFAULT_SETTINGS, type LineSettings } from "./line/lines";
@@ -33,9 +33,13 @@ export const GUARD: Guard = {
   anytime: false, actions: 4n, lastActionSlot: 100n, holdUntilSlot: 0n,
 };
 
+export const SOL: Quote = { symbol: "SOL", spoken: "SOL", assetId: 0, price: 60, maxLeverage: 25, maintenance: 0.02, fee: 0.00035, decimals: 2 };
+export const BTC: Quote = { symbol: "BTC", spoken: "bitcoin", assetId: 1, price: 90_000, maxLeverage: 40, maintenance: 0.0125, fee: 0.00035, decimals: 4 };
+
 /** What the outside world looks like. Tests change it as they go. */
 export interface World {
   positions: PositionFacts[] | null;
+  quotes: Quote[];
   guard: Guard | null;
   slot: bigint;
   /** What the guard says to the next transaction. */
@@ -85,7 +89,7 @@ function fakeGuard(world: World) {
 
 export function testServices(change: Partial<World> = {}) {
   let time = START;
-  const world: World = { positions: [solLong], guard: GUARD, slot: 1000n, send: () => ({ sent: true, signature: "signature" }), outcome: { kind: "done" }, phoenixDown: false, rpcDown: false, onSent: () => undefined, ...change };
+  const world: World = { positions: [solLong], quotes: [SOL, BTC], guard: GUARD, slot: 1000n, send: () => ({ sent: true, signature: "signature" }), outcome: { kind: "done" }, phoenixDown: false, rpcDown: false, onSent: () => undefined, ...change };
   const now = () => time;
   const advance = (ms: number) => void (time += ms);
   const store = memoryStore(now);
@@ -104,11 +108,18 @@ export function testServices(change: Partial<World> = {}) {
         if (world.phoenixDown) throw new Error("Phoenix is down");
         return world.positions && accountOf(world.positions, wallet, time);
       }),
+      quotes: vi.fn(async () => {
+        if (world.phoenixDown) throw new Error("Phoenix is down");
+        return world.quotes;
+      }),
       marketAccounts: vi.fn(async () => market),
     },
     guard,
     model,
     desk: { baseUrl: SITE, twilio: { placeCall, number: "+15550001111", authToken: TOKEN }, tokens: sealer("a token secret that is long enough"), vault: phoneVault("a phone secret that is long enough"), voice: null },
+    tokens: sealer("a session secret that is long enough"),
+    userKey: deriveKey("a session secret that is long enough", "google ids"),
+    google: { clientId: "our-client", subjectOf: vi.fn(async (token: string) => (token.startsWith("good:") ? token.slice(5) : null)) },
     config: { baseUrl: SITE, serverless: true, development: false, watchSecret: "a watch secret that is long enough" },
   } satisfies Services;
 
@@ -118,7 +129,7 @@ export function testServices(change: Partial<World> = {}) {
   };
   const connect = async (settings: Partial<LineSettings> = {}, wallet = WALLET, phone = PHONE) => {
     const { vault } = services.desk;
-    const line = { phone: vault.encrypt(phone, wallet), phoneIndex: vault.index(phone), masked: "+91 •••• 3210", since: time, settings: { ...DEFAULT_SETTINGS, ...settings } };
+    const line = { phone: vault.encrypt(phone, wallet), phoneIndex: vault.index(phone), masked: "+91 •••• 3210", since: time, settings: { ...DEFAULT_SETTINGS, account: "phoenix" as const, ...settings } };
     await connectLine(store, wallet, line);
     return line;
   };
@@ -175,7 +186,7 @@ export function person(services: Services, call: OutgoingCall) {
     press: (Digits: string) => go({ Digits }),
     say: (SpeechResult: string) => go({ SpeechResult, Confidence: "0.9" }),
     silence: () => go({}),
-    hangUp: (CallStatus = "completed") => send(services, call.statusCallback, { CallStatus }),
+    hangUp: (CallStatus = "completed", seconds = 0) => send(services, call.statusCallback, { CallStatus, CallDuration: String(seconds) }),
     /** The address that gets the next answer, or null once the line has hung up. */
     get next() {
       return next;

@@ -13,6 +13,8 @@ export interface Config {
   voice: string | null;
   upstash: UpstashConfig | null;
   tokenSecret: string | null;
+  /** The client id of Google's sign-in button. Not a secret. */
+  googleClientId: string | null;
   phoneKey: string | null;
   model: { apiKey: string; dailyUsd: number } | null;
   guard: { program: string; operatorSecret: string; rpcUrl: string; priorityFee: number } | null;
@@ -42,6 +44,7 @@ export function readConfig(env: Environment): Config {
     voice: text("TWILIO_VOICE"),
     upstash: all({ url: url("KV_REST_API_URL", text("KV_REST_API_URL")), token: text("KV_REST_API_TOKEN") }),
     tokenSecret: secret("TOKEN_SECRET"),
+    googleClientId: text("GOOGLE_CLIENT_ID"),
     phoneKey: secret("PHONE_ENCRYPTION_KEY"),
     model: apiKey ? { apiKey, dailyUsd: amount("MODEL_DAILY_USD", text("MODEL_DAILY_USD"), 1) } : null,
     guard: guard && { ...guard, priorityFee: amount("PRIORITY_FEE_MICROLAMPORTS", text("PRIORITY_FEE_MICROLAMPORTS"), 50_000) },

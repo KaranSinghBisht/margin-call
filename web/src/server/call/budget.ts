@@ -1,5 +1,5 @@
 /**
- * Every call costs money, so every kind has a limit. They count by phone, because one phone can be moved from wallet to wallet.
+ * Every call costs money, so every kind has a limit. They count by phone, because one phone can be moved from one account to another.
  * The limit for everyone together comes last, so that someone who is over their own can't use it up for the rest.
  */
 

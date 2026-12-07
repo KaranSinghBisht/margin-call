@@ -25,8 +25,24 @@ export interface PositionFacts {
 /** The size with a sign: negative for a short. */
 export const signedSize = ({ side, size }: Pick<PositionFacts, "side" | "size">) => (side === "long" ? size : -size);
 
+/** A market that can be bought on this account, at Phoenix's price and by its rules. */
+export interface Quote {
+  symbol: string;
+  spoken: string;
+  assetId: number;
+  price: number;
+  maxLeverage: number;
+  /** The share of a position's value that must be left, or it's liquidated. */
+  maintenance: number;
+  /** A share of the trade's value. */
+  fee: number;
+  /** Sizes come in steps of 10 to the power of minus this. */
+  decimals: number;
+}
+
 export interface AccountFacts {
-  source: "live" | "replay";
+  /** `play` is play money at live prices, `replay` the recorded night. */
+  source: "live" | "replay" | "play";
   wallet: string;
   /** Milliseconds since 1970. */
   asOf: number;
@@ -36,11 +52,24 @@ export interface AccountFacts {
   maintenanceUsd: number;
   /** Nearest to liquidation first. */
   positions: PositionFacts[];
+  /** What can be bought or shorted by voice. Missing where the voice can only make positions smaller. */
+  markets?: Quote[];
 }
+
+export type Side = PositionFacts["side"];
+
+/** What to ring about, apart from danger. */
+export type AlertRule =
+  | { kind: "price"; symbol: string; spoken: string; above: boolean; at: number }
+  /** The account is worth `at` dollars. `said` is how to put it: "Your account has doubled." */
+  | { kind: "equity"; above: boolean; at: number; said: string };
 
 export type Action =
   /** 5000 bps is half, 10000 closes it. `agreed` is the position the person agreed to cut; the guard refuses a larger or opposite one. */
   | { kind: "cut"; symbol: string; bps: number; agreed?: number }
+  /** Opens a position or adds to one. `price` is the one that was read out. Only where `AccountFacts.markets` has it. */
+  | { kind: "add"; symbol: string; side: Side; size: number; price: number }
+  | { kind: "alert"; rule: AlertRule }
   | { kind: "hold"; minutes: number };
 
 export interface CallState {
@@ -60,6 +89,10 @@ export interface CallState {
   screened?: boolean;
   /** The position that the keys of a ring act on, as it was when the call opened. */
   offered?: { symbol: string; agreed: number };
+  /** The alert that this call is about. */
+  because?: AlertRule;
+  /** They want to buy or short, and we asked how much. */
+  wants?: { symbol: string; side: Side; leverage: number | null };
 }
 
 /**

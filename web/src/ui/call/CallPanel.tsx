@@ -10,6 +10,8 @@ interface Props {
   questions: readonly string[];
   /** What it's drawn on. `sky` follows the sky around it. */
   tone?: "night" | "day" | "sky";
+  /** Offers to speak or type next to the keys too, like on a real phone. */
+  alwaysListen?: boolean;
 }
 
 interface KeyChoice {
@@ -45,15 +47,15 @@ function useNumberKeys(call: Conversation): void {
   }, [call]);
 }
 
-export function CallPanel({ call, questions, tone = "night" }: Props) {
+export function CallPanel({ call, questions, tone = "night", alwaysListen = false }: Props) {
   const view = useSyncExternalStore(call.subscribe, call.getView, call.getView);
   useNumberKeys(call);
   const keys = keysFor(view);
   return (
     <div className={styles.panel} data-tone={tone} role="group" aria-label="Phone call">
       {view.heard && <p className={styles.heard}>You: {view.heard}</p>}
-      <p className={`voice ${styles.caption}`} aria-live="polite">
-        {forTheEye(view.caption)}
+      <p className={`voice ${styles.caption}`} data-long={view.status === "listening" && view.confirming !== null} aria-live="polite">
+        {forTheEye(view.status === "listening" && view.confirming ? view.confirming : view.caption)}
       </p>
       {keys.length > 0 && (
         <div className={styles.controls}>
@@ -65,7 +67,7 @@ export function CallPanel({ call, questions, tone = "night" }: Props) {
           ))}
         </div>
       )}
-      {keys.length === 0 && view.status !== "working" && <SpeakOrType call={call} questions={questions} />}
+      {(keys.length === 0 || alwaysListen) && view.status !== "working" && <SpeakOrType call={call} questions={keys.length ? [] : questions} hint={view.confirming ? "Or say “confirm”" : undefined} />}
       <button type="button" className={styles.control} data-kind="hang-up" onClick={call.hangUp}>
         <span className={styles.disc}>
           <Handset down />

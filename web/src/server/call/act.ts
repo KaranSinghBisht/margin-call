@@ -4,7 +4,9 @@ import { afterAction, type Action, type ActionProblem, type TurnOutput } from "@
 import { MAX_HOLD_SLOTS } from "@/core/guard";
 import type { SendResult } from "../guard/chain";
 import type { ChainOutcome } from "../guard/outcome";
+import { addAlert } from "../alerts";
 import { reportError } from "../log";
+import { actOnPlay } from "../play/play";
 import { sayThenGo } from "../phone/twiml";
 import { voiceIn } from "../phone/voice";
 import type { Services } from "../services";
@@ -17,7 +19,7 @@ import type { Webhook } from "./webhook";
 
 type Decided = TurnOutput & { action: Action };
 /** Either on its way to the network, or settled already: with a problem, or because nothing had to be sent. */
-type Started = { signature: string; account: number } | { problem: ActionProblem | undefined };
+type Started = { signature: string; subaccount: number } | { problem: ActionProblem | undefined };
 
 /** The cut certainly didn't happen, so there is nothing to look at again. After a "stale", the guard may have done something else. */
 export const CERTAIN = new Set<ActionProblem>(["failed", "moved", "closed", "changed"]);
@@ -36,11 +38,13 @@ export async function act(services: Services, webhook: Webhook<"turn">, scene: S
   const { ticket, desk } = webhook;
   const { action, state } = decided;
   if (!scene.live) return practise(services, webhook, decided);
+  if (action.kind === "alert") return rememberAlert(services, webhook, scene, { ...decided, action });
+  if (scene.live.play) return play(services, webhook, scene, { ...decided, action });
   const started = await start(services, webhook, scene.live, decided);
   if ("signature" in started) {
     const before = action.kind === "cut" ? (scene.facts.positions.find((position) => position.symbol === action.symbol) ?? null) : null;
-    const { callId, wallet, since, language, practice, hop } = ticket;
-    const waiting = { callId, wallet, since, language, practice, hop: hop + 1, state, action, ...started, before };
+    const { callId, user, account, since, language, practice, hop } = ticket;
+    const waiting = { callId, user, account, since, language, practice, hop: hop + 1, state, action, ...started, before };
     return sayThenGo(decided.say, voiceIn(language, desk.voice), link(desk, "result", waiting, services.now()));
   }
   const settled = afterAction(scene.facts, scene.facts, action, state, started.problem);
@@ -64,7 +68,7 @@ async function start(services: Services, { ticket, deadline }: Webhook<"turn">, 
   if (action.kind === "cut") await reportOutcome(store, ticket.callId, account, { cut: "unsure" });
   try {
     const result = await send(services, live, guarded, action, BigInt(expected), () => deadline - now());
-    if (result.sent) return { signature: result.signature, account: guarded.status.subaccount };
+    if (result.sent) return { signature: result.signature, subaccount: guarded.status.subaccount };
     const problem = problemOf(result.outcome);
     if (action.kind === "cut" && problem && CERTAIN.has(problem)) await reportOutcome(store, ticket.callId, account, { cut: null });
     return { problem };
@@ -84,8 +88,23 @@ function agreedLots({ facts, holdings }: Look, { symbol, agreed }: Extract<Actio
 async function send({ guard, phoenix }: Services, live: Look, { status, market }: Guarded, action: Action, expected: bigint, left: () => number): Promise<SendResult> {
   if (!guard) return { sent: false, outcome: { kind: "failed" } };
   if (action.kind === "hold") return guard.hold(status, Math.min(MAX_HOLD_SLOTS, Math.round(action.minutes * SLOTS_PER_MINUTE)), expected, left());
+  if (action.kind !== "cut") return { sent: false, outcome: { kind: "failed" } };
   const accounts = await phoenix.marketAccounts(market);
   return guard.cut(status, accounts, { bps: action.bps, agreedLots: agreedLots(live, action) }, expected, left());
+}
+
+async function rememberAlert({ store, now }: Services, { ticket, desk }: Webhook<"turn">, scene: Scene, { action, state }: Decided & { action: Extract<Action, { kind: "alert" }> }): Promise<string> {
+  const saved = await addAlert(store, ticket.user, ticket.account, action.rule);
+  return reply(desk, now(), ticket, afterAction(scene.facts, scene.facts, action, state, saved ? undefined : "failed"), scene.counts);
+}
+
+/** Play money trades at once, so the result comes in the same breath. */
+async function play(services: Services, { ticket, desk, deadline }: Webhook<"turn">, scene: Scene, { action, state, say }: Decided & { action: Exclude<Action, { kind: "alert" }> }): Promise<string> {
+  const { store, now } = services;
+  const { facts, problem } = await actOnPlay(services, ticket.user, action, "call", Math.max(100, deadline - now()));
+  if (!problem) await reportOutcome(store, ticket.callId, 0, action.kind === "hold" ? { holdMinutes: action.minutes } : { cut: "done" });
+  const settled = afterAction(scene.facts, facts, action, state, problem);
+  return reply(desk, now(), ticket, { ...settled, say: problem ? settled.say : `${say} ${settled.say}` }, {});
 }
 
 /** The same words as a real trade, with recorded numbers. */

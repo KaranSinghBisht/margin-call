@@ -20,8 +20,7 @@ export function Header() {
     <header className={styles.header}>
       <Wordmark />
       <nav className={styles.links} aria-label="Main">
-        <Link href="/account">Account</Link>
-        <Link href="/phone">Phone</Link>
+        <Link href="/app">Dashboard</Link>
         <a href={REPOSITORY} data-minor>
           Code
         </a>

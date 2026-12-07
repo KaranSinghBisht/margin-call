@@ -3,6 +3,7 @@
 import type { Intent } from "./hear/intent";
 import { resolveTarget, whatIf } from "./maths/whatIf";
 import * as say from "./speak/sentences";
+import { BUY_HELP } from "./speak/orders";
 import * as trade from "./speak/trading";
 import type { AccountFacts, PositionFacts, Scope } from "./types";
 
@@ -19,7 +20,7 @@ export interface Question {
 function aboutAccount(kind: Intent["kind"], { facts, scope, position }: Question): string | null {
   switch (kind) {
     case "help":
-      return say.help(scope);
+      return facts.markets ? `${say.help(scope)} ${BUY_HELP}` : say.help(scope);
     case "balance":
       return say.balance(facts);
     case "positions":

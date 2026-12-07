@@ -45,7 +45,7 @@ async function respond(services: Services, webhook: Webhook<"turn">): Promise<st
   const digits = fields.get("Digits") || null;
   const voice = voiceIn(ticket.language, desk.voice);
   const [line, scene] = await Promise.all([
-    getLine(store, ticket.wallet),
+    getLine(store, ticket.user),
     see(services, ticket, deadline).catch((error: unknown) => {
       reportError("loading an account during a call", error);
       return "unreachable" as const;

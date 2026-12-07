@@ -1,0 +1,82 @@
+/** Everything the dashboard shows, in one reading. */
+
+import type { AccountFacts, AlertRule, PlayTrade } from "@/core";
+import { readAlerts } from "../alerts";
+import { HttpError, json } from "../http/http";
+import { within } from "../limits";
+import { getLine, type AccountKind } from "../line/lines";
+import { viewOf, type LineView } from "../line/view";
+import { reportError } from "../log";
+import { seePlay, type SeenPlay } from "../play/play";
+import type { Services } from "../services";
+import { kindOf, needSession, sessionOf, type UserKind } from "../user/session";
+import { lastPass, readWatch } from "../watch/memory";
+import { watchLine } from "../watch/pass";
+
+export interface AlertView {
+  id: string;
+  rule: AlertRule;
+  account: AccountKind;
+}
+
+export interface DeskView {
+  kind: UserKind;
+  wallet: string | null;
+  /** The play account, at this moment's prices. */
+  facts: AccountFacts;
+  trades: PlayTrade[];
+  pretendPct: number;
+  holdUntil: number;
+  alerts: AlertView[];
+  line: LineView | null;
+  /** Our phone line is calling them, or talking to them. */
+  onThePhone: boolean;
+  /** When the watcher last went round all the phones, or null if it isn't running. */
+  watcherAt: number | null;
+}
+
+const READS = { name: "desk", max: 60, seconds: 60 };
+/** An open dashboard also has its own phone looked after, so that a test crash doesn't have to wait for the next round. */
+const LOOKS = { name: "desk-look", max: 1, seconds: 6 };
+
+/** GET /api/session: what this site can do, and who is using it. */
+export async function showSession(request: Request, services: Services): Promise<Response> {
+  const session = sessionOf(request, services);
+  const kind = session && kindOf(session.user);
+  return json({ ready: services.tokens !== null, phones: services.desk !== null, google: services.google?.clientId ?? null, kind, wallet: kind === "wallet" ? session!.user : null });
+}
+
+export async function deskOf(services: Services, user: string, seen?: SeenPlay): Promise<DeskView> {
+  const { store, desk } = services;
+  const [{ account, facts }, alerts, line, watcherAt, watch] = await Promise.all([
+    seen ?? seePlay(services, user), readAlerts(store, user), getLine(store, user), lastPass(store), readWatch(store, user),
+  ]);
+  const kind = kindOf(user);
+  return {
+    kind,
+    wallet: kind === "wallet" ? user : null,
+    facts: { ...facts, wallet: "play" },
+    trades: account.trades,
+    pretendPct: account.pretendPct,
+    holdUntil: account.holdUntil,
+    alerts: alerts.map(({ id, rule, account: on }) => ({ id, rule, account: on })),
+    line: line && desk && (await viewOf(store, line, desk)),
+    onThePhone: line !== null && watch.phase === "ringing",
+    watcherAt,
+  };
+}
+
+/** GET /api/desk */
+export async function showDesk(request: Request, services: Services): Promise<Response> {
+  const { store, later } = services;
+  const { user } = needSession(request, services);
+  if (!(await within(store, READS, user))) throw new HttpError(429, "too-many");
+  const view = await deskOf(services, user);
+  if (view.line) later(() => lookAfter(services, user));
+  return json(view);
+}
+
+async function lookAfter(services: Services, user: string): Promise<void> {
+  if (!(await within(services.store, LOOKS, user))) return;
+  await watchLine(services, user).catch((error: unknown) => reportError("watching a line from its dashboard", error));
+}

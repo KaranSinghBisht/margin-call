@@ -1,6 +1,12 @@
-import { type AccountFacts, type Action, afterAction, type CallState, menu, openCall, type Scope, takeTurn, type TurnOutput } from "@/core";
+import { type AccountFacts, type Action, type ActionProblem, afterAction, type AlertRule, type CallState, menu, openAlert, openCall, type Scope, takeTurn, type TurnOutput } from "@/core";
 import type { PhoneAudio } from "./phone-audio";
 import { toSentences } from "./sentences";
+
+/** The account after an action, or null if that isn't known. `problem` says why nothing happened. */
+export interface Acted {
+  after: AccountFacts | null;
+  problem?: ActionProblem;
+}
 
 /** What the call is about, and what it's allowed to do. */
 export interface CallHost {
@@ -8,8 +14,7 @@ export interface CallHost {
   scope: Scope;
   /** Where the guard cuts by itself, in percent. */
   actLinePct?: number;
-  /** Carries out a cut or a hold. Resolves with the account afterwards, or null if that isn't known. */
-  act: (action: Action) => Promise<AccountFacts | null>;
+  act: (action: Action) => Promise<Acted>;
   /** Answers questions the built-in ones don't cover. Null means it couldn't. */
   think: (question: string, facts: AccountFacts) => Promise<string | null>;
   /** Something this call can't do that a real one could. Returns what to say instead. */
@@ -23,13 +28,13 @@ export interface CallView {
   heard: string | null;
   /** `ring`: keys 1, 2 and 3 act at once. `ask`: an ordinary conversation. */
   mode: CallState["mode"];
-  /** A spoken trade was read back and needs a yes. */
-  confirming: boolean;
+  /** A spoken trade that was read back and needs a yes, in full. */
+  confirming: string | null;
   /** The trade carried out on this call, if any. */
   done: Action | null;
 }
 
-const BEFORE: CallView = { status: "working", caption: "", heard: null, mode: "ask", confirming: false, done: null };
+const BEFORE: CallView = { status: "working", caption: "", heard: null, mode: "ask", confirming: null, done: null };
 
 /** One phone call in the browser. The words and rules come from `core`, the same code that answers the real phone. */
 export class Conversation {
@@ -59,6 +64,11 @@ export class Conversation {
 
   open(mode: CallState["mode"], focus?: string): void {
     void this.deliver(openCall(this.host.facts(), mode, focus, this.host.scope));
+  }
+
+  /** A call that an alert asked for. */
+  openAbout(rule: AlertRule): void {
+    void this.deliver(openAlert(this.host.facts(), rule, this.host.scope !== "none"));
   }
 
   readonly press = (key: string): void => {
@@ -108,17 +118,18 @@ export class Conversation {
   private async perform(before: AccountFacts, turn: TurnOutput, action: Action): Promise<void> {
     this.busy = true;
     this.state = turn.state;
-    this.show({ status: "working", confirming: false });
-    const [after] = await Promise.all([this.host.act(action).catch(() => null), this.speak(turn.say)]);
+    this.show({ status: "working", confirming: null });
+    const lost: Acted = { after: null };
+    const [{ after, problem }] = await Promise.all([this.host.act(action).catch(() => lost), this.speak(turn.say)]);
     this.busy = false;
-    if (after) this.show({ done: action });
-    await this.deliver(afterAction(before, after, action, turn.state));
+    if (after && !problem) this.show({ done: action });
+    await this.deliver(afterAction(before, after, action, turn.state, problem));
   }
 
   private async deliver(turn: TurnOutput): Promise<void> {
     if (this.view.status === "ended") return;
     this.state = turn.state;
-    this.show({ mode: turn.state.mode, confirming: turn.state.pending !== null });
+    this.show({ mode: turn.state.mode, confirming: turn.state.pending && turn.say.replace(/ Press 1 or say yes[^.]*\./, "") });
     const finished = await this.speak(turn.say);
     if (!finished) return;
     if (turn.end) this.hangUp();

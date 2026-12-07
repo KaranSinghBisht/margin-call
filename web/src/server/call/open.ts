@@ -1,6 +1,6 @@
 /** Someone picked up: the first thing they hear. */
 
-import { openCall, PRACTICE } from "@/core";
+import { openAlert, openCall, PRACTICE } from "@/core";
 import { getLine } from "../line/lines";
 import { reportError } from "../log";
 import { sayAndHangUp, sayThenGo } from "../phone/twiml";
@@ -20,11 +20,11 @@ export const pickedUp = (request: Request, services: Services) => onThePhone("vo
 
 async function open(services: Services, { ticket, desk, deadline }: Webhook<"voice">): Promise<string> {
   const { store, now } = services;
-  const { callId, wallet } = ticket;
+  const { callId, user } = ticket;
   const voice = voiceIn(ticket.language, desk.voice);
   await reportAnswered(store, callId, now());
   const [line, scene] = await Promise.all([
-    getLine(store, wallet),
+    getLine(store, user),
     see(services, ticket, deadline).catch((error: unknown) => {
       reportError("loading an account for a call", error);
       return "unreachable" as const;
@@ -37,9 +37,13 @@ async function open(services: Services, { ticket, desk, deadline }: Webhook<"voi
   }
   if (!scene) return sayAndHangUp(NO_ACCOUNT, voice);
   const { facts, scopes, counts, live } = scene;
+  if (ticket.because) {
+    const canTrade = Object.values(scopes).some(({ scope }) => scope === "anytime");
+    return reply(desk, now(), ticket, openAlert(facts, ticket.because, canTrade), counts);
+  }
   const danger = ticket.symbol || !live ? undefined : dangersIn(live, line.settings.callLinePct)[0];
   // They asked for this call, but it turns out to be a warning too. The watcher should treat it as one.
-  if (danger) await noteCall(store, wallet, { callId, placedAt: now(), symbol: danger.symbol, account: danger.account, chat: false });
+  if (danger) await noteCall(store, user, { callId, placedAt: now(), symbol: danger.symbol, account: danger.account, chat: false });
   const symbol = ticket.symbol ?? danger?.symbol;
   const { scope, callLinePct } = (symbol && scopes[symbol]) || { scope: "none" as const };
   const opening = symbol ? openCall(facts, "ring", symbol, scope, callLinePct) : openCall(facts, "ask");

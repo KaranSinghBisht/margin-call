@@ -1,0 +1,259 @@
+.top {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: max(88svh, 640px);
+  background: var(--ground);
+  color: #fff;
+}
+
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+}
+
+.stage {
+  display: grid;
+  grid-template-rows: auto minmax(260px, 1fr) auto;
+  min-width: 0;
+}
+
+.worth {
+  position: relative;
+  z-index: 1;
+  padding: 8px var(--margin) 0;
+  color: #c9d4ff;
+  pointer-events: none;
+}
+
+.sum {
+  color: #fff;
+  font-size: var(--size-hero);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+/* The hills may rise beside the number. */
+.field {
+  position: relative;
+  margin-top: -88px;
+}
+
+.land {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.callLine {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--height) * 100%);
+  left: 0;
+  padding: 0 14px 5px;
+  border-bottom: 3px dotted var(--window);
+  color: var(--window);
+  font-size: var(--size-small);
+  text-align: right;
+  text-shadow: 0 0 4px var(--ground), 0 0 4px var(--ground), 0 0 8px var(--ground);
+}
+
+.field li {
+  position: absolute;
+  bottom: calc(var(--height, 0) * 100% + 16px);
+  left: calc(var(--at) * 100%);
+  display: grid;
+  padding: 6px 12px 7px;
+  border-radius: 6px;
+  background: rgb(5 10 34 / 0.78);
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.field li b {
+  font-size: var(--size-lead);
+  font-weight: 640;
+}
+
+.field li span {
+  font-size: var(--size-small);
+}
+
+.field li[data-mood="call"] {
+  color: var(--window);
+}
+
+.field li[data-mood="danger"] {
+  background: var(--danger);
+  color: #fff;
+}
+
+.floor:empty {
+  display: none;
+}
+
+.floor {
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  padding: 0 6px 1px;
+  border-radius: 4px;
+  background: var(--ground);
+  color: #ff9aa1;
+  font-size: var(--size-small);
+}
+
+.test,
+.first {
+  display: grid;
+  gap: 8px;
+  padding: 20px var(--margin) 28px;
+  border-top: 3px dotted #ec3e4a;
+}
+
+.first {
+  border-top-color: #404a8c;
+}
+
+.test label {
+  font-weight: 560;
+}
+
+.test input {
+  width: 100%;
+  max-width: 720px;
+  height: 28px;
+  margin: 0;
+  accent-color: #fff;
+}
+
+.test p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  color: #c9d4ff;
+}
+
+.test button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.first div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.first button {
+  padding: 11px 18px 12px;
+  border: 2px solid #7d8be0;
+  border-radius: 8px;
+  background: none;
+  font-weight: 560;
+}
+
+.first button:hover:enabled {
+  border-color: #fff;
+}
+
+/* The phone beside it */
+
+.place {
+  display: grid;
+  min-width: 0;
+}
+
+.place[data-floating="true"] .phone {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  width: min(100%, 420px);
+  box-shadow: 0 0 0 4px var(--ground);
+}
+
+.phone > * {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.phone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+  padding: 24px var(--margin) 32px 32px;
+  background: #0a1238;
+}
+
+.phone[data-ringing="true"] {
+  background: var(--window);
+  color: var(--ink);
+}
+
+.phone h2 {
+  font-size: var(--size-title);
+  line-height: 1.08;
+}
+
+.note {
+  color: #c9d4ff;
+}
+
+.phone[data-ringing="true"] .note {
+  color: var(--ink);
+}
+
+@media (max-width: 899px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .phone {
+    padding: 28px var(--margin) 36px;
+  }
+
+  .stage {
+    grid-template-rows: auto 340px auto;
+  }
+
+  .field {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .field li {
+    padding: 4px 8px 5px;
+  }
+
+  .field li b {
+    font-size: var(--size-body);
+  }
+
+  .field li span {
+    font-size: 0.75rem;
+  }
+}
+
+.plain {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-weight: 560;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}

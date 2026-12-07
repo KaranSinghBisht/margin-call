@@ -1,10 +1,12 @@
-/** A wallet's account together with its guards: what the voice may say, and what it may do. */
+/** Someone's account together with what protects it: what the voice may say, and what it may do. */
 
-import { address } from "@solana/kit";
-import type { AccountFacts, Danger, PositionScope } from "@/core";
+import { address, isAddress } from "@solana/kit";
+import { PLAY_ACT_LINE_PCT, type AccountFacts, type Danger, type PlayAccount, type PositionScope } from "@/core";
 import type { Guard } from "@/core/guard";
 import type { GuardReading, GuardStatus } from "../guard/chain";
+import type { AccountKind } from "../line/lines";
 import type { Holding } from "../phoenix/facts";
+import { lotsOf, seePlay } from "../play/play";
 import type { Services } from "../services";
 
 export interface Look {
@@ -12,6 +14,14 @@ export interface Look {
   holdings: Holding[];
   /** Null when the guard isn't set up on this server, or there is no position to guard. */
   reading: GuardReading | null;
+  /** Set when this is play money. Then everything is allowed, at any time. */
+  play: PlayAccount | null;
+}
+
+/** Whose account, and which one. `user` is the wallet's address for anyone who signed in with one. */
+export interface Subject {
+  user: string;
+  account: AccountKind;
 }
 
 /** Time for Phoenix's API, then for the guards on-chain. */
@@ -31,21 +41,32 @@ const rethrow = (error: unknown): never => {
 };
 
 /**
- * Null when the wallet has no Phoenix account. Throws when Phoenix can't be reached, and when the guards can't be read, unless
+ * Null when there is no such account. Throws when Phoenix can't be reached, and when the guards can't be read, unless
  * `withoutGuards` settles for the positions alone.
  */
 export async function look(
-  { phoenix, guard }: Pick<Services, "phoenix" | "guard">,
-  wallet: string,
+  services: Pick<Services, "phoenix" | "guard" | "store" | "now">,
+  { user, account: kind }: Subject,
   pace: Pace,
   withoutGuards: (error: unknown) => null = rethrow,
 ): Promise<Look | null> {
-  const account = await phoenix.readAccount(wallet, pace.phoenixMs);
+  const { phoenix, guard } = services;
+  if (kind === "play") {
+    const { account, facts } = await seePlay(services, user, pace.phoenixMs);
+    return playLook(account, facts);
+  }
+  if (!isAddress(user)) return null;
+  const account = await phoenix.readAccount(user, pace.phoenixMs);
   if (!account) return null;
   const { facts, holdings, pdaIndex } = account;
   const used = [...new Set(holdings.map((holding) => holding.subaccount))].slice(0, MAX_GUARDS);
-  const reading = guard && used.length > 0 ? await guard.read(address(wallet), used, pdaIndex, pace.guardMs).catch(withoutGuards) : null;
-  return { facts, holdings, reading };
+  const reading = guard && used.length > 0 ? await guard.read(address(user), used, pdaIndex, pace.guardMs).catch(withoutGuards) : null;
+  return { facts, holdings, reading, play: null };
+}
+
+export function playLook(play: PlayAccount, facts: AccountFacts): Look {
+  const lots = lotsOf(facts);
+  return { facts, holdings: facts.positions.map(({ symbol }, index) => ({ market: symbol, subaccount: 0, lots: lots[index] })), reading: null, play };
 }
 
 export interface Guarded {
@@ -68,7 +89,9 @@ export function guardOf({ facts, holdings, reading }: Look, symbol: string | nul
 
 export function scopesOf(seen: Look): Record<string, PositionScope> {
   const slot = seen.reading?.slot ?? BigInt(0);
+  const { play } = seen;
   const scope = (symbol: string): PositionScope => {
+    if (play) return { scope: "anytime", ...(seen.facts.asOf >= play.holdUntil && { actLinePct: PLAY_ACT_LINE_PCT }) };
     const guarded = guardOf(seen, symbol);
     if (!guarded) return { scope: "none" };
     const { anytime, callLineBps, actLineBps, backstopCutBps, holdUntilSlot } = guarded.guard;

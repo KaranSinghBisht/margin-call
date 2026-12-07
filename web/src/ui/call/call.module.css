@@ -24,6 +24,11 @@
   max-width: 19ch;
 }
 
+.caption[data-long="true"] {
+  max-width: 26ch;
+  font-size: var(--size-title);
+}
+
 .heard {
   margin-bottom: -16px;
   font-size: var(--size-lead);

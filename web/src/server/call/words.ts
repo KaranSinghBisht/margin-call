@@ -10,7 +10,7 @@ export const WENT_WRONG = "Sorry, something went wrong on my side. Please check 
 export const DISCONNECTED = "This phone isn't connected to Margin Call any more. Bye.";
 
 export const CODE_OFFER =
-  "It's Margin Call. Someone is connecting this phone to a Solana wallet. If that's you, press any key to hear your code. If not, just hang up.";
+  "It's Margin Call. Someone is connecting this phone to a Margin Call account. If that's you, press any key to hear your code. If not, just hang up.";
 export const CODE_GONE = "That code has expired. Please start again on the site. Bye.";
 
 /** Digit by digit, twice, with full stops so the voice takes its time. */

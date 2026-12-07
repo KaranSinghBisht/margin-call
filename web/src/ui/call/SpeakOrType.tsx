@@ -6,10 +6,11 @@ import styles from "./call.module.css";
 interface Props {
   call: Conversation;
   questions: readonly string[];
+  hint?: string;
 }
 
 /** Three ways to ask: tap a question, say it, or type it. */
-export function SpeakOrType({ call, questions }: Props) {
+export function SpeakOrType({ call, questions, hint = "Ask anything" }: Props) {
   const [words, setWords] = useState("");
   const { supported, listening, toggle } = useListening(call.hear);
   const send = (event: FormEvent) => {
@@ -19,7 +20,7 @@ export function SpeakOrType({ call, questions }: Props) {
   };
   return (
     <div className={styles.ask}>
-      <ul className={styles.questions}>
+      {questions.length > 0 && <ul className={styles.questions}>
         {questions.map((question) => (
           <li key={question}>
             <button type="button" onClick={() => call.hear(question)}>
@@ -27,7 +28,7 @@ export function SpeakOrType({ call, questions }: Props) {
             </button>
           </li>
         ))}
-      </ul>
+      </ul>}
       <form className={styles.type} onSubmit={send}>
         <label className="visually-hidden" htmlFor="call-question">
           Ask about the position
@@ -36,7 +37,7 @@ export function SpeakOrType({ call, questions }: Props) {
           id="call-question"
           value={words}
           onChange={(event) => setWords(event.target.value)}
-          placeholder={listening ? "Listening" : "Ask anything"}
+          placeholder={listening ? "Listening" : hint}
           maxLength={200}
           autoComplete="off"
         />

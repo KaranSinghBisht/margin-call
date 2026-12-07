@@ -1,14 +1,16 @@
 /** Turns a heard sentence into an intent. Order matters: the first rule that matches wins. */
 
+import { type AlertAsk, alertIn } from "./alerts";
 import { CUT_VERB, cutAmount, holdTime, priceTarget, type CutAmount, type PriceTarget } from "./amounts";
 import { numbersIn } from "./numbers";
+import { type OrderAsk, orderIn } from "./orders";
 
 /** Intents that carry nothing but their name. */
 type Plain =
   | "summary" | "pnl" | "price" | "distance" | "entry" | "size" | "funding" | "balance" | "positions" | "leverage"
   | "stopLoss" // "do I have a stop loss?"
   | "advice" // "should I close?", "will it go up?"
-  | "cantDo" // opening, adding, deposits: things the guard can never do
+  | "cantDo" // deposits, stop losses: things nobody can do by phone
   | "laterOrder" // "close it when it hits 80"
   | "howToCut" // "how do I close it?"
   | "leave" // "no", "don't touch it"
@@ -23,6 +25,8 @@ export type Intent =
   | { kind: Plain }
   | { kind: "cut"; amount: CutAmount }
   | { kind: "cutPreview"; amount: CutAmount }
+  | ({ kind: "order"; preview: boolean } & OrderAsk) // opening or adding: only where the account allows it
+  | { kind: "alert"; ask: AlertAsk | null }
   | { kind: "hold"; minutes: number; capped: boolean }
   | { kind: "whatIf"; target: PriceTarget };
 
@@ -64,14 +68,29 @@ const MANNERS: Rule[] = [
   when(/\b(not now|not right now|not yet|ignore it|do nothing|maybe later)\b|^later$/, "leave"),
 ];
 
+const PREVIEW = /^((so|and|ok|okay) )*(what if|what happens if|suppose|if) (i|we) (were to |just )?/;
+
+/** "What if I bought 10 more" is the same order, but only asked about. */
+function order(text: string): Intent | null {
+  const preview = PREVIEW.test(text);
+  const ask = orderIn(text.replace(PREVIEW, "").replace(/^(bought|added|doubled|went|opened)\b/, (verb) => PRESENT[verb]));
+  return ask && { kind: "order", preview, ...ask };
+}
+const PRESENT: Record<string, string> = { bought: "buy", added: "add", doubled: "double", went: "go", opened: "open" };
+
 /** Trades, and questions that mention one. Anything unclear must not come out of here as a cut. */
 const TRADING: Rule[] = [
+  (text) => {
+    const ask = alertIn(text);
+    return ask === undefined ? null : { kind: "alert", ask };
+  },
   when(/\b(should i|should we|shall i|would you (do|close|sell|cut|hold|recommend)|what do you (think|suggest|recommend)|is it (a )?(good|bad|worth|smart)|(your|any) (advice|opinion|recommendation)|better to|recommend)\b/, "advice"),
   when(/\b(will (it|\w+|the price|the market) (go|drop|fall|rise|recover|bounce|crash|dump|pump|moon|keep|come)|predict\w*|forecast|(going|gonna) (to )?(go up|go down|drop|fall|recover|bounce|crash)|(going|headed|heading) (next|tomorrow|tonight))\b/, "advice"),
   (text) => {
     if (!/\bstop ?loss(es)?\b|\btake ?profits?\b|\ba stop\b/.test(text)) return null;
     return { kind: /\b(set|put|place|add|move|change|make|create|cancel|remove)\b/.test(text) && !/^do i|^have i|^did i/.test(text) ? "cantDo" : "stopLoss" };
   },
+  order,
   when(/\b(deposit|withdraw|transfer|limit order|add (more |some )?(collateral|margin|money|funds|size|to (it|my|the))|top (it |me |up)+|open (a|an|another|up a)|buy (more|some|another|the dip)|go (long|short)|double down|average down|increase (it|my|the)|send (me|it|my))\b/, "cantDo"),
   (text) => {
     if (!/\bif (i|you|we|id|we were to) (just |were to )?(cut|trim|reduce|sell|sold|close|closed|exit|get out|got out)\b/.test(text)) return null;

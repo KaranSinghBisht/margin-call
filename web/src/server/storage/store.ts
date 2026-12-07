@@ -11,7 +11,8 @@ export interface SetOptions {
 export interface Change {
   /** What each key must still hold. Null means it must not exist. */
   expect: readonly (readonly [key: string, value: unknown])[];
-  set?: readonly (readonly [key: string, value: unknown])[];
+  /** With a number of seconds if it should be forgotten by itself. */
+  set?: readonly (readonly [key: string, value: unknown, ttlSeconds?: number])[];
   remove?: readonly string[];
   join?: readonly (readonly [set: string, member: string])[];
   leave?: readonly (readonly [set: string, member: string])[];
