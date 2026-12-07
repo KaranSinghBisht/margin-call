@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type AccountFacts, playFacts } from "@/core";
-import type { DeskView } from "@/server/app/desk";
+import type { AccountFacts } from "@/core";
 import { useTask } from "../phone/useTask";
 import { movePrices } from "./api";
+import { imagine } from "./risk";
 import type { Desk } from "./useDesk";
 
 const SETTLE_MS = 350;
-
-/** The account as it would be if prices moved by this much, without asking the server. */
-function imagine({ facts, pretendPct }: DeskView, pct: number): AccountFacts {
-  if (pct === pretendPct) return facts;
-  const real = (facts.markets ?? []).map((quote) => ({ ...quote, price: quote.price / (1 + pretendPct / 100) }));
-  const positions = Object.fromEntries(facts.positions.map(({ symbol, side, size, entryPrice }) => [symbol, { size: side === "long" ? size : -size, entry: entryPrice }]));
-  return playFacts({ cashUsd: facts.collateralUsd, positions, trades: [], pretendPct: pct, holdUntil: 0 }, real, facts.wallet, facts.asOf);
-}
 
 export interface PriceTest {
   /** How far every price is moved, in percent. 0 is the real market. */

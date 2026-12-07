@@ -157,6 +157,26 @@
   text-underline-offset: 0.25em;
 }
 
+.safe {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+}
+
+.test .safe p {
+  color: #fff;
+}
+
+.test .safe button {
+  padding: 4px 14px 5px;
+  background: var(--window);
+  color: var(--ink);
+  font-weight: 620;
+  text-decoration: none;
+}
+
 .first div {
   display: flex;
   flex-wrap: wrap;

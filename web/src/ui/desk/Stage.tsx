@@ -4,14 +4,13 @@ import { cityScene } from "../flyover/scenes";
 import { World } from "../flyover/World";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
-import { trade } from "./api";
+import { movePrices, trade } from "./api";
 import { Hills } from "./Hills";
+import { CALL_LINE_PCT } from "./ringer";
+import { canSink, enoughToSink, HIGHEST, LOWEST } from "./risk";
 import type { Desk } from "./useDesk";
 import type { PriceTest } from "./usePriceTest";
 import styles from "./stage.module.css";
-
-const LOWEST = -30;
-const HIGHEST = 15;
 
 /** Every position as a hill above its liquidation, and the handle that makes them sink. */
 export function Stage({ desk, test }: { desk: Desk; test: PriceTest }) {
@@ -19,15 +18,16 @@ export function Stage({ desk, test }: { desk: Desk; test: PriceTest }) {
   return (
     <section className={`notched ${styles.stage}`} aria-label="How far your positions are from liquidation">
       {positions.length > 0 ? <Hills positions={positions} /> : <World scene={cityScene} className={styles.quiet} />}
-      {positions.length > 0 ? <Crash test={test} /> : <FirstTrade desk={desk} />}
+      {positions.length > 0 ? <Crash desk={desk} test={test} /> : <FirstTrade desk={desk} />}
     </section>
   );
 }
 
-function Crash({ test: { pct, move, problem } }: { test: PriceTest }) {
+function Crash({ desk, test: { pct, move, problem } }: { desk: Desk; test: PriceTest }) {
   const words = pct === 0 ? "Prices are live" : `Every price ${Math.abs(pct)}% ${pct < 0 ? "lower" : "higher"}`;
   return (
     <div className={styles.test}>
+      {!canSink(desk.view, CALL_LINE_PCT) && <TooSafe desk={desk} />}
       <label htmlFor="price-test">Crash the market, for you only</label>
       <input id="price-test" type="range" min={LOWEST} max={HIGHEST} step={0.5} value={pct} aria-valuetext={words} onChange={(event) => move(Number(event.target.value))} />
       <p className="figures">
@@ -38,6 +38,27 @@ function Crash({ test: { pct, move, problem } }: { test: PriceTest }) {
           </button>
         )}
       </p>
+      <Problem text={problem} />
+    </div>
+  );
+}
+
+/** A small position with the whole account behind it. Without this, the slider looks broken. */
+function TooSafe({ desk: { apply } }: { desk: Desk }) {
+  const { busy, problem, run } = useTask();
+  const grow = () =>
+    run(async () => {
+      // From live prices, or the slider might not have enough left to give.
+      const { desk } = await apply(movePrices(0));
+      const more = enoughToSink(desk.facts);
+      if (more) await apply(trade("site", { kind: "add", ...more }));
+    });
+  return (
+    <div className={styles.safe}>
+      <p>Too small to get liquidated, so no crash can sink it.</p>
+      <button type="button" disabled={busy} onClick={grow}>
+        Make it bigger
+      </button>
       <Problem text={problem} />
     </div>
   );

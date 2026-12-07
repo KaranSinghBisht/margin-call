@@ -6,6 +6,7 @@ import { dollars, percent, price, quantity } from "../format";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
 import { trade } from "./api";
+import { firstStake } from "./risk";
 import type { Desk } from "./useDesk";
 import styles from "./desk.module.css";
 
@@ -18,7 +19,8 @@ export function TradeForm({ desk: { view, apply }, onTraded }: { desk: Desk; onT
   const { markets = [] } = facts;
   const [symbol, setSymbol] = useState("SOL");
   const [side, setSide] = useState<Side>("long");
-  const [stake, setStake] = useState("100");
+  const [typed, setTyped] = useState<string | null>(null);
+  const stake = typed ?? String(firstStake(facts));
   const [times, setTimes] = useState(5);
   const { busy, problem, run } = useTask();
   const quote = markets.find((market) => market.symbol === symbol) ?? markets[0];
@@ -33,6 +35,7 @@ export function TradeForm({ desk: { view, apply }, onTraded }: { desk: Desk; onT
     event.preventDefault();
     void run(async () => {
       await apply(trade("site", { kind: "add", symbol: quote.symbol, side, size, price: quote.price }));
+      setTyped(null);
       onTraded();
     });
   };
@@ -59,7 +62,7 @@ export function TradeForm({ desk: { view, apply }, onTraded }: { desk: Desk; onT
       </fieldset>
       <label>
         Put in, dollars
-        <input className="figures" inputMode="decimal" value={stake} maxLength={9} onChange={(event) => setStake(event.target.value.replace(/[^\d.]/g, ""))} />
+        <input className="figures" inputMode="decimal" value={stake} maxLength={9} onChange={(event) => setTyped(event.target.value.replace(/[^\d.]/g, ""))} />
       </label>
       <label>
         Leverage, {leverage}×
@@ -77,7 +80,7 @@ export function TradeForm({ desk: { view, apply }, onTraded }: { desk: Desk; onT
 function Preview({ facts, quote, side, size }: { facts: Desk["view"]["facts"]; quote: Quote; side: Side; size: number }) {
   const { liquidationPrice, distancePct } = outlook(facts, quote, side, size);
   const worth = `Worth ${dollars(size * quote.price)}.`;
-  if (liquidationPrice === null || distancePct === null) return <>{worth} It can’t be liquidated.</>;
+  if (liquidationPrice === null || distancePct === null) return <>{worth} Too small to get liquidated.</>;
   return (
     <>
       {worth} Liquidated at {price(liquidationPrice)}, {percent(distancePct)} away.
