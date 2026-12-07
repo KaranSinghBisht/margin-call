@@ -1,5 +1,4 @@
 .top {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
@@ -8,36 +7,26 @@
   color: #fff;
 }
 
-.scene {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
-}
-
+/* A window into the night: each position is a hill above its liquidation. */
 .stage {
   display: grid;
-  grid-template-rows: auto minmax(260px, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
-}
-
-.worth {
-  position: relative;
-  z-index: 1;
-  padding: 8px var(--margin) 0;
-  color: #c9d4ff;
-  pointer-events: none;
-}
-
-.sum {
+  background: var(--ground);
   color: #fff;
-  font-size: var(--size-hero);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
 }
 
-/* The hills may rise beside the number. */
-.field {
+.field,
+.quiet {
   position: relative;
-  margin-top: -88px;
+  width: 100%;
+  min-height: 350px;
+}
+
+/* Nothing open: the city sleeps. */
+.quiet {
+  height: 100%;
+  min-height: 300px;
 }
 
 .land {
@@ -52,12 +41,15 @@
   right: 0;
   bottom: calc(var(--height) * 100%);
   left: 0;
-  padding: 0 14px 5px;
   border-bottom: 3px dotted var(--window);
   color: var(--window);
   font-size: var(--size-small);
   text-align: right;
-  text-shadow: 0 0 4px var(--ground), 0 0 4px var(--ground), 0 0 8px var(--ground);
+}
+
+.callLine span {
+  padding: 1px 8px 2px;
+  background: var(--ground);
 }
 
 .short {
@@ -121,16 +113,20 @@
   font-size: var(--size-small);
 }
 
-.test,
 .first {
   display: grid;
-  gap: 8px;
-  padding: 20px var(--margin) 28px;
-  border-top: 3px dotted #ec3e4a;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  border-top: 3px dotted #404a8c;
 }
 
-.first {
-  border-top-color: #404a8c;
+.test {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  padding: 12px 20px 14px;
+  border-top: 3px dotted #ec3e4a;
 }
 
 .test label {
@@ -138,8 +134,7 @@
 }
 
 .test input {
-  width: 100%;
-  max-width: 720px;
+  flex: 1 1 200px;
   height: 28px;
   margin: 0;
   accent-color: #fff;
@@ -147,8 +142,8 @@
 
 .test p {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: 4px 16px;
+  min-width: 9.5em;
   color: #c9d4ff;
 }
 
@@ -206,8 +201,9 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 20px;
-  padding: 24px var(--margin) 32px 32px;
+  padding: 22px 24px 26px;
   background: #0a1238;
+  color: #fff;
 }
 
 .phone[data-ringing="true"] {
@@ -226,24 +222,6 @@
 
 .phone[data-ringing="true"] .note {
   color: var(--ink);
-}
-
-@media (max-width: 899px) {
-  .scene {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .phone {
-    padding: 28px var(--margin) 36px;
-  }
-
-  .stage {
-    grid-template-rows: auto 340px auto;
-  }
-
-  .field {
-    margin-top: 0;
-  }
 }
 
 @media (max-width: 599px) {
@@ -270,4 +248,63 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.25em;
+}
+
+/* At rest: one big key, things to say, and what happens by itself */
+
+.dial {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 15px 20px 16px;
+  border: 0;
+  background: var(--answer);
+  color: #fff;
+  font-size: 1.1875rem;
+  font-weight: 620;
+}
+
+.dial svg {
+  width: 30px;
+  height: 30px;
+}
+
+.dial:hover:enabled {
+  background: #24b062;
+}
+
+.resting {
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.rules {
+  display: grid;
+  gap: 14px;
+  align-self: end;
+  padding-top: 20px;
+  border-top: 3px dotted #404a8c;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  color: #dfe6ff;
+  line-height: 1.35;
+}
+
+.rules b {
+  padding: 7px 0 8px;
+  background: var(--window);
+  color: var(--ink);
+  font-weight: 660;
+  text-align: center;
+}
+
+.rules li + li b {
+  background: var(--danger);
+  color: #fff;
 }

@@ -13,7 +13,7 @@ const SIDES: readonly Side[] = ["long", "short"];
 const floorTo = (size: number, decimals: number) => Math.floor(size * 10 ** decimals + 1e-6) / 10 ** decimals;
 
 /** Opens a position, or adds to one. Says what it would lead to before anything happens. */
-export function TradeForm({ desk: { view, apply } }: { desk: Desk }) {
+export function TradeForm({ desk: { view, apply }, onTraded }: { desk: Desk; onTraded: () => void }) {
   const { facts } = view;
   const { markets = [] } = facts;
   const [symbol, setSymbol] = useState("SOL");
@@ -33,6 +33,7 @@ export function TradeForm({ desk: { view, apply } }: { desk: Desk }) {
     event.preventDefault();
     void run(async () => {
       await apply(trade("site", { kind: "add", symbol: quote.symbol, side, size, price: quote.price }));
+      onTraded();
     });
   };
   return (

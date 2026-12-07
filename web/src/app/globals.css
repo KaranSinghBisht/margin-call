@@ -112,3 +112,9 @@ a {
     scroll-behavior: auto;
   }
 }
+
+/* Corners knocked out by one big pixel, like the keys of the phone. */
+.notched {
+  --notch: 6px;
+  clip-path: polygon(var(--notch) 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch), 100% var(--notch), 100% calc(100% - var(--notch)), calc(100% - var(--notch)) calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, var(--notch) 100%, var(--notch) calc(100% - var(--notch)), 0 calc(100% - var(--notch)), 0 var(--notch), var(--notch) var(--notch));
+}

@@ -1,25 +1,28 @@
 "use client";
 
 import type { PlayTrade, PositionFacts } from "@/core";
+import { COVER_USD, payoutOf } from "@/core/bets/types";
 import accountStyles from "../account/account.module.css";
-import { percent, price, quantity, result } from "../format";
+import { dollars, percent, price, quantity, result } from "../format";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
-import { trade } from "./api";
+import { placeBet, trade } from "./api";
+import { coveredUsd, useBetting } from "./betting";
 import type { Desk } from "./useDesk";
 import styles from "./desk.module.css";
 
-export function Positions({ desk: { view, apply } }: { desk: Desk }) {
+export function Positions({ desk }: { desk: Desk }) {
+  const { view, apply } = desk;
   const { positions } = view.facts;
   const { busy, problem, run } = useTask();
   const cut = ({ symbol }: PositionFacts, bps: number) =>
     run(async () => {
       await apply(trade("site", { kind: "cut", symbol, bps }));
     });
-  if (positions.length === 0) return <p className={styles.empty}>Nothing open.</p>;
+  if (positions.length === 0) return <p className={styles.empty}>Nothing open. Use the ticket, or call and say “buy 10 SOL”.</p>;
   return (
     <>
-      <table className={`figures ${accountStyles.table}`}>
+      <table className={`figures ${accountStyles.table} ${styles.dense}`}>
         <thead>
           <tr>
             <th scope="col">Position</th>
@@ -27,6 +30,7 @@ export function Positions({ desk: { view, apply } }: { desk: Desk }) {
             <th scope="col">Price now</th>
             <th scope="col">Liquidated at</th>
             <th scope="col">Profit</th>
+            <th scope="col">Cover</th>
             <th scope="col">
               <span className="visually-hidden">Change</span>
             </th>
@@ -41,7 +45,10 @@ export function Positions({ desk: { view, apply } }: { desk: Desk }) {
               <td data-label="Got in at">{price(position.entryPrice)}</td>
               <td data-label="Price now">{price(position.markPrice)}</td>
               <td data-label="Liquidated at">{position.liquidationPrice === null ? "Never" : `${price(position.liquidationPrice)} (${percent(position.distancePct ?? 0)})`}</td>
-              <td data-label="Profit">{result(position.pnlUsd)}</td>
+              <td data-label="Profit">{Math.abs(position.pnlUsd) < 0.5 ? "Even" : result(position.pnlUsd)}</td>
+              <td data-label="Cover">
+                <CoverCell desk={desk} position={position} />
+              </td>
               <td className={styles.rowActions}>
                 <button type="button" disabled={busy} onClick={() => cut(position, 5_000)} aria-label={`Cut ${position.symbol} in half`}>
                   Halve
@@ -56,6 +63,23 @@ export function Positions({ desk: { view, apply } }: { desk: Desk }) {
       </table>
       <Problem text={problem} />
     </>
+  );
+}
+
+/** A bet on Jupiter that pays if the price keeps going the wrong way. Only offered once a position gets close. */
+function CoverCell({ desk, position }: { desk: Desk; position: PositionFacts }) {
+  const { busy, problem, send } = useBetting(desk);
+  const covered = coveredUsd(desk.view, position);
+  const cover = desk.view.cover.find(({ symbol }) => symbol === position.symbol);
+  if (covered > 0) return <span className={styles.covered}>Pays {dollars(covered)}</span>;
+  if (!cover) return <span className={styles.soft}>Not close yet</span>;
+  return (
+    <span className={styles.cover}>
+      <button type="button" disabled={busy || desk.view.betCashUsd < COVER_USD} onClick={() => void send(placeBet(cover.marketId, "yes", COVER_USD))} title={`Pays if ${cover.spoken}`} aria-label={`Cover your ${position.symbol} ${position.side} for ${dollars(COVER_USD)}. It pays if ${cover.spoken}.`}>
+        Cover for {dollars(COVER_USD)}
+      </button>
+      <span>{problem ?? `pays ${dollars(payoutOf(COVER_USD, cover.price))}`}</span>
+    </span>
   );
 }
 

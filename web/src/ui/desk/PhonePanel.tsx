@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { PLAY_ACT_LINE_PCT } from "@/core";
 import type { DeskView } from "@/server/app/desk";
 import { CallPanel } from "../call/CallPanel";
 import { Handset } from "../call/Handset";
@@ -9,15 +10,17 @@ import callStyles from "../call/call.module.css";
 import { ringMe } from "../phone/api";
 import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
-import { ringsByPhone } from "./ringer";
+import { CALL_LINE_PCT, ringsByPhone } from "./ringer";
 import type { BrowserLine } from "./useLine";
 import styles from "./stage.module.css";
 
 /** Things to say that fit what they have. The first ones are the surprising ones. */
-function ideas({ facts: { positions } }: DeskView): string[] {
+function ideas({ facts: { positions }, bets, ladder }: DeskView): string[] {
   const [nearest] = positions;
-  if (!nearest) return ["Buy 10 SOL", "Put $200 on bitcoin at 5x", "What’s ether at?"];
-  return [`Buy 2 more ${nearest.symbol}`, "Call me when my account doubles", `What if ${nearest.symbol} drops 10%?`, "Close half of it"];
+  const level = ladder.find((quote) => !quote.down && quote.symbol === (nearest?.symbol ?? "SOL"));
+  const odds = level ? [`What are the odds ${level.symbol} hits ${level.level.toLocaleString("en-US")}?`] : [];
+  if (!nearest) return ["Buy 10 SOL", "Put $200 on bitcoin at 5x", ...odds, "What is leverage?"];
+  return [bets.length ? "How are my bets doing?" : `Insure my ${nearest.symbol} ${nearest.side}`, ...odds, "Why could I get liquidated?", "Call me when my account doubles", `Close half my ${nearest.symbol}`];
 }
 
 function useOnScreen(place: RefObject<HTMLElement | null>): boolean {
@@ -50,21 +53,21 @@ function Phone({ view, line }: { view: DeskView; line: BrowserLine }) {
   const { state, answer, ignore, dial } = line;
   if (state.phase === "ringing") {
     return (
-      <div className={styles.phone} data-ringing>
+      <div className={`notched ${styles.phone}`} data-ringing>
         <Ringing onAnswer={answer} onIgnore={ignore} tone="day" />
       </div>
     );
   }
   if (state.phase === "talking") {
     return (
-      <div className={styles.phone}>
+      <div className={`notched ${styles.phone}`}>
         <CallPanel call={state.call} questions={ideas(view)} alwaysListen />
       </div>
     );
   }
   if (view.onThePhone && view.line) {
     return (
-      <div className={styles.phone} data-ringing>
+      <div className={`notched ${styles.phone}`} data-ringing>
         <h2 className="voice">It’s calling {view.line.phone}.</h2>
         <p className={styles.note}>Pick up. What you say there shows up here.</p>
       </div>
@@ -75,33 +78,51 @@ function Phone({ view, line }: { view: DeskView; line: BrowserLine }) {
 
 function Resting({ view, dialling, dial }: { view: DeskView; dialling: boolean; dial: BrowserLine["dial"] }) {
   return (
-    <div className={styles.phone}>
-      <h2 className="voice">Call it. Ask, or tell it what to do.</h2>
+    <div className={`notched ${styles.phone} ${styles.resting}`}>
+      <button type="button" className={`notched ${styles.dial}`} onClick={() => dial()} disabled={dialling}>
+        <Handset />
+        {dialling ? "Ringing" : "Call Margin Call"}
+      </button>
       <div className={callStyles.panel}>
-        <button type="button" className={callStyles.control} data-kind="answer" onClick={() => dial()} disabled={dialling}>
-          <span className={callStyles.disc}>
-            <Handset />
-          </span>
-          {dialling ? "Ringing" : "Call from here"}
-        </button>
-        <div className={callStyles.ask}>
-          <ul className={callStyles.questions}>
-            {ideas(view).map((words) => (
-              <li key={words}>
-                <button type="button" onClick={() => dial(words)} disabled={dialling}>
-                  {words}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className={callStyles.questions} aria-label="Things to say">
+          {ideas(view).map((words) => (
+            <li key={words}>
+              <button type="button" onClick={() => dial(words)} disabled={dialling}>
+                {words}
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      {ringsByPhone(view) ? <OnYourPhone phone={view.line!.phone} /> : <p className={styles.note}>When a position gets too close, this page rings. Connect your phone below and that rings instead, also when this page is closed.</p>}
+      <Rules view={view} />
+      {ringsByPhone(view) ? (
+        <OnYourPhone />
+      ) : (
+        <p className={styles.note}>
+          <a href="#phone">Connect your phone</a> and it rings there, also with this page closed.
+        </p>
+      )}
     </div>
   );
 }
 
-function OnYourPhone({ phone }: { phone: string }) {
+/** What happens by itself, in the order it would. */
+function Rules({ view }: { view: DeskView }) {
+  return (
+    <ol className={`figures ${styles.rules}`} aria-label="When a position gets close to liquidation">
+      <li>
+        <b>{view.line?.settings.callLinePct ?? CALL_LINE_PCT}%</b>
+        from liquidation, it rings {ringsByPhone(view) ? view.line!.phone : "this page"}
+      </li>
+      <li>
+        <b>{PLAY_ACT_LINE_PCT}%</b>
+        away, it cuts the position in half by itself, unless you said hold
+      </li>
+    </ol>
+  );
+}
+
+function OnYourPhone() {
   const [ringing, setRinging] = useState(false);
   const { busy, problem, run } = useTask();
   const ring = () =>
@@ -111,7 +132,6 @@ function OnYourPhone({ phone }: { phone: string }) {
     });
   return (
     <div className={styles.note}>
-      <p>When a position gets too close, it rings {phone}.</p>
       <button type="button" className={styles.plain} onClick={ring} disabled={busy}>
         {ringing ? "It should ring in a few seconds" : "Ring my phone now"}
       </button>

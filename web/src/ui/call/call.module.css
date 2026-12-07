@@ -38,7 +38,7 @@
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px 32px;
+  gap: 20px var(--between-keys, 32px);
 }
 
 .control {
@@ -64,10 +64,10 @@
   --notch: 8px;
   display: grid;
   place-items: center;
-  width: 88px;
-  height: 88px;
+  width: var(--disc, 88px);
+  height: var(--disc, 88px);
   clip-path: polygon(var(--notch) 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch), 100% var(--notch), 100% calc(100% - var(--notch)), calc(100% - var(--notch)) calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, var(--notch) 100%, var(--notch) calc(100% - var(--notch)), 0 calc(100% - var(--notch)), 0 var(--notch), var(--notch) var(--notch));
-  font-size: 2.5rem;
+  font-size: var(--digit, 2.5rem);
   font-weight: 480;
   line-height: 1;
   transition: transform 140ms var(--ease);
@@ -127,6 +127,7 @@
 
 .ask {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   width: min(100%, 520px);
 }
@@ -206,7 +207,7 @@
   }
 
   .controls {
-    gap: 16px 20px;
+    gap: 16px var(--between-keys, 20px);
   }
 
   .control {
@@ -234,7 +235,7 @@
 
   /* Beside the clock, so the questions and the chart both keep their space. */
   .control[data-kind="hang-up"] {
-    position: absolute;
+    position: var(--hang-up, absolute);
     top: -112px;
     right: 0;
     grid-auto-flow: row;

@@ -57,7 +57,7 @@ export function Hills({ positions, callLinePct = CALL_LINE_PCT }: { positions: P
             <b>
               {position.symbol} {position.side}
             </b>
-            <span className="figures">{position.distancePct === null ? "Can’t be liquidated" : `${percent(position.distancePct)} from liquidation`}</span>
+            <span className="figures">{position.distancePct === null ? "Can’t be liquidated" : `${percent(position.distancePct)} away`}</span>
             <span className="figures">{Math.abs(position.pnlUsd) < 0.5 ? "About even" : result(position.pnlUsd)}</span>
           </li>
         ))}
