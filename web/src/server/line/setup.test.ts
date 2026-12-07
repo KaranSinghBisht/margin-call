@@ -41,6 +41,16 @@ async function answerSetup() {
 }
 
 describe("connecting a phone", () => {
+  it("tells the page when the call is over and nobody typed the code", async () => {
+    const { services, dialled } = testServices();
+    const { setup, from } = await (await startSetup(post(proof(services.now())), services)).json();
+    expect(from).toMatch(/^\+1/);
+    const ask = async () => (await finishSetup(post({ setup }), services)).json();
+    expect(await ask()).toEqual({ line: null });
+    await person(services, dialled[0]).hangUp("no-answer");
+    expect(await ask()).toEqual({ line: null, over: true });
+  });
+
   it("takes a signature, and the code on the screen typed on the phone", async () => {
     const { dialled, services, answering, heard, code, finish } = await answerSetup();
     expect(dialled).toHaveLength(1);
@@ -103,12 +113,12 @@ describe("connecting a phone", () => {
     expect(await refusal(startSetup(post(proof(now)), services))).toBe("expired");
   });
 
-  it("rings one number at most three times an hour, whoever asks", async () => {
+  it("rings one number at most five times an hour, whoever asks", async () => {
     const { services, placeCall } = testServices();
     const asks = [];
-    for (let ask = 0; ask < 4; ask++) asks.push(await refusal(startSetup(post(proof(services.now())), services)));
-    expect(asks).toEqual(["accepted", "accepted", "accepted", "too-many"]);
-    expect(placeCall).toHaveBeenCalledTimes(3);
+    for (let ask = 0; ask < 6; ask++) asks.push(await refusal(startSetup(post(proof(services.now())), services)));
+    expect(asks).toEqual([...Array(5).fill("accepted"), "too-many"]);
+    expect(placeCall).toHaveBeenCalledTimes(5);
   });
 
   it("only takes the code from Twilio", async () => {

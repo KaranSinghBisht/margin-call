@@ -11,6 +11,8 @@ export const reportTalking = (store: Store, callId: string) => store.set(key(cal
 export const reportEngaged = (store: Store, callId: string) => store.set(key(callId, "engaged"), true, TTL);
 export const reportEnded = (store: Store, callId: string, now: number) => store.set(key(callId, "ended"), now, { ...TTL, onlyIfNew: true });
 
+export const hasEnded = async (store: Store, callId: string): Promise<boolean> => (await store.get<number>(key(callId, "ended"))) !== null;
+
 /** Adds to what is known about one account. Decisions in a call come one after another, so nothing else writes this meanwhile. */
 export async function reportOutcome(store: Store, callId: string, account: number | undefined, outcome: Outcome): Promise<void> {
   if (account === undefined) return;

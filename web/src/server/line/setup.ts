@@ -8,6 +8,7 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { connectMessage, toE164 } from "@/core";
 import { CODE_ASK, CODE_GONE, CODE_MISSED, CODE_RIGHT, CODE_WRONG } from "../call/words";
+import { hasEnded } from "../call/reports";
 import { link, newId } from "../call/tickets";
 import { onThePhone } from "../call/webhook";
 import { maskPhone } from "../crypto/phones";
@@ -29,9 +30,9 @@ import { viewOf } from "./view";
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 const BY_CALLER = { name: "connect:caller", max: 10, seconds: HOUR };
-const BY_USER = { name: "connect:user", max: 5, seconds: DAY };
-const BY_PHONE = { name: "connect:phone", max: 3, seconds: HOUR };
-const BY_PHONE_DAILY = { name: "connect:phone-day", max: 6, seconds: DAY };
+const BY_USER = { name: "connect:user", max: 10, seconds: DAY };
+const BY_PHONE = { name: "connect:phone", max: 5, seconds: HOUR };
+const BY_PHONE_DAILY = { name: "connect:phone-day", max: 10, seconds: DAY };
 /** Every code costs a phone call, so there's a limit for everyone together too. */
 const BY_EVERYONE = { name: "connect:all", max: 100, seconds: DAY };
 
@@ -93,7 +94,7 @@ export async function startSetup(request: Request, services: Services): Promise<
     if (isRefused(error)) await countEnded(services, counted, 0);
     return refused(error);
   });
-  return json({ setup: id, code: setup.code, phone: maskPhone(phone) });
+  return json({ setup: id, code: setup.code, phone: maskPhone(phone), from: desk.twilio.number });
 }
 
 /** Tells the site why a phone didn't ring, as far as it can do something about it. */
@@ -148,7 +149,8 @@ export async function finishSetup(request: Request, services: Services): Promise
   const { setup: id } = await readJson(request, finishBody);
   const setup = await store.get<Setup>(setupKey(id));
   if (!setup) throw new HttpError(410, "expired");
-  if (!setup.done) return json({ line: null });
+  // Without this the page would go on saying that it rings, long after it stopped.
+  if (!setup.done) return json({ line: null, ...((await hasEnded(store, id)) && { over: true }) });
   await store.delete(setupKey(id));
   const line = await getLine(store, setup.user);
   if (!line) throw new HttpError(410, "expired");

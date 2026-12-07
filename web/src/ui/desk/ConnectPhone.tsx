@@ -72,42 +72,52 @@ function PhoneNumber({ view, google, refresh, onRinging }: Props & { onRinging: 
 
 const CHECK_MS = 1_500;
 
-/** Asks our server until the code has been typed on the phone. Returns what went wrong, if anything did. */
-function usePhoneCheck(setup: string, onDone: () => Promise<void>): string | null {
-  const [problem, setProblem] = useState<string | null>(null);
+interface PhoneCheck {
+  /** The call ended, and nobody typed the code. */
+  over: boolean;
+  problem: string | null;
+}
+
+/** Asks our server until the code has been typed on the phone, or the call is over. */
+function usePhoneCheck(setup: string, onDone: () => Promise<void>): PhoneCheck {
+  const [state, setState] = useState<PhoneCheck>({ over: false, problem: null });
   useEffect(() => {
-    let over = false;
+    let left = false;
     let timer = setTimeout(check, CHECK_MS);
     async function check() {
       try {
-        const { line } = await checkPhone(setup);
-        if (over) return;
+        const { line, over } = await checkPhone(setup);
+        if (left) return;
         if (line) {
           // So that calls asked for on the phone keep to their day. Without it we go by the country of the number.
           await saveSettings({ timeZone: myTimeZone() }).catch(() => undefined);
           return await onDone();
         }
+        if (over) return setState({ over: true, problem: null });
       } catch (error) {
-        if (over) return;
-        setProblem(explain(error));
+        if (left) return;
+        setState({ over: false, problem: explain(error) });
         if (error instanceof ApiProblem && error.code === "expired") return;
       }
       timer = setTimeout(check, CHECK_MS);
     }
     return () => {
-      over = true;
+      left = true;
       clearTimeout(timer);
     };
   }, [setup, onDone]);
-  return problem;
+  return state;
 }
 
 function Code({ ringing, onDone, onStartOver }: { ringing: Connecting; onDone: () => Promise<void>; onStartOver: () => void }) {
-  const { setup, code, phone } = ringing;
-  const problem = usePhoneCheck(setup, onDone);
+  const { setup, code, phone, from } = ringing;
+  const { over, problem } = usePhoneCheck(setup, onDone);
+  if (over) return <Missed phone={phone} from={from} onStartOver={onStartOver} />;
   return (
     <div className={phoneStyles.form}>
-      <p>It’s ringing {phone}. Answer, open the keypad and type:</p>
+      <p>
+        It’s ringing {phone} from <b>{from}</b>. Answer, open the keypad and type:
+      </p>
       <p className={`figures ${phoneStyles.code}`} aria-label={[...code].join(" ")}>
         {[...code].map((digit, place) => (
           <span key={place} aria-hidden>
@@ -119,6 +129,25 @@ function Code({ ringing, onDone, onStartOver }: { ringing: Connecting; onDone: (
         It didn’t ring. Start again
       </button>
       <Problem text={problem} />
+    </div>
+  );
+}
+
+/** The usual reason is a silenced phone, and then a warning at 4 AM wouldn't get through either. */
+function Missed({ phone, from, onStartOver }: Pick<Connecting, "phone" | "from"> & { onStartOver: () => void }) {
+  return (
+    <div className={phoneStyles.form} role="status">
+      <p>
+        <b>We rang {phone}, but the call ended without the code.</b>
+      </p>
+      <p>
+        Didn’t hear it? Look for a missed call from {from}. If there is one, your phone was silenced: switch off Do Not Disturb, or save that number as a contact and let it through. That way it can wake you later, too.
+      </p>
+      <div className={phoneStyles.actions}>
+        <button type="button" className={styles.main} onClick={onStartOver}>
+          Try again
+        </button>
+      </div>
     </div>
   );
 }

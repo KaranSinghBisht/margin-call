@@ -29,6 +29,8 @@ export interface Connecting {
   setup: string;
   code: string;
   phone: string;
+  /** Our number. */
+  from: string;
 }
 
 export class ApiProblem extends Error {
@@ -46,8 +48,8 @@ export async function ask<T>(path: string, body?: object): Promise<T> {
   return reply;
 }
 
-/** The line is null until the code has been typed on the phone. */
-export const checkPhone = (setup: string) => ask<{ line: LineView | null }>("/api/line/finish", { setup });
+/** The line is null until the code has been typed on the phone. `over` if the call ended without it. */
+export const checkPhone = (setup: string) => ask<{ line: LineView | null; over?: boolean }>("/api/line/finish", { setup });
 export const saveSettings = (change: Partial<LineSettings>) => ask<{ line: LineView }>("/api/line/settings", change);
 export const removePhone = () => ask<{ line: null }>("/api/line/remove", {});
 export const ringMe = (practice: boolean, briefing = false) => ask<{ phone: string }>("/api/line/ring", { practice, briefing });
