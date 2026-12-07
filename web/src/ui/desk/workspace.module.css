@@ -220,6 +220,11 @@
   line-height: 1.15;
 }
 
+/* Takes the whole row where there are two sheets to a row. */
+.wide {
+  grid-column: 1 / -1;
+}
+
 /* The phone */
 
 .rail {

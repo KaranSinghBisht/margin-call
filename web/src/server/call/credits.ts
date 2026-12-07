@@ -1,10 +1,11 @@
 /** Every phone gets some free minutes. They count by phone, so a new account doesn't come with new ones. */
 
+import { FREE_MINUTES } from "@/core/plans";
 import type { Line } from "../line/lines";
 import type { Services } from "../services";
 import type { Store } from "../storage/store";
 
-export const FREE_SECONDS = 20 * 60;
+export const FREE_SECONDS = FREE_MINUTES * 60;
 const KEEP_SECONDS = 400 * 24 * 3600;
 const key = (phoneIndex: string) => `talked:${phoneIndex}`;
 
@@ -31,11 +32,13 @@ const SURE_SECONDS = 10 * 60;
 export interface Counted {
   pool: Pool;
   phoneIndex: string | null;
+  /** How many of the day's minutes one minute uses up, from `minutesFor`. Calls that are under way from before this was counted don't have it. */
+  weight?: number;
 }
 
-async function count({ store, now }: Pick<Needed, "store" | "now">, { pool, phoneIndex }: Counted, seconds: number): Promise<void> {
+async function count({ store, now }: Pick<Needed, "store" | "now">, { pool, phoneIndex, weight = 1 }: Counted, seconds: number): Promise<void> {
   const own = pool === "real" && phoneIndex ? store.increment(phoneKey(phoneIndex, now()), seconds, TWO_DAYS) : null;
-  await Promise.all([store.increment(dayKey(pool, now()), seconds, TWO_DAYS), own]);
+  await Promise.all([store.increment(dayKey(pool, now()), Math.round(seconds * weight), TWO_DAYS), own]);
 }
 
 /** Everyone's calls together have a daily limit, so that no crowd can use up the money that the next day's calls need. */

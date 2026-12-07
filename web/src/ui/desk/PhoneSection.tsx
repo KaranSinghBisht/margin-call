@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FREE_MINUTES } from "@/core/plans";
 import type { DeskView } from "@/server/app/desk";
 import type { LineView } from "@/server/line/view";
 import { removePhone, ringMe, saveSettings } from "../phone/api";
@@ -24,7 +25,7 @@ export function PhoneSection({ view, phones, google, refresh }: Props) {
   if (!phones) return <p className={styles.prose}>This copy of the site isn’t connected to the phone network. Until it is, this page rings.</p>;
   return (
     <>
-      <p className={styles.prose}>It rings before you’re liquidated, also at 4 AM with this page closed. Every phone gets 20 free minutes.</p>
+      <p className={styles.prose}>It rings before you’re liquidated, also at 4 AM with this page closed. Every phone gets {FREE_MINUTES} free minutes.</p>
       <ConnectPhone view={view} google={google} refresh={refresh} />
     </>
   );
@@ -56,6 +57,7 @@ function Connected({ view, line, refresh }: { view: DeskView; line: LineView; re
       <div className={styles.credit}>
         <meter min={0} max={credit.of} value={credit.left} aria-label="Free minutes left" />
         {minutes(credit.left)} of {minutes(credit.of)} free minutes left
+        <a href="#account">See the plans</a>
       </div>
       {view.kind === "wallet" && (
         <fieldset className={styles.sides} disabled={busy}>

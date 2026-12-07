@@ -1,0 +1,181 @@
+.plans {
+  --wall: #26378a;
+  --street: #142052;
+  --soft: #c9d4ff;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto auto 1fr auto;
+  row-gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plans[data-inside="true"] {
+  --wall: var(--ink);
+  --street: var(--morning-deep);
+  --soft: var(--ink-soft);
+}
+
+.plan {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  padding: 0;
+}
+
+.building {
+  align-self: end;
+  max-width: 100%;
+  height: auto;
+}
+
+.wall {
+  fill: var(--wall);
+}
+
+.lit {
+  fill: var(--window);
+}
+
+.dim {
+  fill: #e09a3e;
+}
+
+/* The street runs on under all three. */
+.head {
+  padding: 22px 32px 0 0;
+  border-top: 8px solid var(--street);
+}
+
+.head h3 {
+  font-size: var(--size-title);
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.price {
+  margin-top: 4px;
+  font-size: var(--size-lead);
+}
+
+.talk {
+  padding: 18px 32px 0 0;
+  font-weight: 620;
+}
+
+.plans small {
+  display: block;
+  color: var(--soft);
+  font-size: var(--size-small);
+  font-weight: 400;
+}
+
+.has {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  margin: 0;
+  padding: 16px 32px 0 0;
+  list-style: none;
+  line-height: 1.35;
+}
+
+.start,
+.soon,
+.yours {
+  justify-self: start;
+  margin-top: 26px;
+  padding: 12px 20px 13px;
+  font-weight: 620;
+  line-height: 1.2;
+}
+
+.start {
+  background: var(--window);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.start:hover {
+  background: #ffe0a1;
+}
+
+.start:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+
+.yours {
+  background: var(--window);
+  color: var(--ink);
+}
+
+.soon {
+  padding-inline: 0;
+  color: var(--soft);
+  font-weight: 400;
+}
+
+/* The front page's section around them. */
+.pricing {
+  padding: clamp(40px, 5vw, 80px) var(--margin) clamp(64px, 8vw, 120px);
+  background: var(--ground);
+  color: #fff;
+}
+
+.title {
+  max-width: 15ch;
+  font-size: clamp(2.25rem, 1.4rem + 3.2vw, 4.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+.text {
+  max-width: 52ch;
+  margin-top: 22px;
+  color: #d5dcff;
+  font-size: var(--size-lead);
+  line-height: 1.4;
+}
+
+/* Beside the words, the tall house reaches up into the empty half. */
+@media (min-width: 1000px) {
+  .pricing .plans {
+    margin-top: -72px;
+  }
+}
+
+@media (max-width: 999px) {
+  .pricing .plans {
+    margin-top: 48px;
+  }
+}
+
+@media (max-width: 719px) {
+  .plans {
+    display: block;
+  }
+
+  .plan {
+    display: block;
+  }
+
+  .plan + .plan {
+    margin-top: 56px;
+  }
+
+  .building {
+    display: block;
+  }
+
+  .start,
+  .yours {
+    display: inline-block;
+  }
+
+  .soon {
+    margin-top: 16px;
+  }
+}

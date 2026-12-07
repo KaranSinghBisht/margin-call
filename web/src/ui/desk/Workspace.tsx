@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { DeskView } from "@/server/app/desk";
 import { phone } from "../call/phone-audio";
 import { GuardPanel } from "../phone/GuardPanel";
+import { Plans } from "../plans/Plans";
 import { REPOSITORY } from "../shell/Header";
 import { Alerts } from "./Alerts";
 import { AppBar } from "./AppBar";
@@ -140,6 +141,11 @@ function AccountView({ desk, session, refresh }: PartProps) {
       <section className={`notched ${styles.sheet}`}>
         <h2>Your data</h2>
         <YourData desk={desk} onLeft={() => void refresh()} />
+      </section>
+      <section className={`notched ${styles.sheet} ${styles.wide}`}>
+        <h2>Plans</h2>
+        <p className={deskStyles.prose}>Warnings about your real positions never use up minutes. You only pay to talk: every lit window is a minute.</p>
+        <Plans inside />
       </section>
     </>
   );
