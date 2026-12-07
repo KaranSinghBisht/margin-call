@@ -20,6 +20,8 @@ export interface CallHost {
   think: (question: string, facts: AccountFacts, previous?: string) => Promise<Thought | null>;
   /** Something this call can't do that a real one could. Returns what to say instead. */
   refuse?: (action: Action) => string | null;
+  /** This call can only look. It says this instead of doing anything, or asking whether it should. */
+  onlyLooks?: string;
 }
 
 export interface CallView {
@@ -105,6 +107,7 @@ export class Conversation {
     const turn = await this.think(input, takeTurn(input));
     // They may have hung up while we were thinking.
     if (this.getView().status === "ended") return;
+    if (this.host.onlyLooks && (turn.action || turn.state.pending)) return this.deliver({ ...turn, say: this.host.onlyLooks, state: { ...turn.state, pending: null }, action: null });
     const refusal = turn.action && this.host.refuse?.(turn.action);
     if (refusal) return this.deliver({ ...turn, say: refusal, action: null });
     if (turn.action) return this.perform(facts, turn, turn.action);

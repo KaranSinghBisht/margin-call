@@ -32,8 +32,8 @@ export const STORIES: Record<BeatName, Story> = {
     call: [
       { from: "it", text: "Your account has doubled. You asked me to call when it did. Do you want out?" },
       { from: "you", text: "Close it." },
-      { from: "it", text: "Closing your whole short. Say yes to confirm." },
-      { from: "you", text: "Yes." },
+      { from: "it", text: "That closes your whole short. This is real money, so press 9 to confirm." },
+      { from: "you", text: "9" },
     ],
   },
   coder: {

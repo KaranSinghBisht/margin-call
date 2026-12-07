@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { toE164 } from "@/core";
 import type { DeskView } from "@/server/app/desk";
-import { ApiProblem, checkPhone, type Connecting, ringNumber, signAndRing } from "../phone/api";
+import { ApiProblem, checkPhone, type Connecting, ringNumber, saveSettings, signAndRing } from "../phone/api";
+import { myTimeZone } from "../phone/timeZone";
 import phoneStyles from "../phone/phone.module.css";
 import { Problem } from "../phone/Problem";
 import { explain, useTask } from "../phone/useTask";
@@ -81,7 +82,11 @@ function usePhoneCheck(setup: string, onDone: () => Promise<void>): string | nul
       try {
         const { line } = await checkPhone(setup);
         if (over) return;
-        if (line) return await onDone();
+        if (line) {
+          // So that calls asked for on the phone keep to their day. Without it we go by the country of the number.
+          await saveSettings({ timeZone: myTimeZone() }).catch(() => undefined);
+          return await onDone();
+        }
       } catch (error) {
         if (over) return;
         setProblem(explain(error));

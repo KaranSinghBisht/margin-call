@@ -16,6 +16,10 @@ export interface LineSettings {
   paused: boolean;
   /** A call every day at this minute of the day, in their time zone. Missing or null: none. */
   briefing?: { minute: number; timeZone: string } | null;
+  /** A call every so many hours during the day. Missing or null: none. */
+  updates?: { everyHours: number; timeZone: string } | null;
+  /** Where they are, as their browser says. Missing until a page has told us. */
+  timeZone?: string;
 }
 
 export interface Line {

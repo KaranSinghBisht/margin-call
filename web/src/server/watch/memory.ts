@@ -1,6 +1,7 @@
 /** What the watcher remembers between passes. Only the pass writes the state; calls leave it a note instead. */
 
 import { IDLE, type OtherCall, type WatchState } from "@/core";
+import type { AccountKind } from "../line/lines";
 import type { Store } from "../storage/store";
 
 export const stateKey = (user: string) => `watch:${user}`;
@@ -26,4 +27,14 @@ const STOPPED_AFTER_S = 45;
 export const notePass = (store: Store, now: number) => store.set(LAST_PASS, now, { ttlSeconds: STOPPED_AFTER_S });
 export const lastPass = (store: Store) => store.get<number>(LAST_PASS);
 
-export const clearWatch = (store: Store, user: string) => store.delete(stateKey(user), noteKey(user));
+/** When the last briefing or update was placed, and what the account was worth then. Null if nobody looked. */
+export interface LastUpdate {
+  at: number;
+  account: AccountKind;
+  usd: number | null;
+}
+export const updateKey = (user: string) => `updated:${user}`;
+export const readUpdate = (store: Store, user: string) => store.get<LastUpdate>(updateKey(user));
+export const noteUpdate = (store: Store, user: string, last: LastUpdate) => store.set(updateKey(user), last, { ttlSeconds: 3 * 24 * HOUR });
+
+export const clearWatch = (store: Store, user: string) => store.delete(stateKey(user), noteKey(user), updateKey(user));

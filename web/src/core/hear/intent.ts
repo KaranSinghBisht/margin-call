@@ -4,6 +4,7 @@ import { type AlertAsk, alertIn } from "./alerts";
 import { CUT_VERB, cutAmount, holdTime, priceTarget, type CutAmount, type PriceTarget } from "./amounts";
 import { numbersIn } from "./numbers";
 import { type OrderAsk, orderIn } from "./orders";
+import { updatesIn } from "./updates";
 
 /** Intents that carry nothing but their name. */
 type Plain =
@@ -31,6 +32,7 @@ export type Intent =
   | { kind: "cutPreview"; amount: CutAmount }
   | ({ kind: "order"; preview: boolean } & OrderAsk) // opening or adding: only where the account allows it
   | { kind: "alert"; ask: AlertAsk | null }
+  | { kind: "updates"; every: number | null } // "call me every two hours", in hours; null for "stop the updates"
   | { kind: "hold"; minutes: number; capped: boolean }
   | { kind: "whatIf"; target: PriceTarget };
 
@@ -92,6 +94,10 @@ const PRESENT: Record<string, string> = { bought: "buy", added: "add", doubled: 
 
 /** Trades, and questions that mention one. Anything unclear must not come out of here as a cut. */
 const TRADING: Rule[] = [
+  (text) => {
+    const every = updatesIn(text);
+    return every === undefined ? null : { kind: "updates", every };
+  },
   when(/\b(odds|chances?|probability|likelihood|how likely)\b/, "odds"),
   // Cover that they have is a bet. Asking for some is the next rule.
   (text) => (/\bmy (insurance|cover|hedge)\b|\bam i (still |already )?(insured|covered|hedged)\b/.test(text) && !/\b(buy|get|add|want|need)\b/.test(text) ? { kind: "bets" } : null),

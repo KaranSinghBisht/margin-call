@@ -1,13 +1,14 @@
 /** The daily briefing call, at the time someone picked in their own time zone. */
 
 import { greetingAt } from "@/core/speak/briefing";
-import { takeWarning } from "../call/budget";
+import type { AlertRule } from "@/core";
+import { takeRoutine } from "../call/budget";
 import { mayCall } from "../call/credits";
 import { ring } from "../call/place";
 import { newId } from "../call/tickets";
 import type { Line } from "../line/lines";
 import type { Services } from "../services";
-import { noteCall } from "./memory";
+import { noteCall, noteUpdate } from "./memory";
 
 /** If the watcher was down at the time, the briefing still comes within this long, and never later. */
 const LATE_MINUTES = 120;
@@ -31,24 +32,26 @@ export function localTime(now: number, timeZone: string): { date: string; minute
   return { date: `${part("year")}-${part("month")}-${part("day")}`, minute: Number(part("hour")) * 60 + Number(part("minute")) };
 }
 
-async function place(services: Services, user: string, line: Line, greeting: string): Promise<void> {
+/** Also starts the wait for the next update afresh, so that nobody gets a briefing and an update in a row. */
+export async function place(services: Services, user: string, line: Line, because: Extract<AlertRule, { kind: "briefing" }>, usd: number | null): Promise<void> {
   const callId = newId();
+  await noteUpdate(services.store, user, { at: services.now(), account: line.settings.account, usd });
   await noteCall(services.store, user, { callId, placedAt: services.now(), symbol: "", chat: true });
-  await ring(services, user, line, { callId, symbol: null, practice: null, because: { kind: "briefing", greeting } });
+  await ring(services, user, line, { callId, symbol: null, practice: null, because });
 }
 
 /** True when it rang. Each day once at most, even if the call isn't answered. */
-export async function ringBriefing(services: Services, user: string, line: Line): Promise<boolean> {
+export async function ringBriefing(services: Services, user: string, line: Line, usd: number): Promise<boolean> {
   const { store, now } = services;
   const { briefing, paused } = line.settings;
   if (!briefing || paused || !isTimeZone(briefing.timeZone)) return false;
   const { date, minute } = localTime(now(), briefing.timeZone);
   if (minute < briefing.minute || minute > briefing.minute + LATE_MINUTES) return false;
   if ((await store.get<string>(briefedKey(user))) === date) return false;
-  const allowed = (await mayCall(services, line)) && (await takeWarning(store, line, false));
+  const allowed = (await mayCall(services, line)) && (await takeRoutine(store, line));
   if (!allowed) return false;
   await store.set(briefedKey(user), date, KEEP);
-  await place(services, user, line, greetingAt(briefing.minute));
+  await place(services, user, line, { kind: "briefing", greeting: greetingAt(briefing.minute) }, usd);
   return true;
 }
 
@@ -60,6 +63,7 @@ export async function startTomorrowIfPast({ store, now }: Pick<Services, "store"
 
 /** "Brief me now", from the dashboard. */
 export function briefNow(services: Services, user: string, line: Line): Promise<void> {
-  const zone = line.settings.briefing?.timeZone;
-  return place(services, user, line, zone && isTimeZone(zone) ? greetingAt(localTime(services.now(), zone).minute) : "Hello");
+  const { timeZone, briefing } = line.settings;
+  const zone = timeZone ?? briefing?.timeZone;
+  return place(services, user, line, { kind: "briefing", greeting: zone && isTimeZone(zone) ? greetingAt(localTime(services.now(), zone).minute) : "Hello" }, null);
 }

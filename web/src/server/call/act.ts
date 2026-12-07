@@ -9,6 +9,7 @@ import { buyCover } from "../bets/play";
 import { reportError } from "../log";
 import { actOnPlay } from "../play/play";
 import type { Services } from "../services";
+import { setUpdates } from "../watch/updates";
 import { accountOf, guardOf, type Guarded, type Look } from "./look";
 import { practiceFacts, practiceStep } from "./practice";
 import { reportOutcome } from "./reports";
@@ -37,6 +38,7 @@ export async function act(services: Services, call: OpenCall, scene: Scene, deci
   const { action, state } = decided;
   if (!scene.live) return practise(call, decided);
   if (action.kind === "alert") return rememberAlert(services, call, scene, { ...decided, action });
+  if (action.kind === "updates") return changeUpdates(services, call, scene, { ...decided, action });
   if (action.kind === "cover") return cover(services, call, scene, { ...decided, action });
   if (scene.live.play) return play(services, call, scene, { ...decided, action }, deadline);
   const started = await start(services, call, scene.live, decided, deadline);
@@ -95,6 +97,12 @@ async function rememberAlert({ store }: Services, call: OpenCall, scene: Scene, 
   return { kind: "talk", output: afterAction(scene.facts, scene.facts, action, state, saved ? undefined : "failed"), counts: scene.counts, practice: call.practice };
 }
 
+async function changeUpdates(services: Services, call: OpenCall, scene: Scene, { action, state, say }: Decided & { action: Extract<Action, { kind: "updates" }> }): Promise<Step> {
+  const problem = (await setUpdates(services, call.user, call.since, action.everyHours)) ? undefined : "failed";
+  const settled = afterAction(scene.facts, scene.facts, action, state, problem);
+  return { kind: "talk", output: { ...settled, say: problem ? settled.say : `${say} ${settled.say}` }, counts: scene.counts, practice: call.practice };
+}
+
 /** Cover is play money only, and bought at once. */
 async function cover(services: Services, call: OpenCall, scene: Scene, { action, state, say }: Decided & { action: Extract<Action, { kind: "cover" }> }): Promise<Step> {
   const problem = scene.live?.play ? await buyCover(services, call.user, action.cover, action.usd, "call") : "failed";
@@ -102,7 +110,7 @@ async function cover(services: Services, call: OpenCall, scene: Scene, { action,
   return { kind: "talk", output: { ...settled, say: problem ? settled.say : `${say} ${settled.say}` }, counts: scene.counts, practice: call.practice };
 }
 
-type OnPlay = Decided & { action: Exclude<Action, { kind: "alert" | "cover" }> };
+type OnPlay = Decided & { action: Exclude<Action, { kind: "alert" | "cover" | "updates" }> };
 
 /** Play money trades at once, so the result comes in the same breath. */
 async function play(services: Services, call: OpenCall, scene: Scene, { action, state, say }: OnPlay, deadline: number): Promise<Step> {

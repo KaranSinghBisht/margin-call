@@ -9,6 +9,7 @@ import { getLine, removeLine } from "../line/lines";
 import { ownHost } from "../line/proof";
 import { forgetBetNotes } from "../bets/watch";
 import { actOnPlay, forgetPlay, pretend, seePlay, startAgain } from "../play/play";
+import { briefedKey } from "../watch/briefing";
 import type { Services } from "../services";
 import { clearedCookie, needSession } from "../user/session";
 import { deskOf } from "./desk";
@@ -104,6 +105,6 @@ export async function forgetMe(request: Request, services: Services): Promise<Re
   const user = await userOf(request, services);
   const line = await getLine(store, user);
   if (line) await removeLine(store, user, line.since);
-  await Promise.all([forgetPlay(store, user), forgetAlerts(store, user), forgetBetNotes(store, user)]);
+  await Promise.all([forgetPlay(store, user), forgetAlerts(store, user), forgetBetNotes(store, user), store.delete(briefedKey(user))]);
   return json({ forgotten: true }, 200, clearedCookie(services));
 }

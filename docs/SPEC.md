@@ -190,6 +190,8 @@ export function afterAction(before: AccountFacts, after: AccountFacts | null, ac
 - With play money, only a clear yes confirms. Silence, noise or "maybe" cancels and says nothing was changed.
 - With real money, no word confirms, because the line can hear its own voice. The question ends "This is real money, so press 9 to confirm", and
   no menu uses 9.
+- "Call me every two hours" sets up regular calls at once, from 1 to 12 hours apart, and "stop the updates" ends them. They say what the account
+  gained or lost since the last one. Between 11 PM and 8 AM they wait, and they have their own daily limit, so they can't use up a warning.
 - "No" doesn't reach the program. If the guard would still cut by itself, the voice says so and offers key 3.
 - Whatever a machine could have said doesn't count as a person, so the watcher rings again.
 - Intents handled without a model: how am I doing, profit or loss, price, distance to liquidation, entry, size, funding, what

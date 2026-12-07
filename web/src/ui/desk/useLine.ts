@@ -4,8 +4,10 @@ import type { DeskView } from "@/server/app/desk";
 import { type Acted, Conversation } from "../call/conversation";
 import { phone } from "../call/phone-audio";
 import { askAboutPlay } from "../call/think";
-import { addAlert, letGuardCut, placeBet, removeAlert, trade, type Changed } from "./api";
+import { addAlert, letGuardCut, placeBet, readDesk, removeAlert, trade, type Changed } from "./api";
 import { type Incoming, Ringer } from "./ringer";
+import { saveSettings } from "../phone/api";
+import { myTimeZone } from "../phone/timeZone";
 import type { Desk } from "./useDesk";
 
 export type LineState = { phase: "idle" | "dialling" } | { phase: "ringing"; about: Incoming } | { phase: "talking"; call: Conversation };
@@ -25,9 +27,12 @@ const withBets = (view: DeskView): AccountFacts => ({ ...view.facts, bets: view.
 function send(action: Action): Promise<Changed> {
   // News is ours to send. A call can't set it up.
   if (action.kind === "alert") return action.rule.kind === "news" || action.rule.kind === "briefing" ? Promise.reject(new Error("only we place these calls")) : addAlert(action.rule);
+  if (action.kind === "updates") return saveSettings({ updates: action.everyHours === null ? null : { everyHours: action.everyHours, timeZone: myTimeZone() } }).then(async () => ({ desk: await readDesk() }));
   if (action.kind === "cover") return placeBet(action.cover.marketId, "yes", action.usd);
   return trade("call", action);
 }
+
+const NEEDS_A_PHONE = "Connect your phone on this page first. Then I can call you.";
 
 /** The phone in the page: it rings by itself when something is wrong, and it can be rung. */
 export function useLine({ view, apply, latest }: Desk): BrowserLine {
@@ -46,7 +51,7 @@ export function useLine({ view, apply, latest }: Desk): BrowserLine {
 
   const talk = useCallback(
     (open: (call: Conversation) => void) => {
-      const call = new Conversation(phone, { facts: () => withBets(latest()), scope: "anytime", act, think: askAboutPlay });
+      const call = new Conversation(phone, { facts: () => withBets(latest()), scope: "anytime", act, think: askAboutPlay, refuse: ({ kind }) => (kind === "updates" && !latest().line ? NEEDS_A_PHONE : null) });
       current.current = call;
       phone.claim(call.hangUp);
       setState({ phase: "talking", call });

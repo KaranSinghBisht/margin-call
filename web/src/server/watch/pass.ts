@@ -13,13 +13,14 @@ import { confirmation } from "../guard/confirmation";
 import { warmCover } from "../bets/cover";
 import { betNotesKey, ringAboutBets } from "../bets/watch";
 import { briefedKey, ringBriefing } from "./briefing";
+import { ringUpdate } from "./updates";
 import { allUsers, getLine, lineKey, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
 import { isRefused } from "../phone/twilio";
 import type { Services } from "../services";
 import { actOnPlay, playKey } from "../play/play";
 import { preload } from "../storage/preload";
-import { noteCall, notePass, readWatch, saveWatch, stateKey, takeNote } from "./memory";
+import { noteCall, notePass, readWatch, saveWatch, stateKey, takeNote, updateKey } from "./memory";
 
 export interface PassSummary {
   lines: number;
@@ -68,7 +69,7 @@ export async function watchLine(services: Services, user: string): Promise<Did> 
   if (!(await store.set(lock, mine, { onlyIfNew: true, ttlSeconds: LOCK_SECONDS }))) return null;
   try {
     // Not the note about another call: it's read last, so that one placed meanwhile still counts.
-    const read = await preload(store, [lineKey(user), playKey(user), stateKey(user), alertsKey(user), betNotesKey(user), briefedKey(user)]);
+    const read = await preload(store, [lineKey(user), playKey(user), stateKey(user), alertsKey(user), betNotesKey(user), briefedKey(user), updateKey(user)]);
     const line = await getLine(read, user);
     return line ? await step({ ...services, store: read }, user, line) : null;
   } finally {
@@ -103,7 +104,7 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
     if (JSON.stringify(next.state) !== JSON.stringify(saved)) await saveWatch(store, user, next.state);
     // Between two tries of a warning, nothing else may take the line.
     if (next.state.phase !== "quiet" || !seen) return null;
-    const rang = (await ringAlert(services, user, line, seen)) || (await ringBriefing(services, user, line)) || (await ringAboutBets(services, user, line, seen));
+    const rang = (await ringAlert(services, user, line, seen)) || (await ringBriefing(services, user, line, seen.facts.equityUsd)) || (await ringUpdate(services, user, line, seen)) || (await ringAboutBets(services, user, line, seen));
     return rang ? "rang" : null;
   }
   await warn(services, user, line, next.state, next.decision.urgent);

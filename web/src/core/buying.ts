@@ -69,7 +69,7 @@ export function setAlert({ state, facts }: TurnInput, { ask }: Asked<"alert">, m
 export function openAlert(facts: AccountFacts, rule: AlertRule, canTrade: boolean): TurnOutput {
   if (rule.kind === "briefing") {
     const state: CallState = { mode: "ask", focus: facts.positions[0]?.symbol ?? null, pending: null, turns: 0, misses: 0, because: rule };
-    return reply(state, { say: `It's Margin Call. ${briefing(facts, rule.greeting)} ${ANYTHING_ELSE}` });
+    return reply(state, { say: `It's Margin Call. ${briefing(facts, rule)} ${ANYTHING_ELSE}` });
   }
   const about = (rule.kind === "price" && held(facts, rule.symbol)) || [...facts.positions].sort((a, b) => b.notionalUsd - a.notionalUsd)[0] || null;
   const state: CallState = { mode: "ask", focus: about?.symbol ?? null, pending: null, turns: 0, misses: 0, because: rule };

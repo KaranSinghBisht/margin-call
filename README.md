@@ -6,8 +6,11 @@ half, 2 to close it, 3 to hold. If you sleep through it, a program on Solana mak
 You can also call it: "How am I doing?", "What if SOL drops to 60?", "Close it."
 
 It knows your bets on prediction markets too, through Jupiter. It rings when one wins or moves 20 cents, answers "What are the odds
-SOL hits 80?" with what the markets charge, and while a position rides it offers cover: a bet that pays if the price keeps going the
-wrong way, near your liquidation price. If you like, it also calls every morning with a briefing.
+SOL hits 80?" with what the markets charge, and while a play position rides it offers cover: a bet that pays if the price keeps going the
+wrong way, near your liquidation price.
+
+Say "call me every two hours" and it does, with what your account gained or lost since the last call. Updates
+wait between 11 PM and 8 AM. Or pick a time for a daily briefing.
 
 **Try it: https://margin-call-line.vercel.app** · Built for the Solana Perps and Prediction Markets hackathon, December 2026.
 
@@ -24,7 +27,8 @@ Then ask it something: "Why could I get liquidated?"
 | The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
 | A thief with our key can't rob you | [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. The site's break-in names the test behind each refusal |
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
-| The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and only you can say yes: [`reword.ts`](web/src/core/reword.ts) |
+| The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and it can't answer for you: [`reword.ts`](web/src/core/reword.ts) |
+| Nothing said out loud can trade real money | The line can hear itself, so a spoken trade needs key 9, which no menu uses: `confirmation` in [`call.ts`](web/src/core/call.ts), tested under "real money" in [`call.test.ts`](web/src/core/call.test.ts) |
 | Bets and odds are live | Read from Jupiter's prediction API: [`jupiter.ts`](web/src/server/bets/jupiter.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
 | That night really happened | Phoenix's recorded prices and 332 liquidated wallets: [`count-liquidations.py`](data/count-liquidations.py) |
 

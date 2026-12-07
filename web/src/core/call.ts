@@ -12,6 +12,7 @@ import { quoted, readyToStart } from "./speak/orders";
 import * as say from "./speak/sentences";
 import * as trade from "./speak/trading";
 import { held, nextPrompt, reply } from "./turn";
+import { afterUpdates, setUpdates } from "./updates";
 import { DEFAULT_CALL_LINE_PCT, DEFAULT_HOLD_MINUTES, signedSize } from "./types";
 import type { AccountFacts, Action, ActionProblem, CallState, PositionFacts, Scope, TurnInput, TurnOutput } from "./types";
 
@@ -64,6 +65,7 @@ export function afterAction(
   const finish = (text: string, end = false) =>
     reply(state, { say: end ? text : `${text} ${say.ANYTHING_ELSE}`, state: { mode: "ask", misses: 1, warning: undefined }, end });
   if (action.kind === "add" || action.kind === "alert") return finish(afterBuying(after, action, problem !== undefined));
+  if (action.kind === "updates") return afterUpdates(after ?? before, action, state, problem !== undefined);
   if (action.kind === "cover") return finish(afterCover(action.cover, action.usd, problem !== undefined));
   if (problem === "stale" && after) return finish(trade.guardActedFirst(held(after, action.kind === "cut" ? action.symbol : state.focus), action.kind));
   // Only promise to leave it alone when the guard is certainly paused.
@@ -195,6 +197,7 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
     case "cut":
     case "order":
     case "alert":
+    case "updates":
     case "hold":
       return spoken(turn, text);
     case "goodbye": {
@@ -255,13 +258,14 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
     return reply(state, { say: `${say.notHeld(mention.name, facts)} ${nextPrompt(state, facts)}` });
   }
   if (intent.kind === "order" && facts.markets) return proposeOrder(turn, intent, mention, held(facts, state.focus) ?? facts.positions[0] ?? null);
+  if (intent.kind === "updates") return setUpdates(turn, intent.every);
   if (intent.kind === "alert") return setAlert(turn, intent, mention, held(facts, state.focus) ?? facts.positions[0] ?? null);
   return respond(turn, intent, mention?.position ?? null, text);
 }
 
 /** Intents that mean the same whichever market is mentioned. */
 const ABOUT_NOBODY = new Set<Intent["kind"]>([
-  "whoAreYou", "balance", "positions", "bets", "odds", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "unknown",
+  "whoAreYou", "balance", "positions", "bets", "odds", "leverage", "help", "repeat", "leave", "pause", "present", "voicemail", "screener", "goodbye", "thanks", "advice", "cantDo", "order", "alert", "updates", "unknown",
 ]);
 
 function respond(turn: TurnInput, intent: Intent, named: PositionFacts | null, text = ""): TurnOutput {

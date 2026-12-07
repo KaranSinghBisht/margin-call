@@ -10,8 +10,8 @@ const safe = { ...solLong, liquidationPrice: 40, distancePct: 40 };
 describe("the briefing's words", () => {
   it("greets for the time of day, then says where everything stands", () => {
     expect([greetingAt(7 * 60), greetingAt(13 * 60), greetingAt(21 * 60)]).toEqual(["Good morning", "Good afternoon", "Good evening"]);
-    expect(briefing(account([safe]), "Good morning")).toBe("Good morning. Here's your briefing. Your account is worth $257. Your SOL long is down $243, and it's 40 percent from liquidation.");
-    expect(briefing(account([], { equityUsd: 500 }), "Hello")).toBe("Hello. Here's your briefing. You have no open positions. Your account is worth $500.");
+    expect(briefing(account([safe]), { greeting: "Good morning" })).toBe("Good morning. Here's your briefing. Your account is worth $257. Your SOL long is down $243, and it's 40 percent from liquidation.");
+    expect(briefing(account([], { equityUsd: 500 }), { greeting: "Hello" })).toBe("Hello. Here's your briefing. You have no open positions. Your account is worth $500.");
   });
 
   it("knows time zones, and refuses made-up ones", () => {

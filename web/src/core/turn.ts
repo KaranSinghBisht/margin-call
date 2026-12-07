@@ -13,7 +13,7 @@ export function reply(state: CallState, change: Change): TurnOutput {
 export const held = (facts: Pick<AccountFacts, "positions">, symbol: string | null) => facts.positions.find((position) => position.symbol === symbol) ?? null;
 
 /** The keys in a ring, an invitation otherwise. `about` is the position the answer was about. */
-export function nextPrompt(state: CallState, facts: AccountFacts, about: PositionFacts | null = null): string {
+export function nextPrompt(state: CallState, facts: Pick<AccountFacts, "positions">, about: PositionFacts | null = null): string {
   const ringing = state.mode === "ring" ? held(facts, state.focus) : null;
   if (!ringing) return say.ANYTHING_ELSE;
   return about === ringing ? say.CHOICES : say.choicesFor(ringing);

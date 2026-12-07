@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { LineSettings } from "@/server/line/lines";
 import { ringMe, saveSettings } from "../phone/api";
+import { myTimeZone } from "../phone/timeZone";
 import phoneStyles from "../phone/phone.module.css";
 import styles from "./desk.module.css";
 
@@ -27,7 +28,7 @@ export function Briefing({ settings, busy, change }: Props) {
   const saved = settings.briefing ?? null;
   const [clock, setClock] = useState(saved ? toClock(saved.minute) : "08:00");
   const minute = toMinute(clock);
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = myTimeZone();
   return (
     <div className={phoneStyles.form}>
       <label className={phoneStyles.inline}>

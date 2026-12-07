@@ -74,8 +74,8 @@ export type AlertRule =
   | { kind: "equity"; above: boolean; at: number; said: string }
   /** Something worth a call that nobody had to ask for, such as a bet that won. `said` opens the call. Never set by a person. */
   | { kind: "news"; said: string }
-  /** The daily call they asked for: where everything stands. `greeting` fits their time of day. */
-  | { kind: "briefing"; greeting: string };
+  /** A call they asked for, every day or every few hours: where everything stands. `greeting` fits their time of day, `since` is what the account was worth last time. */
+  | { kind: "briefing"; greeting: string; since?: { usd: number; hours: number } };
 
 /** Calls that are ours to place. Nobody sets these up from a call or a form. */
 export type Unasked = Extract<AlertRule, { kind: "news" | "briefing" }>;
@@ -86,6 +86,8 @@ export type Action =
   /** Opens a position or adds to one. `price` is the one that was read out. Only where `AccountFacts.markets` has it. */
   | { kind: "add"; symbol: string; side: Side; size: number; price: number }
   | { kind: "alert"; rule: AlertRule }
+  /** A call every so many hours with an update, or null to stop them. */
+  | { kind: "updates"; everyHours: number | null }
   | { kind: "hold"; minutes: number }
   /** Buys a bet that pays if the price gets to `cover.level`. Play money only. */
   | { kind: "cover"; cover: Cover; usd: number };

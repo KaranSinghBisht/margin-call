@@ -9,6 +9,7 @@ import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
 import { Briefing } from "./Briefing";
 import { ConnectPhone } from "./ConnectPhone";
+import { Updates } from "./Updates";
 import styles from "./desk.module.css";
 
 interface Props {
@@ -87,6 +88,7 @@ function Connected({ view, line, refresh }: { view: DeskView; line: LineView; re
           Remove this phone
         </button>
       </div>
+      <Updates key={settings.updates?.everyHours ?? 0} settings={settings} busy={busy} change={change} />
       <Briefing settings={settings} busy={busy} change={change} />
       {view.kind === "wallet" && <p>Removing the phone doesn’t switch off a guard on your Phoenix account. That’s the section below.</p>}
       <Problem text={problem} />

@@ -5,7 +5,8 @@ import { mayAsk } from "../call/budget";
 import { openToday, secondsLeft } from "../call/credits";
 import { ringBack, ringPractice } from "../call/place";
 import { briefNow, isTimeZone, startTomorrowIfPast } from "../watch/briefing";
-import { clearWatch } from "../watch/memory";
+import { clearWatch, noteUpdate } from "../watch/memory";
+import { LEAST_HOURS, MOST_HOURS } from "@/core/updates";
 import { HttpError, json, readJson } from "../http/http";
 import type { Services } from "../services";
 import { kindOf } from "../user/session";
@@ -18,8 +19,10 @@ import { viewOf } from "./view";
 const RINGS = { name: "ring-me", max: 1, seconds: 45 };
 const RINGS_PER_DAY = { name: "ring-me-day", max: 15, seconds: 24 * 3600 };
 
-const briefing = z.object({ minute: z.number().int().min(0).max(24 * 60 - 1), timeZone: z.string().min(1).max(64).refine(isTimeZone) }).nullable();
-const settingsBody = z.object({ account: z.enum(["play", "phoenix"]), callLinePct: z.number().min(1).max(50), paused: z.boolean(), briefing }).partial();
+const timeZone = z.string().min(1).max(64).refine(isTimeZone);
+const briefing = z.object({ minute: z.number().int().min(0).max(24 * 60 - 1), timeZone }).nullable();
+const updates = z.object({ everyHours: z.number().int().min(LEAST_HOURS).max(MOST_HOURS), timeZone }).nullable();
+const settingsBody = z.object({ account: z.enum(["play", "phoenix"]), callLinePct: z.number().min(1).max(50), paused: z.boolean(), briefing, updates, timeZone }).partial();
 
 export async function saveSettings(request: Request, services: Services): Promise<Response> {
   ownHost(request, services.config);
@@ -30,6 +33,7 @@ export async function saveSettings(request: Request, services: Services): Promis
   if (!changed) throw new HttpError(404, "no-line");
   // What was said about the old account doesn't hold for the new one: the watcher numbers both from 0, and a hold would keep it quiet.
   if (changed.settings.account !== line.settings.account) await clearWatch(services.store, user);
+  if (change.updates) await noteUpdate(services.store, user, { at: services.now(), account: changed.settings.account, usd: null });
   if (change.briefing) await startTomorrowIfPast(services, user, change.briefing);
   return json({ line: await viewOf(services.store, changed, desk) });
 }
