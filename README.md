@@ -164,4 +164,4 @@ voice (Apache 2.0) for the recordings on the site.
 | `data/` | That night's prices, and the script that counts the liquidations |
 | `docs/` | The build spec and the design notes |
 
-Not made by Phoenix. Not financial advice.
+The code is free to use under the [MIT License](LICENSE). Not made by Phoenix, Jupiter or World. Not financial advice.
