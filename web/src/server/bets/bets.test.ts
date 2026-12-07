@@ -75,3 +75,21 @@ describe("play bets from the dashboard", () => {
     expect(after.betCashUsd).toBeCloseTo(200 - 30 + (30 / 0.76) * 0.88, 6);
   });
 });
+
+describe("calls about bets", () => {
+  it("ring once when a play bet wins, and never about the same win again", async () => {
+    const test = testServices({ quotes: [SOL], priceMarkets: [dip], markets: { m55: market(0.25) } });
+    await test.connect({ account: "play" });
+    expect(await placePlayBet(test.services, WALLET, "m55", "yes", 10)).toBe(true);
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(0);
+    test.world.markets.m55 = { ...market(0.25), status: "closed", result: "yes", pricing: null };
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(1);
+    expect(await person(test.services, test.dialled[0]).pickUp()).toBe("It's Margin Call. You won $40 on Solana dips to 55 dollars between December 7 and 13. Ask me anything.");
+    test.advance(10 * 60_000);
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(1);
+    expect((await seePlay(test.services, WALLET)).account.betCashUsd).toBe(230);
+  });
+});

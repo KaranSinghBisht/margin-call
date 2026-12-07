@@ -11,6 +11,7 @@ import { readReport } from "../call/reports";
 import { newId } from "../call/tickets";
 import { confirmation } from "../guard/confirmation";
 import { warmCover } from "../bets/cover";
+import { ringAboutBets } from "../bets/watch";
 import { allUsers, getLine, type Line } from "../line/lines";
 import { KnownError, reportError } from "../log";
 import { isRefused } from "../phone/twilio";
@@ -95,7 +96,8 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
   }
   if (next.decision.kind !== "ring" || next.state.phase !== "ringing") {
     await saveWatch(store, user, next.state);
-    return next.state.phase !== "ringing" && seen && (await ringAlert(services, user, line, seen)) ? "rang" : null;
+    if (next.state.phase === "ringing" || !seen) return null;
+    return (await ringAlert(services, user, line, seen)) || (await ringAboutBets(services, user, line, seen)) ? "rang" : null;
   }
   await warn(services, user, line, next.state, next.decision.urgent);
   return "rang";

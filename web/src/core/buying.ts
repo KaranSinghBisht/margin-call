@@ -69,7 +69,8 @@ export function openAlert(facts: AccountFacts, rule: AlertRule, canTrade: boolea
   const about = (rule.kind === "price" && held(facts, rule.symbol)) || [...facts.positions].sort((a, b) => b.notionalUsd - a.notionalUsd)[0] || null;
   const state: CallState = { mode: "ask", focus: about?.symbol ?? null, pending: null, turns: 0, misses: 0, because: rule };
   const next = about && canTrade ? `${say.standing(about)} ${say.CLOSE_OR_KEEP}` : "Ask me anything.";
-  return reply(state, { say: `It's Margin Call. ${say.alertNews(rule)} ${say.YOU_ASKED} ${next}` });
+  const asked = rule.kind === "news" ? "" : ` ${say.YOU_ASKED}`;
+  return reply(state, { say: `It's Margin Call. ${say.alertNews(rule)}${asked} ${next}` });
 }
 
 /** What to say once an order or an alert has been carried out, or hasn't. */

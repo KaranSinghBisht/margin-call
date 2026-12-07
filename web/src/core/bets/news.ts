@@ -1,0 +1,40 @@
+/** What about someone's bets is worth a call: a win they haven't heard about, or a big swing. Pure. */
+
+import { money, price } from "../speak/numbers";
+import { upOrDown } from "../speak/sentences";
+import type { BetFacts } from "./types";
+
+export interface BetNotes {
+  /** The price of each open bet when it was last told about, or first seen. */
+  prices: Record<string, number>;
+  /** Wins that have been told about. */
+  told: string[];
+}
+
+export const NO_NOTES: BetNotes = { prices: {}, told: [] };
+
+/** A move this large in a contract's price, in dollars, is worth a call. */
+export const SWING = 0.2;
+const KEPT_TOLD = 50;
+
+export interface BetNews {
+  /** What to open the call with, or null when there's nothing to tell. */
+  said: string | null;
+  notes: BetNotes;
+}
+
+const swung = (bet: BetFacts, from: number) =>
+  `Your bet on ${bet.spoken} has moved from ${price(from)} to ${price(bet.price ?? from)} a contract. It's worth ${money(bet.valueUsd ?? 0)} now, ${upOrDown(bet.pnlUsd ?? 0)}.`;
+
+/** One piece of news at a time, a win first. Bets seen for the first time are only noted. */
+export function betNews(bets: BetFacts[], notes: BetNotes): BetNews {
+  const win = bets.find((bet) => bet.status === "won" && !notes.told.includes(bet.id));
+  const prices = { ...notes.prices };
+  for (const bet of bets) if (bet.price !== null && prices[bet.id] === undefined) prices[bet.id] = bet.price;
+  // Bets that are gone don't need a price any more.
+  for (const id of Object.keys(prices)) if (!bets.some((bet) => bet.id === id)) delete prices[id];
+  if (win) return { said: `You won ${money(win.payoutUsd)} on ${win.spoken}.`, notes: { prices, told: [win.id, ...notes.told].slice(0, KEPT_TOLD) } };
+  const moved = bets.find((bet) => bet.status === "open" && bet.price !== null && Math.abs(bet.price - prices[bet.id]) >= SWING - 1e-9);
+  if (!moved || moved.price === null) return { said: null, notes: { ...notes, prices } };
+  return { said: swung(moved, prices[moved.id]), notes: { told: notes.told, prices: { ...prices, [moved.id]: moved.price } } };
+}

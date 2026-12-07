@@ -68,7 +68,9 @@ export type Side = PositionFacts["side"];
 export type AlertRule =
   | { kind: "price"; symbol: string; spoken: string; above: boolean; at: number }
   /** The account is worth `at` dollars. `said` is how to put it: "Your account has doubled." */
-  | { kind: "equity"; above: boolean; at: number; said: string };
+  | { kind: "equity"; above: boolean; at: number; said: string }
+  /** Something worth a call that nobody had to ask for, such as a bet that won. `said` opens the call. Never set by a person. */
+  | { kind: "news"; said: string };
 
 export type Action =
   /** 5000 bps is half, 10000 closes it. `agreed` is the position the person agreed to cut; the guard refuses a larger or opposite one. */

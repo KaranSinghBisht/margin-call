@@ -53,6 +53,7 @@ export const readyToStart = (facts: AccountFacts) => `You have no open positions
 // Alerts
 
 export function alertSet(rule: AlertRule): string {
+  if (rule.kind === "news") return rule.said;
   if (rule.kind === "price") return `Okay. I'll call you when ${rule.spoken} gets ${rule.above ? "up" : "down"} to ${price(rule.at)}.`;
   return `Okay. I'll call you when your account is worth ${money(rule.at)}${rule.above ? "" : " or less"}.`;
 }

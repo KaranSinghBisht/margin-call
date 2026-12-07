@@ -23,7 +23,8 @@ const TITLE = "Margin Call is calling";
 const withBets = (view: DeskView): AccountFacts => ({ ...view.facts, bets: view.bets, cover: view.cover });
 
 function send(action: Action): Promise<Changed> {
-  if (action.kind === "alert") return addAlert(action.rule);
+  // News is ours to send. A call can't set it up.
+  if (action.kind === "alert") return action.rule.kind === "news" ? Promise.reject(new Error("news can't be set")) : addAlert(action.rule);
   if (action.kind === "cover") return placeBet(action.cover.marketId, "yes", action.usd);
   return trade("call", action);
 }

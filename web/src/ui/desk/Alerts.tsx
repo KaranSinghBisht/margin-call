@@ -11,6 +11,7 @@ import type { Desk } from "./useDesk";
 import styles from "./desk.module.css";
 
 function inWords(rule: AlertRule): string {
+  if (rule.kind === "news") return rule.said;
   if (rule.kind === "price") return `When ${rule.symbol} gets ${rule.above ? "up" : "down"} to ${price(rule.at)}`;
   return `When your account is ${rule.above ? "up" : "down"} to ${dollars(rule.at)}`;
 }
@@ -27,7 +28,7 @@ export function Alerts({ desk: { view, apply } }: { desk: Desk }) {
   const quote = markets.find(({ symbol }) => symbol === about);
   const wanted = Number(at);
 
-  const ruleFrom = (): AlertRule => {
+  const ruleFrom = (): Exclude<AlertRule, { kind: "news" }> => {
     if (!quote) return { kind: "equity", above: true, at: facts.equityUsd * 2, said: "Your account has doubled." };
     if (!(wanted > 0)) throw new ApiProblem("bad-price");
     return { kind: "price", symbol: quote.symbol, spoken: quote.spoken, above: wanted > quote.price, at: wanted };

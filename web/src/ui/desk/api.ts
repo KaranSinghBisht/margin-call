@@ -37,7 +37,7 @@ export const sellBet = (id: string) => ask<Changed>("/api/desk/bet/sell", { id }
 const SAID: Record<string, string> = { "Your account has doubled.": "doubled", "Your account has lost half.": "half" };
 
 /** The server writes the words itself, so only the meaning travels. */
-export function addAlert(rule: AlertRule): Promise<Changed> {
+export function addAlert(rule: Exclude<AlertRule, { kind: "news" }>): Promise<Changed> {
   const { kind, above, at } = rule;
   return ask("/api/desk/alert", rule.kind === "price" ? { kind, above, at, symbol: rule.symbol } : { kind, above, at, said: SAID[rule.said] });
 }

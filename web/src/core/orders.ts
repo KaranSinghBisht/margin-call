@@ -78,6 +78,7 @@ export function alertRule(facts: AccountFacts, ask: AlertAsk, mention: MarketMen
 
 /** Whether an alert should ring now. False when its market can't be seen. */
 export function alertDue(rule: AlertRule, facts: AccountFacts): boolean {
+  if (rule.kind === "news") return false;
   const value =
     rule.kind === "equity"
       ? facts.equityUsd

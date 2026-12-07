@@ -165,8 +165,8 @@ export function playBetFacts(
       ...(market ? {} : { unpriced: true }),
     };
   });
-  const done = (account.betResults ?? []).map((result, index): BetFacts => ({
-    id: `result-${index}`,
+  const done = (account.betResults ?? []).map((result): BetFacts => ({
+    id: `result-${result.at}-${result.spoken}`,
     marketId: "",
     spoken: result.spoken,
     side: "yes",

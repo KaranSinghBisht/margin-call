@@ -6,6 +6,7 @@ import { account, btcShort, solLong } from "../testFacts";
 import type { AccountFacts, CallState, TurnInput } from "../types";
 import { bestCover, type PriceMarket } from "./cover";
 import { betName, strikeOf } from "./names";
+import { betNews, NO_NOTES } from "./news";
 import { betsSummary } from "./speak";
 import type { BetFacts, Cover } from "./types";
 import { placeBet, playBetFacts, settleBets, type BetMarket } from "./wallet";
@@ -108,5 +109,27 @@ describe("bets and cover on a call", () => {
     ];
     const asked = takeTurn(turn(play({ bets }), openCall(play({ bets }), "ask").state, "how are my bets doing"));
     expect(asked.say).toBe("Your bet on Lakers, in Lakers vs. Celtics is worth $30, up $10. Anything else?");
+  });
+});
+
+describe("news about bets", () => {
+  const open = (price: number): BetFacts => ({
+    id: "a", marketId: "a", spoken: "Lakers, in Lakers vs. Celtics", side: "yes", contracts: 50, avgPrice: 0.4, price, costUsd: 20, valueUsd: 50 * price, pnlUsd: 50 * price - 20, payoutUsd: 50, status: "open", live: true, closesAt: null,
+  });
+
+  it("notes a new bet, then tells about a big swing once", () => {
+    const first = betNews([open(0.4)], NO_NOTES);
+    expect(first.said).toBeNull();
+    expect(betNews([open(0.5)], first.notes).said).toBeNull();
+    const swing = betNews([open(0.65)], first.notes);
+    expect(swing.said).toBe("Your bet on Lakers, in Lakers vs. Celtics has moved from 40 cents to 65 cents a contract. It's worth about $33 now, up about $13.");
+    expect(betNews([open(0.7)], swing.notes).said).toBeNull();
+  });
+
+  it("tells about a win once, before anything else", () => {
+    const won: BetFacts = { ...open(0.9), id: "b", status: "won", price: null, valueUsd: null, pnlUsd: null };
+    const told = betNews([open(0.9), won], { prices: { a: 0.4 }, told: [] });
+    expect(told.said).toBe("You won $50 on Lakers, in Lakers vs. Celtics.");
+    expect(betNews([won], told.notes).said).toBeNull();
   });
 });
