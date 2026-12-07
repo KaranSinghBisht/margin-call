@@ -17,7 +17,7 @@ import { reportError } from "../log";
 import { isRefused } from "../phone/twilio";
 import { askForDigits, sayAndHangUp } from "../phone/twiml";
 import { languageOf, voiceIn } from "../phone/voice";
-import { countEnded, countPlaced, openToday } from "../call/credits";
+import { countEnded, countPlaced, openToday, type Counted } from "../call/credits";
 import type { PhoneDesk, Services } from "../services";
 import { kindOf, needSession, sessionCookie } from "../user/session";
 import { connectLine, DEFAULT_SETTINGS, getLine, type Line } from "./lines";
@@ -86,9 +86,10 @@ export async function startSetup(request: Request, services: Services): Promise<
   const setup: Setup = { user, phone: desk.vault.encrypt(phone, user), code: String(randomInt(10 ** CODE_DIGITS)).padStart(CODE_DIGITS, "0"), done: false };
   await store.set(setupKey(id), setup, { ttlSeconds: CODE_MINUTES * 60 });
   const url = link(desk, "code", { setup: id, language: languageOf(phone) }, now());
-  await countPlaced(services, "setup");
-  await desk.twilio.placeCall({ to: phone, url, statusCallback: link(desk, "status", { callId: id, phoneIndex: null, pool: "setup" }, now()) }).catch(async (error: unknown) => {
-    if (isRefused(error)) await countEnded(services, "setup", 0);
+  const counted: Counted = { pool: "setup", phoneIndex: null };
+  await countPlaced(services, counted);
+  await desk.twilio.placeCall({ to: phone, url, statusCallback: link(desk, "status", { callId: id, ...counted }, now()) }).catch(async (error: unknown) => {
+    if (isRefused(error)) await countEnded(services, counted, 0);
     return refused(error);
   });
   return json({ setup: id, code: setup.code, phone: maskPhone(phone) });

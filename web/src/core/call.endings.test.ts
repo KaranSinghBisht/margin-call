@@ -91,7 +91,8 @@ describe("silence, voicemail and endings", () => {
   });
 
   it("doesn't offer keys that no longer work", () => {
-    const unclear = turn(turn(ring(), { heard: "close it" }).state, { heard: "hmm, not sure" });
+    const facts: AccountFacts = { ...oneLong, source: "play" };
+    const unclear = turn(turn(ring(), { heard: "close it", facts }).state, { heard: "hmm, not sure", facts });
     expect(unclear.say).toContain("Press 1 to cut your SOL long in half");
     for (const last of [unclear, turn(ring(), { heard: "what's the price" }), { ...unclear, say: `It depends.${menu(ring(), oneLong)}` }]) expect(outOfTime(last).say).not.toContain("Press");
   });

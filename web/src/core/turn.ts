@@ -7,7 +7,7 @@ type Change = Partial<Omit<TurnOutput, "state">> & { state?: Partial<CallState> 
 
 /** Every reply drops a pending trade or question and resets the silence count, unless it says otherwise. */
 export function reply(state: CallState, change: Change): TurnOutput {
-  return { say: "", action: null, needsModel: false, end: false, ...change, state: { ...state, pending: null, wants: undefined, misses: 0, ...change.state } };
+  return { say: "", action: null, needsModel: false, end: false, ...change, state: { ...state, pending: null, wants: undefined, asks: undefined, misses: 0, ...change.state } };
 }
 
 export const held = (facts: Pick<AccountFacts, "positions">, symbol: string | null) => facts.positions.find((position) => position.symbol === symbol) ?? null;

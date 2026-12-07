@@ -78,7 +78,8 @@ export function playFacts(account: PlayAccount, quotes: Quote[], owner: string, 
       pnlPct: ((quote.price - entry) / entry) * 100 * Math.sign(size),
       liquidationPrice: liquidation,
       distancePct: equityUsd <= maintenanceUsd ? 0 : distancePct(size, quote.price, liquidation),
-      fundingUsd: null,
+      // Play money isn't charged any.
+      fundingUsd: 0,
       hasStopLoss: false,
     };
   });

@@ -376,11 +376,31 @@ describe("real money", () => {
     expect(say(state, "confirm")).toMatchObject({ action: null, say: expect.stringMatching(/^Nothing was changed\./), state: { pending: null } });
   });
 
-  it("keeps the keys of a warning as they were read out, whatever an echo made us ask", () => {
-    const echoed = say(ring(facts), "or three to hold");
-    expect(echoed.state.pending).toMatchObject({ kind: "hold" });
-    expect(press(echoed.state, "1").action).toMatchObject({ kind: "cut", bps: 5000 });
+  it("lets a warning's key act on a question only when both mean the same trade", () => {
     expect(press(ring(facts), "1").action).toMatchObject({ kind: "cut", bps: 5000 });
+    expect(press(say(ring(facts), "cut it in half").state, "1").action).toMatchObject({ kind: "cut", bps: 5000 });
+    expect(press(asked().state, "2").action).toMatchObject({ kind: "cut", bps: 10_000 });
+  });
+
+  it.each(["hold it for 20 minutes", "sell ten percent", "or three to hold"])("doesn't sell half because of a 1 pressed out of habit after %j", (heard) => {
+    const question = say(ring(facts), heard);
+    expect(question.state.pending).not.toBeNull();
+    const pressed = press(question.state, "1");
+    expect(pressed).toMatchObject({ action: null, say: expect.stringMatching(/^Okay\. Nothing was changed\. .*press 1 to cut/i), state: { pending: null } });
+    expect(press(pressed.state, "1").action).toMatchObject({ kind: "cut", bps: 5000 });
+  });
+
+  it.each(["mhmm", "nine", "press nine to confirm", "okay", "hello"])("still takes the 9 after %j", (heard) => {
+    const noisy = say(asked().state, heard);
+    expect(noisy).toMatchObject({ action: null, say: "With real money I need the key. Press 9 to confirm.", end: false });
+    expect(press(noisy.state, "9").action).toMatchObject({ bps: 10_000 });
+  });
+
+  it("says that nothing was changed when nobody presses it", () => {
+    const start = turn(openCall(facts, "ask").state, { heard: "close it", facts, scope: "anytime" });
+    const noisy = turn(start.state, { heard: "yes", facts, scope: "anytime" });
+    const quiet = turn(noisy.state, { facts, scope: "anytime" });
+    expect(quiet).toMatchObject({ end: false, say: expect.stringMatching(/^Nothing was changed\./) });
   });
 });
 

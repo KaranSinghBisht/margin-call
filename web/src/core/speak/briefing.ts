@@ -31,5 +31,5 @@ export function briefing(facts: AccountFacts, { greeting, since }: Pick<Asked, "
 
 export const updatesTooFar = (limit: "often" | "rarely") => (limit === "often" ? "Once an hour is the most often I can do." : "Every 12 hours is the longest I can leave between them.");
 export const updatesSet = (everyHours: number | null) =>
-  everyHours === null ? "I've stopped the updates. I'll still call if you're in danger." : `I'll call you with an update every ${everyHours === 1 ? "hour" : `${everyHours} hours`}, but not at night. To end them, say stop the updates.`;
+  everyHours === null ? "I've stopped the updates. I'll still call if you're in danger." : `I'll call you with an update every ${everyHours === 1 ? "hour" : `${everyHours} hours`}, but not at night. Ask me to stop whenever you like.`;
 export const updatesFailed = "I couldn't change the updates. They're as they were.";

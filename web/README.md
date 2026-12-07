@@ -4,7 +4,7 @@
 pnpm install
 pnpm dev           # http://localhost:3000
 pnpm typecheck && pnpm lint && pnpm test
-pnpm watch         # looks at every connected line every 15 seconds; needs WATCH_SECRET
+pnpm watch         # looks at real accounts every 15 seconds and play money every minute; needs WATCH_SECRET
 ```
 
 Nothing needs a key except real phone calls, real trades and free-form questions. `.env.example` explains each setting.

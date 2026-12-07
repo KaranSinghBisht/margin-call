@@ -20,6 +20,7 @@ import { isRefused } from "../phone/twilio";
 import type { Services } from "../services";
 import { actOnPlay, playKey } from "../play/play";
 import { preload } from "../storage/preload";
+import type { Store } from "../storage/store";
 import { noteCall, notePass, readWatch, saveWatch, stateKey, takeNote, updateKey } from "./memory";
 
 export interface PassSummary {
@@ -42,9 +43,17 @@ const CONFIRM_MS = 8_000;
 /** In a new order each time, so that a pass which runs out of time doesn't always skip the same lines. */
 const shuffled = (users: string[]) => users.map((user) => ({ user, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ user }) => user);
 
-export async function watchPass(services: Services): Promise<PassSummary> {
-  const users = shuffled(await allUsers(services.store));
-  const summary: PassSummary = { lines: users.length, rang: 0, backstops: 0, failed: 0 };
+/** Phones that are about real money, found with one command. */
+async function withRealMoney(store: Store, users: string[]): Promise<string[]> {
+  const lines = users.length > 0 ? ((await store.getMany(users.map(lineKey))) as (Line | null)[]) : [];
+  return users.filter((_, index) => lines[index]?.settings.account === "phoenix");
+}
+
+/** Looks at every line, or only at those about real money: storage is charged by the command, and play money can wait a minute. */
+export async function watchPass(services: Services, onlyReal = false): Promise<PassSummary> {
+  const everyone = await allUsers(services.store);
+  const users = shuffled(onlyReal ? await withRealMoney(services.store, everyone) : everyone);
+  const summary: PassSummary = { lines: everyone.length, rang: 0, backstops: 0, failed: 0 };
   const work = async () => {
     for (let user = users.pop(); user; user = users.pop()) {
       try {
@@ -113,7 +122,7 @@ async function step(services: Services, user: string, line: Line): Promise<Did> 
 
 async function warn(services: Services, user: string, line: Line, state: Extract<WatchState, { phase: "ringing" }>, urgent: boolean): Promise<void> {
   const { store, now } = services;
-  const taken = (await mayWarn(services, line)) ? await takeWarning(store, line, urgent) : null;
+  const taken = (await mayWarn(services, line, urgent)) ? await takeWarning(store, line, urgent) : null;
   if (!taken) {
     await saveWatch(store, user, noCallsLeft(state, now()));
     throw new KnownError("this phone has no calls left for now");

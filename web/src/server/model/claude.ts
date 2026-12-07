@@ -40,10 +40,20 @@ const CLAIMS_ACTION = [
   /^\W*(ok(ay)?|sure|alright)?\W*done\b/i,
 ];
 
+/** The sentences from the start that aren't too long to listen to. */
+function fitting(text: string): string {
+  let kept = "";
+  for (const sentence of text.split(/(?<=[.?!])\s+/)) {
+    if (`${kept} ${sentence}`.trim().length > MAX_LENGTH) break;
+    kept = `${kept} ${sentence}`.trim();
+  }
+  return kept;
+}
+
 /** The answer ready to be spoken, or null if it can't be trusted. */
 export function vet(text: string, facts: AccountFacts): string | null {
-  const spoken = text.replace(/[*_#`~|<>[\]{}\\]/g, "").replace(/\s+/g, " ").trim();
-  if (!spoken || spoken.length > MAX_LENGTH || /https?:|www\./i.test(spoken)) return null;
+  const spoken = fitting(text.replace(/[*_#`~|<>[\]{}\\]/g, "").replace(/\s+/g, " ").trim());
+  if (!spoken || /https?:|www\./i.test(spoken)) return null;
   if (CLAIMS_ACTION.some((claim) => claim.test(spoken)) || !checkNumbers(spoken, facts).ok) return null;
   return /[.?!]$/.test(spoken) ? spoken : `${spoken}.`;
 }

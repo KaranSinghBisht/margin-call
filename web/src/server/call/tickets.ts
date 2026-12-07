@@ -5,7 +5,7 @@ import type { Action, AlertRule, CallState, PositionFacts } from "@/core";
 import type { AccountKind } from "../line/lines";
 import type { Voice } from "../phone/voice";
 import type { PhoneDesk } from "../services";
-import type { Pool } from "./credits";
+import type { Counted } from "./credits";
 import type { PracticeStage } from "./practice";
 
 /** In every ticket of a call. */
@@ -62,7 +62,7 @@ export interface Tickets {
   /** The live voice has finished, or failed. `live` is the key its call was saved under. */
   after: Pick<Ticket, "callId" | "language"> & { live: string };
   /** `phoneIndex` is null for calls that don't count towards the free minutes. */
-  status: { callId: string; phoneIndex: string | null; pool: Pool };
+  status: { callId: string } & Counted;
   code: { setup: string; language: Voice["language"] };
 }
 

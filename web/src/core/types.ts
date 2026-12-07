@@ -109,6 +109,10 @@ export interface CallState {
   screened?: boolean;
   /** The position that the keys of a ring act on, as it was when the call opened. */
   offered?: { symbol: string; agreed: number };
+  /** How often we've asked for the key that confirms a trade with real money. */
+  asks?: number;
+  /** Positions in danger that this call has mentioned, or that were in danger when it started. */
+  known?: string[];
   /** The alert that this call is about. */
   because?: AlertRule;
   /** They want to buy or short, and we asked how much. */

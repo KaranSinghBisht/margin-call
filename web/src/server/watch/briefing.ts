@@ -58,7 +58,8 @@ export async function ringBriefing(services: Services, user: string, line: Line,
 /** Picking 8 AM at 9 AM means from tomorrow on, not right now. */
 export async function startTomorrowIfPast({ store, now }: Pick<Services, "store" | "now">, user: string, { minute, timeZone }: { minute: number; timeZone: string }): Promise<void> {
   const local = localTime(now(), timeZone);
-  if (local.minute >= minute) await store.set(briefedKey(user), local.date, KEEP);
+  // A time that is still ahead counts today, even if another one has rung already.
+  await (local.minute >= minute ? store.set(briefedKey(user), local.date, KEEP) : store.delete(briefedKey(user)));
 }
 
 /** "Brief me now", from the dashboard. */

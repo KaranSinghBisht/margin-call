@@ -16,7 +16,7 @@ export const callStatus = (request: Request, services: Services) =>
       const seconds = Number(fields.get("CallDuration")) || 0;
       // A warning about real money doesn't use up the free minutes.
       const counts = seconds > 0 && ticket.pool !== "real" ? ticket.phoneIndex : null;
-      await Promise.all([countEnded(services, ticket.pool, seconds), counts && spend(store, counts, seconds)]);
+      await Promise.all([countEnded(services, ticket, seconds), counts && spend(store, counts, seconds)]);
     }
     return hangUp();
   });

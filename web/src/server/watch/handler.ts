@@ -1,4 +1,4 @@
-/** POST /api/watch. Only whoever runs the schedule may call it. */
+/** POST /api/watch, or /api/watch?only=real for a pass that skips play money. Only whoever runs the schedule may call it. */
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { HttpError, json } from "../http/http";
@@ -13,5 +13,5 @@ export async function watch(request: Request, services: Services): Promise<Respo
   const sent = request.headers.get("authorization") ?? "";
   // Hashed first, so the comparison always sees equal lengths.
   if (!timingSafeEqual(digest(sent), digest(`Bearer ${watchSecret}`))) throw new HttpError(401, "wrong-secret");
-  return json(await watchPass(services));
+  return json(await watchPass(services, new URL(request.url).searchParams.get("only") === "real"));
 }

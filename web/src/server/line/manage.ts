@@ -7,6 +7,7 @@ import { ringBack, ringPractice } from "../call/place";
 import { briefNow, isTimeZone, startTomorrowIfPast } from "../watch/briefing";
 import { clearWatch, noteUpdate } from "../watch/memory";
 import { LEAST_HOURS, MOST_HOURS } from "@/core/updates";
+import { forgetBetNotes } from "../bets/watch";
 import { HttpError, json, readJson } from "../http/http";
 import type { Services } from "../services";
 import { kindOf } from "../user/session";
@@ -32,7 +33,7 @@ export async function saveSettings(request: Request, services: Services): Promis
   const changed = await changeSettings(services.store, user, line.since, change);
   if (!changed) throw new HttpError(404, "no-line");
   // What was said about the old account doesn't hold for the new one: the watcher numbers both from 0, and a hold would keep it quiet.
-  if (changed.settings.account !== line.settings.account) await clearWatch(services.store, user);
+  if (changed.settings.account !== line.settings.account) await Promise.all([clearWatch(services.store, user), forgetBetNotes(services.store, user)]);
   if (change.updates) await noteUpdate(services.store, user, { at: services.now(), account: changed.settings.account, usd: null });
   if (change.briefing) await startTomorrowIfPast(services, user, change.briefing);
   return json({ line: await viewOf(services.store, changed, desk) });

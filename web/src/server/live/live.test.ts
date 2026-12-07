@@ -107,14 +107,15 @@ describe("a warning on the live voice", () => {
     expect(await say("Beep.")).toContain("Sorry");
   });
 
-  it("keeps 1 as the menu said it, even seconds after an echo made it ask something else", async () => {
+  it("sells nothing when a 1 could be for the menu or for a question that an echo made it ask", async () => {
     const { guard, pass, say, press } = await warning();
     await pass(9_000);
     expect(await say("or three to hold")).toContain("This is real money, so press nine to confirm.");
     await pass(2_500);
-    expect(await press("1")).toContain("Cutting your Sol long in half now.");
-    expect(guard.cut).toHaveBeenCalledTimes(1);
+    expect(await press("1")).toMatch(/^Okay\. Nothing was changed\. .*press one to cut/i);
+    expect(guard.cut).not.toHaveBeenCalled();
     expect(guard.hold).not.toHaveBeenCalled();
+    expect(await press("1")).toContain("Cutting your Sol long in half now.");
   });
 
   it("reads the menu again with play money, until the new question could have been heard", async () => {

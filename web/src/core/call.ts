@@ -14,7 +14,7 @@ import * as trade from "./speak/trading";
 import { held, nextPrompt, reply } from "./turn";
 import { afterUpdates, setUpdates } from "./updates";
 import { DEFAULT_CALL_LINE_PCT, DEFAULT_HOLD_MINUTES, signedSize } from "./types";
-import type { AccountFacts, Action, ActionProblem, CallState, PositionFacts, Scope, TurnInput, TurnOutput } from "./types";
+import type { AccountFacts, Action, ActionProblem, CallState, PositionFacts, PositionScope, Scope, TurnInput, TurnOutput } from "./types";
 
 /** Starts a call. `scope` decides whether a ring offers the keys; by default it does, unless the position is still outside `callLinePct`. */
 export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: string, scope: Scope = "danger", callLinePct?: number): TurnOutput {
@@ -31,6 +31,12 @@ export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: s
   // Without a guard the opening doesn't offer the keys, so the rest is an ordinary call.
   const keys: Partial<CallState> = scope === "none" ? { mode: "ask" } : { offered: { symbol: position.symbol, agreed: signedSize(position) } };
   return reply(state, { say: say.ringOpening(position, scope), state: keys });
+}
+
+/** A position got into danger while they were talking about something else. The warning takes the place of the answer. */
+export function breakIn(facts: AccountFacts, state: CallState, symbol: string, { scope, callLinePct }: PositionScope): TurnOutput {
+  const warning = openCall(facts, "ring", symbol, scope, callLinePct);
+  return { ...warning, say: warning.say.replace(say.NAME, say.BREAKING_IN), state: { ...warning.state, turns: state.turns, known: [...(state.known ?? []), symbol] } };
 }
 
 /** Says from the start what the call is about, for someone who has only just come to the phone. */
@@ -124,10 +130,10 @@ export function isNoise(heard: string): boolean {
   return text.split(" ").length <= LONGEST_NOISE && spokenKey(text) === null && classify(text).kind === "unknown";
 }
 
-/** Would this key do to a ring's menu what it would also confirm? Then it doesn't matter which of the two it answers. */
+/** Would this key do to a ring's menu what is already waiting for a yes? Then it doesn't matter which of the two it answers. */
 export function keyAgrees({ pending, ...state }: CallState, key: string): boolean {
   const action = keyAction({ ...state, pending: null }, key);
-  return key === "1" && pending?.kind === "cut" && action?.kind === "cut" && pending.symbol === action.symbol && pending.bps === action.bps;
+  return pending?.kind === "cut" && action?.kind === "cut" && pending.symbol === action.symbol && pending.bps === action.bps;
 }
 
 const isReal = ({ source }: AccountFacts) => source === "live";
@@ -136,8 +142,9 @@ function keyPress(turn: TurnInput, key: string): TurnOutput {
   const { state, facts } = turn;
   if (state.pending) {
     if (key === (isReal(facts) ? "9" : "1")) return perform(turn, state.pending);
-    // With real money, 1 to 3 only ever mean a ring's menu, whatever an echo of it has made us ask since.
-    if (isReal(facts) && state.mode === "ring" && keyAction(state, key)) return ringKey({ ...turn, state: { ...state, pending: null } }, key);
+    // With real money, a ring's own key still works if it means the same trade. Any other could be a habit from play money, or an answer
+    // to the menu before an echo of it made us ask this. Nobody can tell, so it changes nothing and the menu is read again.
+    if (isReal(facts) && state.mode === "ring" && keyAgrees(state, key)) return ringKey({ ...turn, state: { ...state, pending: null } }, key);
     return reply(state, { say: `Okay. ${say.NOTHING_CHANGED} ${nextPrompt(state, facts)}` });
   }
   if (state.mode === "ring") return ringKey(turn, key);
@@ -164,7 +171,7 @@ function silence(turn: TurnInput): TurnOutput {
   const misses = state.misses + 1;
   const ring = state.mode === "ring";
   if (state.misses < 0 && !state.pending) return startOver(turn, misses);
-  if (misses >= 2) return reply(state, { say: ring ? say.HEARD_NOTHING : say.BYE, state: { misses }, end: true });
+  if (misses >= 2) return reply(state, { say: ring ? say.HEARD_NOTHING : `${state.pending ? `${say.NOTHING_CHANGED} ` : ""}${say.BYE}`, state: { misses }, end: true });
   const prompt = ring ? nextPrompt(state, facts, held(facts, state.focus)) : say.ASK_ANYTHING;
   return reply(state, { say: `${state.pending ? say.NOTHING_CHANGED : say.STILL_THERE} ${prompt}`, state: { misses } });
 }
@@ -180,9 +187,9 @@ export function soundsLikeYes({ heard, digits }: Pick<TurnInput, "heard" | "digi
 
 /** Someone said yes to a trade with real money, or our own question came back as an echo. Asked twice at most, or an echo could go on forever. */
 function askForKey({ state, facts }: TurnInput, pending: Action): TurnOutput {
-  const misses = Math.max(0, state.misses) + 1;
-  if (misses > 2) return reply(state, { say: `${say.NOTHING_CHANGED} ${nextPrompt(state, facts)}` });
-  return reply(state, { say: trade.NEEDS_THE_KEY, state: { pending, misses } });
+  const asks = (state.asks ?? 0) + 1;
+  if (asks > 2) return reply(state, { say: `${say.NOTHING_CHANGED} ${nextPrompt(state, facts)}` });
+  return reply(state, { say: trade.NEEDS_THE_KEY, state: { pending, asks } });
 }
 
 /** Only a clear yes goes ahead. Anything else leaves the position alone and says so. */
@@ -212,7 +219,8 @@ function confirmation(turn: TurnInput, pending: Action, text: string): TurnOutpu
     case "present":
     case "voicemail":
     case "screener":
-      return unchanged(trade.NOT_A_CLEAR_YES);
+      // With real money no word can confirm, so a noise doesn't have to cancel either.
+      return isReal(facts) ? askForKey(turn, pending) : unchanged(trade.NOT_A_CLEAR_YES);
     default: {
       const answered = spoken(turn, text);
       // That nothing was changed has to be said, so a model can't replace this answer.
@@ -240,6 +248,14 @@ function samePlan(turn: TurnInput, pending: Extract<Action, { kind: "add" }>, te
   return again?.kind === "add" && again.symbol === pending.symbol && again.side === pending.side && again.size === pending.size;
 }
 
+/** What they meant. An alert asks whether to keep the position, so "keep it" is a no there, not a hold, which would also pause the automatic cut. */
+const meant = (state: CallState, text: string): Intent => (state.because && KEEP.test(text) ? { kind: "leave" } : classify(text));
+
+const ANSWERS = new Set<Intent["kind"]>(["leave", "thanks", "goodbye"]);
+
+/** An alert or a briefing that was heard: "keep it" and "okay, thanks" end it, and it mustn't ring again. */
+export const answersAlert = (state: CallState, heard: string | null): boolean => state.because !== undefined && heard !== null && ANSWERS.has(meant(state, normalize(heard)).kind);
+
 const KEEP = /^((ok|okay|no|yes|just|ill|lets) )*keep (it|them|that|the position)( open| running| going)?( please| thanks)?$/;
 
 function spoken(turn: TurnInput, text: string): TurnOutput {
@@ -249,8 +265,7 @@ function spoken(turn: TurnInput, text: string): TurnOutput {
   const key = state.mode === "ring" ? spokenKey(text) : null;
   const choice = key && keyAction(state, String(key));
   if (choice) return propose(turn, choice);
-  // An alert asks whether to keep the position. "Keep it" is a no, not a hold, which would also pause the automatic cut.
-  const intent: Intent = state.because && KEEP.test(text) ? { kind: "leave" } : classify(text);
+  const intent = meant(state, text);
   const mention = marketIn(text, facts);
   if (mention && !mention.position && !ABOUT_NOBODY.has(intent.kind)) {
     const quote = facts.markets?.find(({ symbol }) => symbol === mention.symbol);

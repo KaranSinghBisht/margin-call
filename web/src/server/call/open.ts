@@ -52,6 +52,8 @@ async function open(services: Services, ticket: OpeningTicket, deadline: number)
   const symbol = ticket.symbol ?? danger?.symbol;
   const { scope, callLinePct } = (symbol && scopes[symbol]) || { scope: "none" as const };
   const opening = symbol ? openCall(facts, "ring", symbol, scope, callLinePct) : openCall(facts, "ask");
-  const output = practice ? { ...opening, say: `${PRACTICE} ${opening.say}`, state: { ...opening.state, practice: true } } : opening;
-  return { kind: "talk", output, counts, practice };
+  if (practice) return { kind: "talk", output: { ...opening, say: `${PRACTICE} ${opening.say}`, state: { ...opening.state, practice: true } }, counts, practice };
+  // One warning at a time. The watcher rings about the others.
+  const known = live ? dangersIn(live, line.settings.callLinePct).map((one) => one.symbol) : [];
+  return { kind: "talk", output: { ...opening, state: { ...opening.state, known: symbol ? [...known, symbol] : known } }, counts, practice };
 }

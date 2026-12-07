@@ -1,11 +1,11 @@
 /** What to do about a key, a sentence or a silence. The same for every line. */
 
-import { menu, takeReworded, takeTurn, tookPart, type TurnInput, type TurnOutput } from "@/core";
+import { answersAlert, breakIn, menu, takeReworded, takeTurn, tookPart, type TurnInput, type TurnOutput } from "@/core";
 import { getLine } from "../line/lines";
 import { reportError } from "../log";
 import type { Services } from "../services";
 import { act } from "./act";
-import { accountOf } from "./look";
+import { accountOf, dangersIn } from "./look";
 import { reportEngaged, reportOutcome, reportTalking } from "./reports";
 import type { Scene } from "./scene";
 import { outOfHops, type Step } from "./step";
@@ -41,7 +41,7 @@ export async function decide(services: Services, call: OpenCall, said: Said, mea
       return "unreachable" as const;
     }),
     heard || digits ? reportTalking(store, callId) : null,
-    tookPart({ heard, digits }) ? reportEngaged(store, callId) : null,
+    tookPart({ heard, digits }) || answersAlert(state, heard) ? reportEngaged(store, callId) : null,
   ]);
   if (line?.since !== call.since) return { kind: "bye", say: DISCONNECTED };
   if (scene === "unreachable") return { kind: "talk", output: { say: TRY_AGAIN, state, action: null, needsModel: false, end: false }, counts: call.counts, practice };
@@ -54,6 +54,9 @@ export async function decide(services: Services, call: OpenCall, said: Said, mea
     await reportEngaged(store, callId);
     return act(services, call, scene, { ...turn, action: turn.action }, means.deadline);
   }
+  const danger = scene.live && !turn.end && !turn.state.pending && dangersIn(scene.live, line.settings.callLinePct).find(({ symbol }) => !state.known?.includes(symbol));
+  // The watcher isn't told. If they hang up on this without deciding anything, it rings.
+  if (danger) return { kind: "talk", output: breakIn(scene.facts, turn.state, danger.symbol, scene.scopes[danger.symbol] ?? { scope: "none" }), counts: scene.counts, practice };
   // They wanted something, but the call is over before they can confirm it. The watcher should look again at once.
   const { pending } = turn.state;
   if (pending && scene.live && outOfHops(call)) {

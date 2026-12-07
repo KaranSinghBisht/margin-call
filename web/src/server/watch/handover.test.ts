@@ -60,4 +60,47 @@ describe("a call about something else while a position is in danger", () => {
     expect(await call.pickUp()).toMatch(/4\.9 percent from liquidation\. Press 1 to cut/);
     expect(await call.press("1")).toContain("Cutting your Sol long in half now.");
   });
+
+  it("breaks into a chat when a position gets into danger, and rings if they hang up on it", async () => {
+    const test = testServices({ positions: [{ ...solLong, distancePct: 20 }] });
+    await test.connect({ updates: { everyHours: 1, timeZone: "Asia/Kolkata" } });
+    await watchPass(test.services);
+    test.advance(3600_000);
+    await watchPass(test.services);
+    const call = person(test.services, test.dialled[0]);
+    expect(await call.pickUp()).toContain("Here's your update.");
+    test.world.positions = [close];
+    expect(await call.say("What's the price?")).toMatch(/^Wait, this just changed\. Your Sol long is 4\.9 percent from liquidation\. Press 1 to cut/);
+    await call.hangUp("completed", 30);
+    test.advance(15_000);
+    await watchPass(test.services);
+    expect(test.dialled).toHaveLength(2);
+  });
+
+  it("doesn't ring again about an alert that was answered with \"keep it\"", async () => {
+    for (const answer of ["Keep it", "Okay, thanks"]) {
+      const test = testServices({ positions: [{ ...solLong, distancePct: 20 }] });
+      await test.connect();
+      await addAlert(test.services.store, WALLET, "phoenix", { kind: "price", symbol: "SOL", spoken: "SOL", above: false, at: 70 });
+      await watchPass(test.services);
+      const call = person(test.services, test.dialled[0]);
+      await call.pickUp();
+      await call.say(answer);
+      await call.hangUp("completed", 20);
+      test.advance(5 * 60_000);
+      await watchPass(test.services);
+      await watchPass(test.services);
+      expect(test.dialled).toHaveLength(1);
+    }
+  });
+});
+
+it("looks at play money less often than at real money, to save storage", async () => {
+  const test = testServices({ quotes: [SOL], positions: [close] });
+  await test.connect({ account: "play" });
+  await actOnPlay(test.services, WALLET, { kind: "add", symbol: "SOL", side: "long", size: 400, price: SOL.price }, "site");
+  expect(await watchPass(test.services, true)).toMatchObject({ lines: 1, rang: 0 });
+  expect(await watchPass(test.services)).toMatchObject({ lines: 1, rang: 1 });
+  await test.connect({ account: "phoenix" });
+  expect(await watchPass(test.services, true)).toMatchObject({ rang: 1 });
 });

@@ -7,7 +7,7 @@ import { isRefused } from "../phone/twilio";
 import { languageOf } from "../phone/voice";
 import type { Services } from "../services";
 import { noteCall } from "../watch/memory";
-import { countEnded, countPlaced } from "./credits";
+import { countEnded, countPlaced, type Counted } from "./credits";
 import { reportEnded } from "./reports";
 import { link, newId, type OpeningTicket } from "./tickets";
 
@@ -18,15 +18,15 @@ export async function ring(services: Services, user: string, line: Line, about: 
   const { store, now } = services;
   const desk = needDesk(services);
   const { callId } = about;
-  const pool = about.symbol && !about.practice && line.settings.account === "phoenix" ? "real" : "play";
+  const counted: Counted = { pool: about.symbol && !about.practice && line.settings.account === "phoenix" ? "real" : "play", phoneIndex: line.phoneIndex };
   try {
     const phone = desk.vault.decrypt(line.phone, user);
     if (!phone) throw new KnownError("a stored phone number can't be decrypted; has PHONE_ENCRYPTION_KEY changed?");
     const ticket = { because: null, ...about, user, account: line.settings.account, since: line.since, language: languageOf(phone), hop: 1 };
-    const call = { to: phone, url: link(desk, "voice", ticket, now()), statusCallback: link(desk, "status", { callId, phoneIndex: line.phoneIndex, pool }, now()) };
-    await countPlaced(services, pool);
+    const call = { to: phone, url: link(desk, "voice", ticket, now()), statusCallback: link(desk, "status", { callId, ...counted }, now()) };
+    await countPlaced(services, counted);
     await desk.twilio.placeCall(call).catch(async (error: unknown) => {
-      if (isRefused(error)) await countEnded(services, pool, 0);
+      if (isRefused(error)) await countEnded(services, counted, 0);
       throw error;
     });
   } catch (error) {
