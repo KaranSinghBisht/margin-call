@@ -1,4 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "margin-call-line.vercel.app"
+        }
+      ],
+      "destination": "https://margin-call.app/$1",
+      "permanent": false
+    }
+  ]
 }

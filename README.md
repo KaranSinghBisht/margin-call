@@ -12,13 +12,13 @@ wrong way, near your liquidation price.
 Say "call me every two hours" and it does, with what your account gained or lost since the last call. Updates
 wait between 11 PM and 8 AM. Or pick a time for a daily briefing.
 
-**Try it: https://margin-call-line.vercel.app** · Built for the Solana Perps and Prediction Markets hackathon, December 2026.
+**Try it: https://margin-call.app** · Built for the Solana Perps and Prediction Markets hackathon, December 2026.
 
 ![The dashboard while it's on the phone: SOL is 4.3% from liquidation, and the call offers a bet that pays if SOL keeps falling](docs/dashboard.png)
 
 ## For judges, in two minutes
 
-No wallet, phone or sign-up needed. Open [the dashboard](https://margin-call-line.vercel.app/app), start with play money, press "Go long SOL at
+No wallet, phone or sign-up needed. Open [the dashboard](https://margin-call.app/app), start with play money, press "Go long SOL at
 5×", and drag "Crash the market" until the hill sinks under the dotted line. The page rings. Answer, press 3 to hold, and it offers you cover.
 Then ask it something: "Why could I get liquidated?"
 
