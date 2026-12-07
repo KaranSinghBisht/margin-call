@@ -56,6 +56,12 @@ jobs:
           sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.11/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
       - run: cargo build-sbf
+      # The file that goes on mainnet comes from here, so anyone can compare its hash with the program on-chain.
+      - run: sha256sum target/deploy/margin_call_guard.so
+      - uses: actions/upload-artifact@v4
+        with:
+          name: margin_call_guard
+          path: program/target/deploy/margin_call_guard.so
       - run: cargo test --locked
         env:
           # Phoenix's test kit won't download its mainnet programs when CI is "true", and these tests need them.

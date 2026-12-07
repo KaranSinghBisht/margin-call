@@ -9,7 +9,27 @@ It knows your bets on prediction markets too, through Jupiter. It rings when one
 SOL hits 80?" with what the markets charge, and while a position rides it offers cover: a bet that pays if the price keeps going the
 wrong way, near your liquidation price. If you like, it also calls every morning with a briefing.
 
-Built for the Solana Perps and Prediction Markets hackathon, December 2026.
+**Try it: https://margin-call-line.vercel.app** · Built for the Solana Perps and Prediction Markets hackathon, December 2026.
+
+![The dashboard while it's on the phone: SOL is 4.3% from liquidation, and the call offers a bet that pays if SOL keeps falling](docs/dashboard.png)
+
+## For judges, in two minutes
+
+No wallet, phone or sign-up needed. Open [the dashboard](https://margin-call-line.vercel.app/app), start with play money, press "Go long SOL at
+5×", and drag "Crash the market" until the hill sinks under the dotted line. The page rings. Answer, press 3 to hold, and it offers you cover.
+Then ask it something: "Why could I get liquidated?"
+
+| We say | Check it here |
+|---|---|
+| The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
+| A thief with our key can't rob you | [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. The site's break-in names the test behind each refusal |
+| It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
+| The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and only you can say yes: [`reword.ts`](web/src/core/reword.ts) |
+| Bets and odds are live | Read from Jupiter's prediction API: [`jupiter.ts`](web/src/server/bets/jupiter.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
+| That night really happened | Phoenix's recorded prices and 332 liquidated wallets: [`count-liquidations.py`](data/count-liquidations.py) |
+
+What isn't there yet: the guard isn't on mainnet and hasn't been audited, so today a call can warn you about a real Phoenix account but only cut
+a play one. Cover and bets on the site are play money.
 
 ## The night it's for
 
@@ -79,7 +99,11 @@ The program needs Rust and the Solana CLI. See [program/README.md](program/READM
 
 ## What's new and what isn't
 
-Everything in this repository was written for this hackathon, starting on December 7, 2026, with Claude Code as the coding assistant.
+Everything in this repository was written for this hackathon, starting on the morning of December 7, 2026, by one student with Claude Code as
+the coding assistant. Nothing was carried over from an older project.
+
+The first eight commits share a minute, 10:10 AM. That was when the repository was created: they are that morning's work, split by part. From
+there on, the history is the work as it happened.
 
 We learned how to call Phoenix from its MIT-licensed examples in
 [rise-public](https://github.com/Ellipsis-Labs/rise-public), mainly `close-position-and-withdraw`. The guard's code is our own. The tests and
