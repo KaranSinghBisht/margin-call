@@ -23,6 +23,8 @@ export interface BetFacts {
   live: boolean;
   /** Milliseconds since 1970, or null when unknown. */
   closesAt: number | null;
+  /** Its market couldn't be read just now, so there's no price. */
+  unpriced?: boolean;
 }
 
 /** A bet that pays when a price gets to a level: cover for a position that's close to liquidation. */

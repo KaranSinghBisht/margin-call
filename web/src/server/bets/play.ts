@@ -3,6 +3,7 @@
 import type { ActionProblem, PlayAccount, TradedBy } from "@/core";
 import { betName } from "@/core/bets/names";
 import type { BetFacts, Cover } from "@/core/bets/types";
+import type { PriceMarket } from "@/core/bets/cover";
 import { placeBet, playBetFacts, playBets, sellBet, settleBets, type BetMarket, type BetSide, type PlayBet } from "@/core/bets/wallet";
 import { changePlay } from "../play/play";
 import type { Services } from "../services";
@@ -15,10 +16,20 @@ type Needed = Pick<Services, "store" | "phoenix" | "now" | "jupiter">;
 const SLIPPAGE = 1.1;
 const READ_MS = 3_000;
 
-/** Today's state of the markets that some play bets are on. Markets that couldn't be read in time are left out. */
+const fromList = (market: PriceMarket): BetMarket => ({ open: market.open, result: null, sell: { yes: market.sellYes, no: market.sellNo }, live: false, closesAt: market.closesAt });
+
+/** Today's state of the markets that some play bets are on, from lists already loaded where possible. Markets that can't be read in time are left out. */
 async function marketsOf({ jupiter }: Needed, bets: PlayBet[], waitMs: number): Promise<Record<string, BetMarket>> {
-  const entries = await Promise.all(bets.map(async ({ marketId }) => [marketId, await atMost(jupiter.market(marketId), waitMs)] as const));
-  return Object.fromEntries(entries.flatMap(([id, market]) => (market ? [[id, betMarket(market)]] : [])));
+  const entries = await Promise.all(
+    bets.map(async ({ marketId }) => {
+      const known = jupiter.known(marketId);
+      // A list only says a market is closed, not who won, so a closed one is asked about.
+      if (known?.open) return [marketId, fromList(known)] as const;
+      const read = await atMost(jupiter.market(marketId), waitMs);
+      return [marketId, read && betMarket(read)] as const;
+    }),
+  );
+  return Object.fromEntries(entries.flatMap(([id, market]) => (market ? [[id, market]] : [])));
 }
 
 /** Pays out whatever has been decided, then describes the bets. */

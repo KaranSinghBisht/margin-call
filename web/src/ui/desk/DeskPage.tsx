@@ -11,6 +11,7 @@ import { Problem } from "../phone/Problem";
 import { useTask } from "../phone/useTask";
 import { Header } from "../shell/Header";
 import { Alerts } from "./Alerts";
+import { Bets } from "./Bets";
 import { enterAsGuest, readDesk, readSession, type SessionView } from "./api";
 import { PhonePanel } from "./PhonePanel";
 import { PhoneSection } from "./PhoneSection";
@@ -105,6 +106,10 @@ function Dashboard({ first, session, refresh }: { first: DeskView; session: Sess
         <section className={styles.wide}>
           <h2>Positions</h2>
           <Positions desk={desk} />
+        </section>
+        <section className={styles.wide}>
+          <h2>Bets</h2>
+          <Bets desk={desk} />
         </section>
         <section>
           <h2>Trade</h2>

@@ -43,6 +43,8 @@ export async function coverFor(jupiter: Jupiter, facts: AccountFacts, now: numbe
 
 /** A price market by its id, among those already loaded or loading for the assets we know. */
 export async function findPriceMarket(jupiter: Jupiter, marketId: string, waitMs: number): Promise<PriceMarket | null> {
+  const known = jupiter.known(marketId);
+  if (known) return known;
   const lists = await Promise.all(ASSET_NAMES.map((asset) => atMost(jupiter.priceMarkets(asset), waitMs)));
   return lists.flatMap((list) => list ?? []).find((market) => market.marketId === marketId) ?? null;
 }

@@ -14,6 +14,8 @@ export interface Jupiter {
   market(marketId: string, timeoutMs?: number): Promise<JupMarket>;
   /** Every open "What price will … hit" market for an asset, such as "Solana". */
   priceMarkets(asset: string, timeoutMs?: number): Promise<PriceMarket[]>;
+  /** A price market from a list loaded in the last two minutes, without asking Jupiter. */
+  known(marketId: string): PriceMarket | null;
 }
 
 export interface JupiterConfig {
@@ -76,6 +78,7 @@ export function jupiterReader({ baseUrl, apiKey }: JupiterConfig, now: () => num
   const positions = cache<JupPosition[]>(POSITIONS_TTL_MS, now);
   const markets = cache<JupMarket>(MARKET_TTL_MS, now);
   const priceLists = cache<PriceMarket[]>(PRICE_MARKETS_TTL_MS, now);
+  const seen = new Map<string, { at: number; market: PriceMarket }>();
 
   async function loadPriceMarkets(asset: string, timeoutMs: number): Promise<PriceMarket[]> {
     const query = encodeURIComponent(`What price will ${asset} hit`);
@@ -90,7 +93,9 @@ export function jupiterReader({ baseUrl, apiKey }: JupiterConfig, now: () => num
         markets.prime(one.marketId, one);
         const { buyYesPriceUsd = 0, buyNoPriceUsd = 0, sellYesPriceUsd = 0, sellNoPriceUsd = 0 } = one.pricing ?? {};
         const title = event.metadata?.title ?? "";
-        return { marketId: one.marketId, event: title, title: one.title, open: one.status === "open", buyYes: buyYesPriceUsd, buyNo: buyNoPriceUsd, sellYes: sellYesPriceUsd, sellNo: sellNoPriceUsd, closesAt: one.closeTime };
+        const found = { marketId: one.marketId, event: title, title: one.title, open: one.status === "open", buyYes: buyYesPriceUsd, buyNo: buyNoPriceUsd, sellYes: sellYesPriceUsd, sellNo: sellNoPriceUsd, closesAt: one.closeTime };
+        seen.set(one.marketId, { at: now(), market: found });
+        return found;
       }),
     );
   }
@@ -99,6 +104,10 @@ export function jupiterReader({ baseUrl, apiKey }: JupiterConfig, now: () => num
     positions: (wallet, timeoutMs = 4_000) =>
       positions.get(wallet, async () => (await read(`/positions?ownerPubkey=${encodeURIComponent(wallet)}&start=0&end=50`, positionList, timeoutMs)).data),
     market: (marketId, timeoutMs = 4_000) => markets.get(marketId, () => read(`/markets/${encodeURIComponent(marketId)}`, market, timeoutMs)),
+    known: (marketId) => {
+      const hit = seen.get(marketId);
+      return hit && now() - hit.at < PRICE_MARKETS_TTL_MS ? hit.market : null;
+    },
     priceMarkets: (asset, timeoutMs = 12_000) => priceLists.get(asset, () => loadPriceMarkets(asset, timeoutMs)),
   };
 }

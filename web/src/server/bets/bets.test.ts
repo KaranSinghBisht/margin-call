@@ -4,6 +4,7 @@ import { actOnPlay, seePlay } from "../play/play";
 import { person, SOL, testServices, WALLET } from "../testServices";
 import { watchPass } from "../watch/pass";
 import { liveBet } from "./facts";
+import { placePlayBet, sellPlayBet } from "./play";
 import type { JupMarket, JupPosition } from "./schema";
 
 const WEEK = "What price will Solana hit December 7-13?";
@@ -57,5 +58,20 @@ describe("a wallet's real bets", () => {
     expect(liveBet({ ...position, marketMetadata: { ...position.marketMetadata!, result: "no" } })).toBeNull();
     expect(liveBet({ ...position, claimable: true })?.status).toBe("won");
     expect(liveBet({ ...position, claimable: true, claimed: true })).toBeNull();
+  });
+});
+
+describe("play bets from the dashboard", () => {
+  it("are placed at the market's price, and sold at what they'd fetch now", async () => {
+    const { services, world } = testServices({ quotes: [SOL], priceMarkets: [dip], markets: { m55: market(0.25) } });
+    expect(await placePlayBet(services, WALLET, "m55", "no", 30)).toBe(true);
+    const { account } = await seePlay(services, WALLET);
+    expect(account.bets).toMatchObject([{ id: "m55:no", spoken: "Solana stays above 55 dollars between December 7 and 13", contracts: 30 / 0.76 }]);
+    expect(await placePlayBet(services, WALLET, "unknown", "yes", 10)).toBe(false);
+    world.markets.m55 = market(0.1);
+    expect(await sellPlayBet(services, WALLET, "m55:no")).toBe(true);
+    const after = (await seePlay(services, WALLET)).account;
+    expect(after.bets).toEqual([]);
+    expect(after.betCashUsd).toBeCloseTo(200 - 30 + (30 / 0.76) * 0.88, 6);
   });
 });

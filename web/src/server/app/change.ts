@@ -15,14 +15,14 @@ import { deskOf } from "./desk";
 const CHANGES = { name: "desk-change", max: 120, seconds: 60 };
 
 /** The person behind a request from our own site, within their limit. */
-async function userOf(request: Request, services: Services): Promise<string> {
+export async function userOf(request: Request, services: Services): Promise<string> {
   ownHost(request, services.config);
   const { user } = needSession(request, services);
   if (!(await within(services.store, CHANGES, user))) throw new HttpError(429, "too-many");
   return user;
 }
 
-const show = async (services: Services, user: string, problem?: ActionProblem) => json({ desk: await deskOf(services, user), ...(problem && { problem }) });
+export const show = async (services: Services, user: string, problem?: ActionProblem) => json({ desk: await deskOf(services, user), ...(problem && { problem }) });
 
 const symbol = z.string().regex(/^[A-Za-z0-9]{1,20}$/);
 const size = z.number().positive().max(1e12);

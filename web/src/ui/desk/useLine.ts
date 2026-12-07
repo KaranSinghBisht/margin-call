@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Action } from "@/core";
+import type { AccountFacts, Action } from "@/core";
+import type { DeskView } from "@/server/app/desk";
 import { type Acted, Conversation } from "../call/conversation";
 import { phone } from "../call/phone-audio";
 import { askAboutPlay } from "../call/think";
-import { addAlert, letGuardCut, removeAlert, trade } from "./api";
+import { addAlert, letGuardCut, placeBet, removeAlert, trade, type Changed } from "./api";
 import { type Incoming, Ringer } from "./ringer";
 import type { Desk } from "./useDesk";
 
@@ -18,6 +19,15 @@ export interface BrowserLine {
 
 const TITLE = "Margin Call is calling";
 
+/** The play account as a call sees it: with its bets, and cover for positions in danger. */
+const withBets = (view: DeskView): AccountFacts => ({ ...view.facts, bets: view.bets, cover: view.cover });
+
+function send(action: Action): Promise<Changed> {
+  if (action.kind === "alert") return addAlert(action.rule);
+  if (action.kind === "cover") return placeBet(action.cover.marketId, "yes", action.usd);
+  return trade("call", action);
+}
+
 /** The phone in the page: it rings by itself when something is wrong, and it can be rung. */
 export function useLine({ view, apply, latest }: Desk): BrowserLine {
   const [state, setState] = useState<LineState>({ phase: "idle" });
@@ -26,16 +36,16 @@ export function useLine({ view, apply, latest }: Desk): BrowserLine {
 
   const act = useCallback(
     async (action: Action): Promise<Acted> => {
-      const { desk, problem } = await apply(action.kind === "alert" ? addAlert(action.rule) : trade("call", action));
+      const { desk, problem } = await apply(send(action));
       if (!problem) ringer.did(action);
-      return { after: desk.facts, problem };
+      return { after: withBets(desk), problem };
     },
     [apply, ringer],
   );
 
   const talk = useCallback(
     (open: (call: Conversation) => void) => {
-      const call = new Conversation(phone, { facts: () => latest().facts, scope: "anytime", act, think: askAboutPlay });
+      const call = new Conversation(phone, { facts: () => withBets(latest()), scope: "anytime", act, think: askAboutPlay });
       current.current = call;
       phone.claim(call.hangUp);
       setState({ phase: "talking", call });

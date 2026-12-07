@@ -71,6 +71,7 @@ function fakeJupiter(world: World) {
       return found;
     }),
     priceMarkets: vi.fn<Jupiter["priceMarkets"]>(async (asset) => world.priceMarkets.filter((market) => market.event.includes(asset))),
+    known: vi.fn<Jupiter["known"]>(() => null),
   };
 }
 

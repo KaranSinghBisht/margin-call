@@ -6,6 +6,7 @@ const WORDS: Record<string, string> = {
   "bad-phone": "Write the number with its country code, like +91 98765 43210.",
   "number-not-verified": "Our phone provider can’t ring that number yet. While we’re on its trial, it only rings numbers verified in advance.",
   "call-failed": "The call didn’t go through. Check the number and try again.",
+  "bet-failed": "That bet didn’t go through. Its market may have just moved or closed, so try again.",
   "too-many": "That was a lot in a short time. Wait a little, then try again.",
   "bad-price": "Write the price it should call you at.",
   expired: "That code no longer works. Start again.",

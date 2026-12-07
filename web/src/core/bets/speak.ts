@@ -17,7 +17,8 @@ export function betLine(bet: BetFacts): string {
   if (bet.status === "lost") return `Your bet on ${bet.spoken} lost.`;
   const worth = bet.valueUsd === null ? "" : ` is worth ${money(bet.valueUsd)}`;
   const change = bet.pnlUsd === null ? "" : `, ${upOrDown(bet.pnlUsd)}`;
-  return worth ? `Your bet on ${bet.spoken}${worth}${change}.` : `Your bet on ${bet.spoken} is waiting for its result.`;
+  if (worth) return `Your bet on ${bet.spoken}${worth}${change}.`;
+  return bet.unpriced ? `I can't get the price of your bet on ${bet.spoken} right now.` : `Your bet on ${bet.spoken} is waiting for its result.`;
 }
 
 /** "You have 3 open bets, worth $120 in all, up $15." and the first two of them. */

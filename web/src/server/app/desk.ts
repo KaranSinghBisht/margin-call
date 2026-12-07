@@ -1,6 +1,10 @@
 /** Everything the dashboard shows, in one reading. */
 
 import type { AccountFacts, AlertRule, PlayTrade } from "@/core";
+import type { BetFacts, Cover } from "@/core/bets/types";
+import { betCash } from "@/core/bets/wallet";
+import { ladderFor, type LadderMarket } from "../bets/ladder";
+import { walletBets, withBets } from "../bets/read";
 import { readAlerts } from "../alerts";
 import { HttpError, json } from "../http/http";
 import { within } from "../limits";
@@ -33,9 +37,21 @@ export interface DeskView {
   onThePhone: boolean;
   /** When the watcher last went round all the phones, or null if it isn't running. */
   watcherAt: number | null;
+  /** Play bets, open ones first, then the latest results. */
+  bets: BetFacts[];
+  /** Play money left for bets, apart from the margin. */
+  betCashUsd: number;
+  /** A bet that would cover each play position near liquidation. */
+  cover: Cover[];
+  /** Price markets that play money can bet on. */
+  ladder: LadderMarket[];
+  /** A signed-in wallet's real bets, read from Jupiter. Null for everyone else, or when they couldn't be read. */
+  realBets: BetFacts[] | null;
 }
 
 const READS = { name: "desk", max: 60, seconds: 60 };
+/** Bets come from Jupiter, which can be slow without a key. What isn't ready shows up on the next reading. */
+const BETS_WAIT_MS = 2_500;
 /** An open dashboard also has its own phone looked after, so that a test crash doesn't have to wait for the next round. */
 const LOOKS = { name: "desk-look", max: 1, seconds: 6 };
 
@@ -52,10 +68,20 @@ export async function deskOf(services: Services, user: string, seen?: SeenPlay):
     seen ?? seePlay(services, user), readAlerts(store, user), getLine(store, user), lastPass(store), readWatch(store, user),
   ]);
   const kind = kindOf(user);
+  const [full, ladder, realBets] = await Promise.all([
+    withBets(services, user, facts, account, BETS_WAIT_MS),
+    ladderFor(services.jupiter, facts, BETS_WAIT_MS),
+    kind === "wallet" ? walletBets(services, user, BETS_WAIT_MS) : undefined,
+  ]);
   return {
     kind,
     wallet: kind === "wallet" ? user : null,
     facts: { ...facts, wallet: "play" },
+    bets: full.bets ?? [],
+    betCashUsd: betCash(account),
+    cover: full.cover ?? [],
+    ladder,
+    realBets: realBets ?? null,
     trades: account.trades,
     pretendPct: account.pretendPct,
     holdUntil: account.holdUntil,

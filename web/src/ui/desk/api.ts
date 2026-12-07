@@ -31,6 +31,8 @@ export const letGuardCut = () => ask<Changed>("/api/desk/backstop", {});
 export const movePrices = (pct: number) => ask<Changed>("/api/desk/test", { pct });
 export const startAgain = () => ask<Changed>("/api/desk/reset", {});
 export const removeAlert = (id: string) => ask<Changed>("/api/desk/alert/remove", { id });
+export const placeBet = (marketId: string, side: "yes" | "no", usd: number) => ask<Changed>("/api/desk/bet", { marketId, side, usd });
+export const sellBet = (id: string) => ask<Changed>("/api/desk/bet/sell", { id });
 
 const SAID: Record<string, string> = { "Your account has doubled.": "doubled", "Your account has lost half.": "half" };
 
