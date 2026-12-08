@@ -143,8 +143,16 @@
 .test p {
   display: flex;
   gap: 4px 16px;
-  min-width: 9.5em;
   color: #c9d4ff;
+}
+
+/* Room for the longest words, "Every price 20.5% higher". */
+.test p span {
+  min-width: 11em;
+}
+
+.test button[data-idle="true"] {
+  visibility: hidden;
 }
 
 .test button {

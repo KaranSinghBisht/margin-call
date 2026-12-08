@@ -32,12 +32,11 @@ function Crash({ desk, test: { pct, move, problem } }: { desk: Desk; test: Price
       <label htmlFor="price-test">Crash the market, for you only</label>
       <input id="price-test" type="range" min={LOWEST} max={HIGHEST} step={0.5} value={pct} aria-valuetext={words} onChange={(event) => move(Number(event.target.value))} />
       <p className="figures">
-        {words}
-        {pct !== 0 && (
-          <button type="button" onClick={() => move(0, true)}>
-            Back to live
-          </button>
-        )}
+        <span>{words}</span>
+        {/* Always there, so that the slider doesn't change its size under your hand. */}
+        <button type="button" data-idle={pct === 0} onClick={() => move(0, true)}>
+          Back to live
+        </button>
       </p>
       <Problem text={problem} />
     </div>
