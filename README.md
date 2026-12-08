@@ -103,7 +103,7 @@ The call that saves you is free: warnings about a real position never use up min
 |---|---|---|---|
 | Free | $0 | 20, once | Anyone with a position on Phoenix |
 | Night shift | $9 a month | 60 a month | People who always have something open: updates every few hours, a daily briefing |
-| Trading desk | $29 a month | 180 a month | Several wallets or several people on one line |
+| Trading desk | $29 a month | 240 a month | Several wallets or several people on one line |
 
 The other customer is an exchange or a wallet that wants its traders to survive the night. In our replay, the trader who picks up has $299 and an
 open position at noon. The one nobody called has $59.

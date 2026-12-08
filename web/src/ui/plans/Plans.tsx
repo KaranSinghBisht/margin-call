@@ -3,7 +3,7 @@ import { type Plan, PLANS } from "@/core/plans";
 import { Building } from "./Building";
 import styles from "./plans.module.css";
 
-const ACROSS = [4, 6, 12];
+const ACROSS = [4, 6, 16];
 
 /** A tick made of big pixels. */
 const Tick = () => (

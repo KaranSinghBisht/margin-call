@@ -33,8 +33,8 @@ export const PLANS: readonly Plan[] = [
     name: "Trading desk",
     for: "For teams.",
     usdAMonth: 29,
-    minutes: 180,
-    talk: "180 minutes to talk, every month",
+    minutes: 240,
+    talk: "240 minutes to talk, every month",
     has: [{ what: "Everything in Night shift" }, { what: "Five wallets on one line", planned: true }, { what: "Rings everyone on your desk", planned: true }],
   },
 ];
