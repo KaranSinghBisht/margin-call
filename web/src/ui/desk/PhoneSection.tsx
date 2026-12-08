@@ -25,7 +25,10 @@ export function PhoneSection({ view, phones, google, refresh }: Props) {
   if (!phones) return <p className={styles.prose}>This copy of the site isn’t connected to the phone network. Until it is, this page rings.</p>;
   return (
     <>
-      <p className={styles.prose}>It rings before you’re liquidated, also at 4 AM with this page closed. Every phone gets {FREE_MINUTES} free minutes.</p>
+      <p className={styles.prose}>
+        {view.watcherAt ? "It rings before you’re liquidated, also at 4 AM with this page closed." : "It rings before you’re liquidated. Our watcher isn’t running right now, so it only rings while this page is open."} Every
+        phone gets {FREE_MINUTES} free minutes.
+      </p>
       <ConnectPhone view={view} google={google} refresh={refresh} />
     </>
   );

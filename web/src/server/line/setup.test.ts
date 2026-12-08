@@ -56,7 +56,7 @@ describe("connecting a phone", () => {
     expect(dialled).toHaveLength(1);
     expect(dialled[0].to).toBe(PHONE);
     expect(code).toMatch(/^\d{6}$/);
-    expect(heard).not.toMatch(/\d/); // India doesn't allow calls that read out codes.
+    expect(heard).not.toMatch(/\d/); // Some countries don't allow calls that read out codes.
     expect(await (await finish()).json()).toEqual({ line: null });
     expect(await answering.press(code)).toMatch(/connected now/);
 

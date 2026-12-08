@@ -174,7 +174,8 @@ export type ActionProblem =
 export const DEFAULT_CALL_LINE_PCT = 5;
 /**
  * The guard holds for 9,000 slots at most, and in December 2026 Solana makes one about every 213 ms. That is 32 minutes, so half an
- * hour is what the voice can promise. It stays true while a slot takes 200 ms or longer; the server measures it for every hold.
+ * hour is the most the voice offers. The server measures the slot time for every hold, and if slots ever come faster than every
+ * 200 ms, the voice promises the shorter time that 9,000 of them last.
  */
 export const MAX_HOLD_MINUTES = 30;
 export const DEFAULT_HOLD_MINUTES = 30;

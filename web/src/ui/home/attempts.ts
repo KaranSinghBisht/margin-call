@@ -22,7 +22,7 @@ export const ATTEMPTS: readonly Attempt[] = [
     works: false,
     verdict: "The transaction fails.",
     why: "After every order the program looks at the position again. If it isn’t smaller and on the same side, everything is undone.",
-    test: "no_cut_ever_grows_or_flips_a_position",
+    test: "corrupted_instructions_never_grow_or_flip_a_position",
   },
   {
     name: "Sell it to yourself for almost nothing",

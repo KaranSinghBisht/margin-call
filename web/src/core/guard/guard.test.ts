@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   armInstruction, armInstructions, backstopInstruction, cutInstruction, decodeGuard, decodeTraderKeys, disarmInstruction, disarmInstructions,
-  guardAddress, guardErrorCode, guardErrorName, holdInstruction, holdSlots, settingsProblem, traderAccountAddress, unsignedTransaction, updateInstruction,
+  guardAddress, guardErrorCode, guardErrorName, holdFor, holdInstruction, settingsProblem, traderAccountAddress, unsignedTransaction, updateInstruction,
   HAWKEYE_PROGRAM, MAX_HOLD_SLOTS, PHOENIX_GLOBAL_CONFIG, PHOENIX_LOG_AUTHORITY, PHOENIX_PROGRAM, SYSTEM_PROGRAM,
 } from ".";
 import { MAX_HOLD_MINUTES } from "../types";
@@ -44,13 +44,18 @@ describe("instruction data, byte for byte from SPEC section 1", () => {
     expect(bytes(holdInstruction({ guardProgram, operator, guard, slots: 9000, expectedActions }))).toEqual([3, 0x28, 0x23, 0, 0, ...actionsBytes]);
   });
 
-  it("a hold asks for the slots its minutes take at the slot time of the day, and never for more than the program allows", () => {
-    expect(holdSlots(20, 400)).toBe(3_000);
-    expect(holdSlots(30, 213)).toBe(8_451);
-    expect(holdSlots(30, 1_800_000 / 8_460)).toBe(8_460);
-    // What the voice promises fits while a slot takes 200 ms or longer.
-    expect(holdSlots(MAX_HOLD_MINUTES, 200)).toBe(MAX_HOLD_SLOTS);
-    expect(holdSlots(60, 213)).toBe(MAX_HOLD_SLOTS);
+  it("a hold asks for the slots its minutes take at the slot time of the day", () => {
+    expect(holdFor(20, 400)).toEqual({ slots: 3_000, minutes: 20 });
+    expect(holdFor(20, 212.8)).toEqual({ slots: 5_639, minutes: 20 });
+    expect(holdFor(30, 213)).toEqual({ slots: 8_451, minutes: 30 });
+    // The most the voice offers fits while a slot takes 200 ms or longer.
+    expect(holdFor(MAX_HOLD_MINUTES, 200)).toEqual({ slots: MAX_HOLD_SLOTS, minutes: MAX_HOLD_MINUTES });
+  });
+
+  it("a hold the program cuts short says how long it really lasts", () => {
+    expect(holdFor(30, 150)).toEqual({ slots: MAX_HOLD_SLOTS, minutes: 22 });
+    expect(holdFor(60, 213)).toEqual({ slots: MAX_HOLD_SLOTS, minutes: 31 });
+    expect(holdFor(60, 400)).toEqual({ slots: MAX_HOLD_SLOTS, minutes: 60 });
   });
 
   it("Backstop: tag, asset, expected actions, index counts", () => {

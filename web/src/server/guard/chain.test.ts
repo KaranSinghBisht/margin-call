@@ -72,33 +72,26 @@ describe("sending", () => {
 
   it("reports an error from Phoenix or the runtime as failed", async () => {
     for (const err of [{ InstructionError: [2, { Custom: 6001 }] }, { InstructionError: [2, "ProgramFailedToComplete"] }, "AccountNotFound", { InsufficientFundsForRent: { account_index: 0 } }]) {
-      const { guard } = client({ getRecentPerformanceSamples: samples, getLatestBlockhash: blockhash, sendTransaction: preflight(err) });
-      expect(await guard.hold(status, 30, BigInt(0))).toEqual({ sent: false, outcome: { kind: "failed" } });
+      const { guard } = client({ getLatestBlockhash: blockhash, sendTransaction: preflight(err) });
+      expect(await guard.hold(status, 9_000, BigInt(0))).toEqual({ sent: false, outcome: { kind: "failed" } });
     }
   });
 
-  it("holds for minutes on the clock: it measures how fast slots come and asks the program for that many", async () => {
-    const { guard, calls } = client({ getRecentPerformanceSamples: samples, getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
-    expect(await guard.hold(status, 20, BigInt(9))).toMatchObject({ sent: true });
-    expect(calls.map((call) => call.method)).toEqual(["getRecentPerformanceSamples", "getLatestBlockhash", "sendTransaction"]);
-    const message = lastSent(calls);
-    // 1,410 slots in five minutes: 20 minutes are 5,640 slots. At the old 400 ms they would have been 3,000, which is under 11 minutes today.
-    expect([...message.instructions[2].data!]).toEqual([3, 0x08, 0x16, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0]);
+  it("sends a hold for the slots it's given", async () => {
+    const { guard, calls } = client({ getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
+    expect(await guard.hold(status, 5_640, BigInt(9))).toMatchObject({ sent: true });
+    expect([...lastSent(calls).instructions[2].data!]).toEqual([3, 0x08, 0x16, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0]);
   });
 
-  it("never asks for more slots than the program allows", async () => {
-    const fast = { result: [600, 600].map(minuteOf) };
-    const { guard, calls } = client({ getRecentPerformanceSamples: fast, getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
-    await guard.hold(status, 30, BigInt(0));
-    const message = lastSent(calls);
-    expect([...message.instructions[2].data!].slice(0, 5)).toEqual([3, 0x28, 0x23, 0, 0]);
+  it("measures how fast slots come from the node's last five minutes", async () => {
+    // 1,410 slots in 300 seconds. At the 400 ms the code once assumed, a "20 minute" hold lasted under 11.
+    expect(await client({ getRecentPerformanceSamples: samples }).guard.slotMs()).toBeCloseTo(212.77, 2);
+    expect(await client({ getRecentPerformanceSamples: { result: [600, 600].map(minuteOf) } }).guard.slotMs()).toBe(100);
   });
 
-  it("sends no hold when it can't measure the slot time, or the node's answer can't be right", async () => {
+  it("gives no slot time when the node can't say, or says something that can't be right", async () => {
     for (const answer of [new Error("down"), { result: [] }, { result: [minuteOf(0)] }, { result: [minuteOf(60_000)] }, { result: [minuteOf(30)] }]) {
-      const { guard, calls } = client({ getRecentPerformanceSamples: answer, getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
-      await expect(guard.hold(status, 30, BigInt(0))).rejects.toThrow();
-      expect(calls.map((call) => call.method)).toEqual(["getRecentPerformanceSamples"]);
+      await expect(client({ getRecentPerformanceSamples: answer }).guard.slotMs()).rejects.toThrow();
     }
   });
 

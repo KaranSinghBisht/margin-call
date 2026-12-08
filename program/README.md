@@ -56,8 +56,8 @@ shasum -a 256 onchain.so      # 40bc56f321157724c146c9c71be45ecbaf8b05f14bac45d3
 ```
 
 It cut its first real position on December 8, 2026, at 05:45:55 UTC, after a phone call: [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW). A SOL long of our own went from 37 lots to 18, and
-from 43.66% to 91.89% away from liquidation, in 268,210 compute units. It was a demonstration: we had set the call line to 50% so that a
-healthy position would ring. No Backstop and no Hold has been sent on mainnet yet.
+from 43.66% to 91.89% away from liquidation, in 268,210 compute units. It was a demonstration: we had set the call line to 50% and allowed cuts at any time (`ANYTIME`), so that a
+healthy position would ring and could be cut. No Backstop and no Hold has been sent on mainnet yet.
 
 It's 31,352 bytes, and its rent of 0.16 SOL comes back if the program is closed. Closing is final: the same program ID can't be used again.
 

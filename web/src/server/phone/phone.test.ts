@@ -58,7 +58,7 @@ describe("TwiML", () => {
 });
 
 describe("voices", () => {
-  it("listens for an Indian accent on +91 and an American one elsewhere", () => {
+  it("listens for the accent of the number's country: en-IN on +91, en-US elsewhere", () => {
     expect(voiceIn(languageOf("+919876543210"), null)).toEqual({ language: "en-IN", name: "Polly.Brian-Neural" });
     expect(voiceIn(languageOf("+12025550123"), null)).toEqual({ language: "en-US", name: "Polly.Brian-Neural" });
     expect(voiceIn("en-IN", "Google.en-GB-Chirp3-HD-Charon").name).toBe("Google.en-GB-Chirp3-HD-Charon");

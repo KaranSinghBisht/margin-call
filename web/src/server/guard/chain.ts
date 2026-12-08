@@ -19,7 +19,7 @@ import {
   type SolanaRpcApi,
 } from "@solana/kit";
 import {
-  backstopInstruction, COMPUTE_BUDGET_PROGRAM, cutInstruction, decodeGuard, decodeTraderKeys, guardAddress, holdInstruction, holdSlots, PHOENIX_PROGRAM,
+  backstopInstruction, COMPUTE_BUDGET_PROGRAM, cutInstruction, decodeGuard, decodeTraderKeys, guardAddress, holdInstruction, PHOENIX_PROGRAM,
   SYSTEM_PROGRAM, traderAccountAddress, TRADER_HEADER_LENGTH, type Guard, type MarketAccounts, type RecentBlockhash, type TraderKeys,
 } from "@/core/guard";
 import { outcomeOf, type ChainOutcome } from "./outcome";
@@ -48,8 +48,8 @@ export interface GuardClient {
   read(owner: Address, subaccounts: readonly number[], pdaIndex: number, timeoutMs?: number): Promise<GuardReading>;
   /** Each send returns the signature, or why the guard refused. If it throws, nothing was sent. */
   cut(status: GuardStatus, market: MarketAccounts, cut: AgreedCut, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
-  /** Puts the backstop off for that many minutes. The program counts in slots, so the slot time is measured first. */
-  hold(status: GuardStatus, minutes: number, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
+  /** Puts the backstop off for that many slots. `holdFor` turns minutes into slots at the slot time of the moment. */
+  hold(status: GuardStatus, slots: number, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
   backstop(status: GuardStatus, market: MarketAccounts, expectedActions: bigint): Promise<SendResult>;
   /** Null while the network hasn't confirmed it. */
   outcome(signature: string): Promise<ChainOutcome | null>;
@@ -137,12 +137,6 @@ export function guardClient({ program, operator, rpc, priorityFee }: ChainConfig
 
   const keys = (status: GuardStatus) => ({ guardProgram: program, operator: operator.address, guard: status.address, traderAccount: status.traderAccount });
 
-  async function hold(status: GuardStatus, minutes: number, expectedActions: bigint, timeoutMs = SEND_MS): Promise<SendResult> {
-    const started = performance.now();
-    const slots = holdSlots(minutes, await slotMs(timeoutMs / 4));
-    return send(holdInstruction({ ...keys(status), slots, expectedActions }), HOLD_UNITS, timeoutMs - (performance.now() - started));
-  }
-
   return {
     program,
     operator: operator.address,
@@ -154,7 +148,7 @@ export function guardClient({ program, operator, rpc, priorityFee }: ChainConfig
     },
     cut: (status, market, { bps, agreedLots }, expectedActions, timeoutMs) =>
       send(cutInstruction({ ...keys(status), market, cutBps: bps, agreedLots, expectedActions }), CUT_UNITS, timeoutMs),
-    hold,
+    hold: (status, slots, expectedActions, timeoutMs) => send(holdInstruction({ ...keys(status), slots, expectedActions }), HOLD_UNITS, timeoutMs),
     backstop: (status, market, expectedActions) => send(backstopInstruction({ ...keys(status), market, expectedActions }), CUT_UNITS),
     async outcome(signature) {
       const { value } = await rpc.getSignatureStatuses([signature as Signature]).send(within(READ_MS));

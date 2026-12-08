@@ -1,7 +1,7 @@
 /**
  * Connecting a phone takes two proofs. The first is of the account: the wallet signs a message that names the phone number, or the
  * person has signed in with Google in the last few minutes. The second is of the phone: we ring it, and whoever answers types
- * the code that is on the screen. It's never the other way round, because India doesn't allow calls that read out codes.
+ * the code that is on the screen. It's never the other way round, because some countries don't allow calls that read out codes.
  */
 
 import { randomInt, timingSafeEqual } from "node:crypto";

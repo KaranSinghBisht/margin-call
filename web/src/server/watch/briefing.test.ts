@@ -17,7 +17,7 @@ describe("the briefing's words", () => {
   it("knows time zones, and refuses made-up ones", () => {
     expect(isTimeZone("Asia/Kolkata")).toBe(true);
     expect(isTimeZone("Nowhere/Land")).toBe(false);
-    // START is 03:00 UTC on Dec 7: 8:30 AM in India.
+    // START is 03:00 UTC on Dec 7: 8:30 AM at UTC+5:30.
     expect(localTime(START, "Asia/Kolkata")).toEqual({ date: "2026-12-07", minute: 8 * 60 + 30 });
   });
 });

@@ -49,7 +49,7 @@ export function Thief() {
       <div className={styles.small}>
         <p>
           <b>How it works.</b> A Phoenix account has an owner and one trade-only key. You give that key to the program, not to our server, and you can take it
-          back at any time. It can’t withdraw, and it can’t open anything. On December 8, it <a href={FIRST_CUT}>cut its first real position</a>.
+          back at any time. It can’t withdraw, and it can’t open anything. On December 8, in a demonstration, it <a href={FIRST_CUT}>cut its first real position</a>.
         </p>
         <p>
           <b>What a thief could still do.</b> Shrink a position that’s inside your line, at a price within your limit, and keep putting off the automatic cut. If

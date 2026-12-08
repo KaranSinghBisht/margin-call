@@ -6,8 +6,8 @@ import { watchPass } from "./pass";
 
 const HOUR = 3600_000;
 const safe = { ...solLong, liquidationPrice: 40, distancePct: 40 };
-/** The clock starts at 8:30 AM in India. */
-const india = (everyHours: number): Partial<LineSettings> => ({ updates: { everyHours, timeZone: "Asia/Kolkata" } });
+/** A time zone half an hour off the hour, where the clock starts at 8:30 AM. */
+const halfPast = (everyHours: number): Partial<LineSettings> => ({ updates: { everyHours, timeZone: "Asia/Kolkata" } });
 
 async function watched(settings: Partial<LineSettings>) {
   const test = testServices({ positions: [safe] });
@@ -29,7 +29,7 @@ async function watched(settings: Partial<LineSettings>) {
 
 describe("a call every few hours", () => {
   it("starts one interval later, and says what has changed since", async () => {
-    const test = await watched(india(2));
+    const test = await watched(halfPast(2));
     expect(test.dialled).toHaveLength(0);
     test.advance(2 * HOUR - 60_000);
     await watchPass(test.services);
@@ -42,7 +42,7 @@ describe("a call every few hours", () => {
   });
 
   it("leaves the night alone, and catches up in the morning", async () => {
-    const test = await watched(india(2));
+    const test = await watched(halfPast(2));
     // 8:30 AM to 10:30 PM: one every two hours or so.
     expect(await test.pass(14)).toBeGreaterThanOrEqual(6);
     // To 7:50 AM.
@@ -54,12 +54,12 @@ describe("a call every few hours", () => {
   });
 
   it("doesn't come while calls are paused, or when nobody asked for it", async () => {
-    expect(await (await watched({ ...india(1), paused: true })).pass(5)).toBe(0);
+    expect(await (await watched({ ...halfPast(1), paused: true })).pass(5)).toBe(0);
     expect(await (await watched({})).pass(5)).toBe(0);
   });
 
   it("can be set up and stopped on the phone itself, in the caller's own time zone", async () => {
-    const test = await watched(india(2));
+    const test = await watched(halfPast(2));
     test.advance(2 * HOUR);
     await watchPass(test.services);
     const call = person(test.services, test.dialled[0]);

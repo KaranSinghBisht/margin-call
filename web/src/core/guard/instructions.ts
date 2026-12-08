@@ -8,8 +8,15 @@ export const TAG = { arm: 0, update: 1, cut: 2, hold: 3, backstop: 4, disarm: 5 
 /** The program's limit. How long that lasts depends on how fast Solana makes slots: 32 minutes at the 213 ms of December 2026. */
 export const MAX_HOLD_SLOTS = 9_000;
 
-/** The slots a hold of that many minutes needs at the slot time measured just now. Never more than the program allows. */
-export const holdSlots = (minutes: number, msPerSlot: number): number => Math.min(MAX_HOLD_SLOTS, Math.round((minutes * 60_000) / msPerSlot));
+/**
+ * What a hold of that many minutes gets at the slot time measured just now: the slots to ask the program for, and the minutes they last.
+ * When the program's limit cuts it short, the minutes say so, and that is what the voice then promises.
+ */
+export function holdFor(minutes: number, msPerSlot: number): { slots: number; minutes: number } {
+  const wanted = Math.round((minutes * 60_000) / msPerSlot);
+  if (wanted <= MAX_HOLD_SLOTS) return { slots: wanted, minutes };
+  return { slots: MAX_HOLD_SLOTS, minutes: Math.floor((MAX_HOLD_SLOTS * msPerSlot) / 60_000) };
+}
 
 /** The Phoenix accounts of one market, from its public API. */
 export interface MarketAccounts {

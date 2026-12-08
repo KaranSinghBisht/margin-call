@@ -1,8 +1,10 @@
 /** Carries out what the person decided. The guard on-chain has the last word on every cut. */
 
 import { afterAction, type Action, type ActionProblem, type TurnOutput } from "@/core";
+import { holdFor } from "@/core/guard";
 import type { SendResult } from "../guard/chain";
 import type { ChainOutcome } from "../guard/outcome";
+import { slotTime } from "../guard/slots";
 import { addAlert } from "../alerts";
 import { buyCover } from "../bets/play";
 import { reportError } from "../log";
@@ -18,7 +20,7 @@ import type { OpenCall } from "./tickets";
 
 type Decided = TurnOutput & { action: Action };
 /** Either on its way to the network, or settled already: with a problem, or because nothing had to be sent. */
-type Started = { signature: string; subaccount: number } | { problem: ActionProblem | undefined };
+type Started = { signature: string; subaccount: number; heldMinutes?: number } | { problem: ActionProblem | undefined };
 
 /** The cut certainly didn't happen, so there is nothing to look at again. After a "stale", the guard may have done something else. */
 export const CERTAIN = new Set<ActionProblem>(["failed", "moved", "closed", "changed"]);
@@ -41,8 +43,11 @@ export async function act(services: Services, call: OpenCall, scene: Scene, deci
   if (scene.live.play) return play(services, call, scene, { ...decided, action }, deadline);
   const started = await start(services, call, scene.live, decided, deadline);
   if ("signature" in started) {
+    const { signature, subaccount, heldMinutes } = started;
     const before = action.kind === "cut" ? (scene.facts.positions.find((position) => position.symbol === action.symbol) ?? null) : null;
-    return { kind: "wait", say: decided.say, waiting: { state, action, ...started, before } };
+    // The program may have given a hold less time than was asked for. The voice says what it got.
+    const sent = action.kind === "hold" && heldMinutes !== undefined ? { ...action, minutes: heldMinutes } : action;
+    return { kind: "wait", say: decided.say, waiting: { state, action: sent, signature, subaccount, before } };
   }
   const settled = afterAction(scene.facts, scene.facts, action, state, started.problem);
   const say = started.problem ? settled.say : `${decided.say} ${settled.say}`;
@@ -64,8 +69,15 @@ async function start(services: Services, call: OpenCall, live: Look, { action, s
   // Written before sending, so that a crash in between leaves the watcher looking again instead of going quiet.
   if (action.kind === "cut") await reportOutcome(store, call.callId, account, { cut: "unsure" });
   try {
-    const result = await send(services, live, guarded, action, BigInt(expected), () => deadline - now());
-    if (result.sent) return { signature: result.signature, subaccount: guarded.status.subaccount };
+    const left = () => deadline - now();
+    // The program counts a hold in slots, so the slot time comes first: measured, or remembered from the last ten minutes.
+    const held = action.kind === "hold" ? holdFor(action.minutes, await slotTime(services, left() / 4)) : null;
+    const result = await send(services, live, guarded, action, held?.slots ?? 0, BigInt(expected), left);
+    if (result.sent) {
+      // The watcher was told the minutes that were asked for. If the program gave fewer, it keeps quiet only that long.
+      if (held && action.kind === "hold" && held.minutes !== action.minutes) await reportOutcome(store, call.callId, account, { holdMinutes: held.minutes });
+      return { signature: result.signature, subaccount: guarded.status.subaccount, heldMinutes: held?.minutes };
+    }
     const problem = problemOf(result.outcome);
     if (action.kind === "cut" && problem && CERTAIN.has(problem)) await reportOutcome(store, call.callId, account, { cut: null });
     return { problem };
@@ -82,9 +94,9 @@ function agreedLots({ facts, holdings }: Look, { symbol, agreed }: Extract<Actio
   return BigInt(agreed === undefined ? lots : Math.round((agreed * Math.abs(lots)) / facts.positions[index].size));
 }
 
-async function send({ guard, phoenix }: Services, live: Look, { status, market }: Guarded, action: Action, expected: bigint, left: () => number): Promise<SendResult> {
+async function send({ guard, phoenix }: Services, live: Look, { status, market }: Guarded, action: Action, holdSlots: number, expected: bigint, left: () => number): Promise<SendResult> {
   if (!guard) return { sent: false, outcome: { kind: "failed" } };
-  if (action.kind === "hold") return guard.hold(status, action.minutes, expected, left());
+  if (action.kind === "hold") return guard.hold(status, holdSlots, expected, left());
   if (action.kind !== "cut") return { sent: false, outcome: { kind: "failed" } };
   const accounts = await phoenix.marketAccounts(market);
   return guard.cut(status, accounts, { bps: action.bps, agreedLots: agreedLots(live, action) }, expected, left());

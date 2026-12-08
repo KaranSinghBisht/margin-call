@@ -4,8 +4,10 @@ import { address, isAddress, type Address, type Instruction } from "@solana/kit"
 import { z } from "zod";
 import { armInstructions, delegateTraderInstruction, disarmInstruction, disarmInstructions, settingsProblem, unsignedTransaction, updateInstructions } from "@/core/guard";
 import type { GuardClient, GuardStatus } from "../guard/chain";
+import { slotTime } from "../guard/slots";
 import { callerOf, HttpError, json, readJson } from "../http/http";
 import { within } from "../limits";
+import { reportError } from "../log";
 import type { Services } from "../services";
 
 const READS = { name: "guard", max: 30, seconds: 60 };
@@ -30,14 +32,14 @@ export async function showGuards(request: Request, services: Services): Promise<
   if (!found) throw new HttpError(404, "no-account");
   const { slot, guards } = await client.read(address(owner.data), found.subaccounts.slice(0, MAX_ACCOUNTS), found.pdaIndex);
   const symbols = (subaccount: number) => found.holdings.filter((holding) => holding.subaccount === subaccount).map(({ market }) => market);
-  // A hold ends at a slot. Only a measurement can say when that will be.
+  // A hold ends at a slot. Only the slot time can say when that will be, and without it the page still shows that there is a hold.
   const holding = guards.some(({ guard }) => guard && guard.holdUntilSlot > slot);
-  const slotMs = holding ? await client.slotMs() : 0;
-  const accounts = guards.map((status) => ({ ...viewOf(status, slot, slotMs, now()), symbols: symbols(status.subaccount) }));
+  const slotMs = holding ? await slotTime(services).catch((error: unknown) => void reportError("timing a hold for the dashboard", error)) : undefined;
+  const accounts = guards.map((status) => ({ ...viewOf(status, slot, slotMs ?? null, now()), symbols: symbols(status.subaccount) }));
   return json({ program: client.program, operator: client.operator, accounts });
 }
 
-function viewOf({ subaccount, address: guardAddress, guard, delegate, armed }: GuardStatus, slot: bigint, slotMs: number, now: number) {
+function viewOf({ subaccount, address: guardAddress, guard, delegate, armed }: GuardStatus, slot: bigint, slotMs: number | null, now: number) {
   const settings = guard && {
     callLineBps: guard.callLineBps,
     actLineBps: guard.actLineBps,
@@ -45,8 +47,10 @@ function viewOf({ subaccount, address: guardAddress, guard, delegate, armed }: G
     maxSlippageBps: guard.maxSlippageBps,
     anytime: guard.anytime,
   };
-  const heldFor = guard ? Number(guard.holdUntilSlot - slot) * slotMs : 0;
-  return { subaccount, guard: guardAddress, armed, delegate, settings, actions: guard ? Number(guard.actions) : 0, holdUntil: heldFor > 0 ? now + heldFor : null };
+  const slotsLeft = guard ? Number(guard.holdUntilSlot - slot) : 0;
+  const onHold = slotsLeft > 0;
+  const holdUntil = onHold && slotMs !== null ? now + slotsLeft * slotMs : null;
+  return { subaccount, guard: guardAddress, armed, delegate, settings, actions: guard ? Number(guard.actions) : 0, onHold, holdUntil };
 }
 
 const whole = z.number().int();

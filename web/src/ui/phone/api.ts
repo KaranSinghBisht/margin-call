@@ -19,7 +19,9 @@ export interface GuardedAccount {
   armed: boolean;
   delegate: "nobody" | "guard" | "someone else" | null;
   settings: GuardChoices | null;
-  /** When a hold ends, in milliseconds, or null when it isn't on hold. */
+  /** The backstop is paused. */
+  onHold: boolean;
+  /** When that hold ends, in milliseconds. Null when there is none, or when the server couldn't tell how fast Solana's slots come. */
   holdUntil: number | null;
   symbols: string[];
 }

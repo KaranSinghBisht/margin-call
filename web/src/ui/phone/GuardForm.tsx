@@ -33,9 +33,10 @@ const nameOf = ({ subaccount, symbols }: GuardedAccount) =>
 /** In the visitor's own time zone. */
 const timeOfDay = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-function stateOf({ delegate, holdUntil }: GuardedAccount): string {
+function stateOf({ delegate, onHold, holdUntil }: GuardedAccount): string {
   if (delegate !== "guard") return "Guard off";
-  return holdUntil ? `On hold until ${timeOfDay(holdUntil)}` : "Guard on";
+  if (!onHold) return "Guard on";
+  return holdUntil ? `On hold until ${timeOfDay(holdUntil)}` : "On hold";
 }
 
 export function GuardForm({ wallet, account, callLinePct, refresh }: Props) {

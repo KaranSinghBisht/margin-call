@@ -112,7 +112,7 @@ change settings.
 **What anyone can do:** run the backstop once a position is inside the act line, and be the one who trades against it in the same
 transaction. The slippage limit caps what that costs the owner.
 
-**Size matters:** mainnet rent is about 0.007 SOL per KB. Target under 60 KB: no `format!`, no borsh, `opt-level = "s"` (measured smaller
+**Size matters:** mainnet rent is about 0.005 SOL per KB, 0.16 SOL for this program. Target under 60 KB: no `format!`, no borsh, `opt-level = "s"` (measured smaller
 than "z" here), fat LTO, one codegen unit, strip. Checked arithmetic everywhere.
 
 ## 2. The replay: the night of December 3
@@ -124,7 +124,7 @@ The practice account is made up and says so. The market rules are SOL's mainnet 
 leverage, maintenance 50% of initial margin, taker fee 3.5 bps). Every number comes from running Phoenix's real programs.
 
 - $500 of USDC, long 56 SOL at 11:00 PM. Settings: call 5%, act 2%, backstop half, slippage 1%.
-- Each minute sets the mark to that minute's close, except that a minute whose low crosses a line uses the low.
+- Each minute plays its low and then its close, so a line that only the low crosses still counts.
 - Branches, each run from the same start:
   - `none`: no guard. Runs until Phoenix says liquidatable, then performs the real liquidation if the SDK allows it.
   - `half`: Cut 5000 at the first minute inside the call line.
@@ -165,9 +165,10 @@ export interface PositionFacts {
   fundingUsd: number | null; hasStopLoss: boolean;
 }
 export interface AccountFacts {
-  source: "live" | "replay"; wallet: string; asOf: number;
+  source: "live" | "replay" | "play"; wallet: string; asOf: number;
   collateralUsd: number; equityUsd: number; pnlUsd: number; maintenanceUsd: number;
   positions: PositionFacts[];            // nearest to liquidation first
+  // and, where they could be read: markets, bets, cover, odds, soon, pretendPct
 }
 export type Action =
   | { kind: "cut"; symbol: string; bps: number; agreed?: number }   // 5000 = half, 10000 = close
@@ -180,14 +181,16 @@ export interface CallState {
   mode: "ring" | "ask"; focus: string | null; pending: Action | null; turns: number; misses: number;
   // and what a call has to remember: the position it warns about, what its keys were offered for, whether a machine answered
 }
-export interface TurnInput  { facts: AccountFacts; state: CallState; heard: string | null; digits: string | null; scope: "none" | "danger" | "anytime" }
+export type Scope = "none" | "danger" | "anytime";
+export interface TurnInput  { facts: AccountFacts; state: CallState; heard: string | null; digits: string | null; scope: Scope }
+// and, optionally: each guard's own lines, and what the voice said last
 export interface TurnOutput { say: string; state: CallState; action: Action | null; needsModel: boolean; end: boolean }
-export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: string): TurnOutput;
+export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: string, scope?: Scope, callLinePct?: number): TurnOutput;
 export function takeTurn(input: TurnInput): TurnOutput;         // pure, deterministic
-export function afterAction(before: AccountFacts, after: AccountFacts | null, action: Action, state: CallState): TurnOutput;
+export function afterAction(before: Pick<AccountFacts, "positions">, after: AccountFacts | null, action: Action, state: CallState, problem?: ActionProblem): TurnOutput;
 ```
 
-This is the shape. The full types, with every field, are in `web/src/core/types.ts`.
+These are the shapes in outline. Every field is in `web/src/core/types.ts`.
 
 **How it speaks**
 

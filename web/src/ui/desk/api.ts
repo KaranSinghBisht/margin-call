@@ -28,7 +28,7 @@ export const forgetMe = () => ask<unknown>("/api/session/forget", {});
 export const readDesk = () => ask<DeskView>("/api/desk");
 export const trade = (by: "site" | "call", action: Exclude<Action, { kind: "alert" | "updates" }>) => ask<Changed>("/api/desk/trade", { by, action });
 export const letGuardCut = () => ask<Changed>("/api/desk/backstop", {});
-export const movePrices = (pct: number) => ask<Changed>("/api/desk/test", { pct });
+export const movePrices = (pct: number) => ask<Changed>("/api/desk/pretend", { pct });
 export const startAgain = () => ask<Changed>("/api/desk/reset", {});
 export const removeAlert = (id: string) => ask<Changed>("/api/desk/alert/remove", { id });
 export const placeBet = (marketId: string, side: "yes" | "no", usd: number) => ask<Changed>("/api/desk/bet", { marketId, side, usd });

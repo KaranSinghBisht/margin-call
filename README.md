@@ -32,7 +32,8 @@ all visitors share each day, so the page's own call is the sure way.
 |---|---|
 | The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
 | The guard is on Solana mainnet | [`RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4`](https://solscan.io/account/RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4), since December 7, 2026. It's the file that [our checks](.github/workflows/check.yml) build and test: [compare them](program/README.md#on-mainnet) |
-| It has cut a real position | On December 8, 2026, we pressed 1 on the phone and [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW) took a small SOL long of our own from 0.37 to 0.18. It was a demonstration, not a rescue: the position was 43.66% from liquidation, and we had set its line to 50% so that the phone would ring. The backstop and the hold have only run in tests so far, against Phoenix's own programs. To see what the guard would do with any other account, run `cd web && pnpm install && pnpm rehearse <a Phoenix wallet with an open position>`. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
+| It has cut a real position | On December 8, 2026, we pressed 1 on the phone and [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW) took a small SOL long of our own from 0.37 to 0.18. It was a demonstration, not a rescue: the position was 43.66% from liquidation, and we had set its line to 50% and allowed cuts at any time, so that the phone would ring and the cut would go through. The backstop and the hold have only run in tests so far, against Phoenix's own programs. To see what the guard would do with any other account, run `cd web && pnpm install && pnpm rehearse <a Phoenix wallet with an open position>`. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
+| If you sleep through the call, anyone can ask for the cut you chose | The backstop needs no key of ours: a stranger sends it in [`backstop.rs`](program/tests/backstop.rs), and two strangers can't both. So far only there, not on mainnet |
 | A thief with our key can't withdraw, open or grow anything | The most they can take is your price limit, 1%, on a position that's in danger: [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. Phoenix refuses a withdrawal signed by our key or by a trade-only key: `neither_our_key_nor_the_trade_only_key_can_withdraw`. The site's break-in names the test behind each refusal |
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
 | The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and it can't answer for you: [`reword.ts`](web/src/core/reword.ts) |
@@ -82,7 +83,7 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
    minutes, and the "What price will SOL hit" markets that cover is taken from. World isn't available in some countries, the US and UK among them.
    There we leave it out: by location on the site, and by the number's country on the phone. We only read them, and never bet with anyone's wallet.
 6. **Regular calls**: say "call me every two hours", or pick a time for a daily briefing. It tells you what your account gained or lost since the last call.
-   These wait between 11 PM and 8 AM, and they use the 20 free minutes each phone has and the minutes that everyone shares each day.
+   Updates wait between 11 PM and 8 AM; a briefing comes at the time you picked. Both use the 20 free minutes each phone has and the minutes that everyone shares each day.
 7. **Cover** is play money. While a position in danger rides, the voice offers a $10 bet that pays if the price keeps falling. In a pretend crash, bets live
    in the same pretend world: a level costs what Jupiter charges today for a fall of that size, and it pays when the pretend price gets there.
 
@@ -130,7 +131,7 @@ isn't built as planned.
 | The liquidation, with Phoenix's own instruction | The clock: 150 slots to a minute. Mainnet makes about 280 now, which doesn't change that night's figures |
 | The 332 liquidated wallets: recount them with `data/count-liquidations.py` | |
 
-A real book gets thinner in a crash. If nobody bids within your price limit (1%), the guard doesn't cut at all: the transaction fails and
+A real book gets thinner in a crash. If nobody is quoting within your price limit (1%), the guard doesn't cut at all: the transaction fails and
 the watcher goes back to ringing you. So read the replay's figures as the best case.
 
 ## Run it

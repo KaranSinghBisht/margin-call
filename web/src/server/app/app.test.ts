@@ -5,7 +5,7 @@ import { person, PHONE, SITE, SOL, testServices, WALLET } from "../testServices"
 import { sessionCookie } from "../user/session";
 import { enterAsGuest, enterWithGoogle } from "../user/sign-in";
 import { watchPass } from "../watch/pass";
-import { backstop, forgetMe, newAlert, test as pretendPrice, trade } from "./change";
+import { backstop, forgetMe, movePrices as pretendPrice, newAlert, trade } from "./change";
 import { showDesk, showSession, type DeskView } from "./desk";
 
 const HOST = new URL(SITE).host;
@@ -74,6 +74,9 @@ describe("accounts", () => {
     expect(await refusal(trade(me.post({}, { origin: "https://evil.example" }), services))).toBe("wrong-site");
     for (const size of [-1, 0, "10", 1e13]) expect(await refusal(trade(me.post({ by: "site", action: { kind: "add", symbol: "SOL", side: "long", size, price: 60 } }), services))).toBe("bad-request");
     expect(await refusal(trade(me.post({ by: "guard", action: { kind: "hold", minutes: 5 } }), services))).toBe("bad-request");
+    // Play money holds no longer than the real guard can.
+    expect(await refusal(trade(me.post({ by: "site", action: { kind: "hold", minutes: 31 } }), services))).toBe("bad-request");
+    expect(await refusal(trade(me.post({ by: "site", action: { kind: "hold", minutes: 30 } }), services))).toBe("accepted");
   });
 });
 

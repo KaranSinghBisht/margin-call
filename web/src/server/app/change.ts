@@ -1,7 +1,7 @@
 /** What someone can change from the dashboard, or from a call in the browser. All of it is play money. */
 
 import { z } from "zod";
-import { PLAY_ACT_LINE_PCT, type ActionProblem } from "@/core";
+import { MAX_HOLD_MINUTES, PLAY_ACT_LINE_PCT, type ActionProblem } from "@/core";
 import { addAlert, forgetAlerts, readAlerts, removeAlert } from "../alerts";
 import { HttpError, json, readJson } from "../http/http";
 import { within } from "../limits";
@@ -33,7 +33,7 @@ const size = z.number().positive().max(1e12);
 const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("add"), symbol, side: z.enum(["long", "short"]), size, price: z.number().positive() }),
   z.object({ kind: z.literal("cut"), symbol, bps: z.number().int().min(1).max(10_000), agreed: z.number().optional() }),
-  z.object({ kind: z.literal("hold"), minutes: z.number().int().min(1).max(24 * 60) }),
+  z.object({ kind: z.literal("hold"), minutes: z.number().int().min(1).max(MAX_HOLD_MINUTES) }),
 ]);
 const tradeBody = z.object({ by: z.enum(["site", "call"]), action });
 
@@ -55,7 +55,7 @@ export async function backstop(request: Request, services: Services): Promise<Re
 }
 
 /** Moves all prices by this much for one account, to see what happens. */
-export async function test(request: Request, services: Services): Promise<Response> {
+export async function movePrices(request: Request, services: Services): Promise<Response> {
   const user = await userOf(request, services);
   const { pct } = await readJson(request, z.object({ pct: z.number().min(-60).max(60) }));
   await pretend(services, user, pct);

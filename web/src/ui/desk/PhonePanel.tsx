@@ -111,7 +111,7 @@ function Resting({ view, dialling, dial }: { view: DeskView; dialling: boolean; 
         <OnYourPhone />
       ) : (
         <p className={styles.note}>
-          <a href="#phone">Connect your phone</a> and it rings there, also with this page closed.
+          <a href="#phone">Connect your phone</a> and it rings there{view.watcherAt ? ", also with this page closed." : " while this page is open. Our watcher isn’t running right now."}
         </p>
       )}
     </div>
