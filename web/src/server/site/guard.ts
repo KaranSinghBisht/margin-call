@@ -11,7 +11,6 @@ import type { Services } from "../services";
 const READS = { name: "guard", max: 30, seconds: 60 };
 const BUILDS = { name: "guard-transaction", max: 15, seconds: 60 };
 const MAX_ACCOUNTS = 50;
-const MS_PER_SLOT = 400;
 
 const wallet = z.string().refine((text) => isAddress(text), "not an address");
 
@@ -31,11 +30,14 @@ export async function showGuards(request: Request, services: Services): Promise<
   if (!found) throw new HttpError(404, "no-account");
   const { slot, guards } = await client.read(address(owner.data), found.subaccounts.slice(0, MAX_ACCOUNTS), found.pdaIndex);
   const symbols = (subaccount: number) => found.holdings.filter((holding) => holding.subaccount === subaccount).map(({ market }) => market);
-  const accounts = guards.map((status) => ({ ...viewOf(status, slot, now()), symbols: symbols(status.subaccount) }));
+  // A hold ends at a slot. Only a measurement can say when that will be.
+  const holding = guards.some(({ guard }) => guard && guard.holdUntilSlot > slot);
+  const slotMs = holding ? await client.slotMs() : 0;
+  const accounts = guards.map((status) => ({ ...viewOf(status, slot, slotMs, now()), symbols: symbols(status.subaccount) }));
   return json({ program: client.program, operator: client.operator, accounts });
 }
 
-function viewOf({ subaccount, address: guardAddress, guard, delegate, armed }: GuardStatus, slot: bigint, now: number) {
+function viewOf({ subaccount, address: guardAddress, guard, delegate, armed }: GuardStatus, slot: bigint, slotMs: number, now: number) {
   const settings = guard && {
     callLineBps: guard.callLineBps,
     actLineBps: guard.actLineBps,
@@ -43,7 +45,7 @@ function viewOf({ subaccount, address: guardAddress, guard, delegate, armed }: G
     maxSlippageBps: guard.maxSlippageBps,
     anytime: guard.anytime,
   };
-  const heldFor = guard ? Number(guard.holdUntilSlot - slot) * MS_PER_SLOT : 0;
+  const heldFor = guard ? Number(guard.holdUntilSlot - slot) * slotMs : 0;
   return { subaccount, guard: guardAddress, armed, delegate, settings, actions: guard ? Number(guard.actions) : 0, holdUntil: heldFor > 0 ? now + heldFor : null };
 }
 

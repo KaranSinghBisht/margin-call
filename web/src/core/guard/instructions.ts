@@ -5,8 +5,11 @@ import { settingsFlags, type GuardSettings } from "./account";
 import { HAWKEYE_PROGRAM, PHOENIX_GLOBAL_CONFIG, PHOENIX_LOG_AUTHORITY, PHOENIX_PROGRAM, SYSTEM_PROGRAM } from "./addresses";
 
 export const TAG = { arm: 0, update: 1, cut: 2, hold: 3, backstop: 4, disarm: 5 } as const;
-/** About an hour at 400 ms a slot. */
+/** The program's limit. How long that lasts depends on how fast Solana makes slots: 32 minutes at the 213 ms of December 2026. */
 export const MAX_HOLD_SLOTS = 9_000;
+
+/** The slots a hold of that many minutes needs at the slot time measured just now. Never more than the program allows. */
+export const holdSlots = (minutes: number, msPerSlot: number): number => Math.min(MAX_HOLD_SLOTS, Math.round((minutes * 60_000) / msPerSlot));
 
 /** The Phoenix accounts of one market, from its public API. */
 export interface MarketAccounts {

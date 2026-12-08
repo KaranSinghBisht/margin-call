@@ -36,7 +36,7 @@ export function cutAmount(text: string): CutAmount {
   return { by: "bps", bps: TRIM_VERB.test(text) ? 5000 : 10_000 };
 }
 
-/** "for half an hour", "20 minutes", "two hours" (capped at an hour, the guard's limit). */
+/** "for half an hour", "20 minutes", "two hours" (capped at half an hour, the guard's limit). */
 export function holdTime(text: string): { minutes: number; capped: boolean } {
   if (/\bhalf (an )?hour\b/.test(text)) return { minutes: 30, capped: false };
   const unit = /\b(hours?|hrs?|minutes?|mins?)\b/.exec(text);

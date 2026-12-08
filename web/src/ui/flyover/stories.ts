@@ -25,7 +25,7 @@ export const STORIES: Record<BeatName, Story> = {
   sleep: { title: "Then you go to bed.", text: "The market stays open." },
   code: { title: "Or you’re shipping your next project.", text: "The chart is three tabs away. You’re in the other window." },
   game: { title: "Or you’re finally playing GTA VI.", text: "Five stars, and the police right behind you. Nobody checks a liquidation price now." },
-  crash: { title: "SOL starts to fall.", text: "This is the real price, every ten minutes. The red line is where your position gets liquidated." },
+  crash: { title: "SOL starts to fall.", text: "This is the real price, in ten-minute candles. The red line is where your position gets liquidated." },
   ring: { title: "So it calls you.", text: "A phone call gets through when a notification doesn’t." },
   gamer: {
     title: "The gamer was short.",
@@ -40,8 +40,8 @@ export const STORIES: Record<BeatName, Story> = {
     title: "The coder has a plan.",
     call: [
       { from: "it", text: "SOL is 5% from liquidating you. Cut it, close it or hold?" },
-      { from: "you", text: "Hold it for an hour." },
-      { from: "it", text: "I’ll leave it alone for an hour. If it gets much closer, I’ll call again." },
+      { from: "you", text: "Hold it for half an hour." },
+      { from: "it", text: "I’ll leave it alone for half an hour. If it gets much closer, I’ll call again." },
     ],
   },
   sleeper: {

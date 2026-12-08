@@ -3,9 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   armInstruction, armInstructions, backstopInstruction, cutInstruction, decodeGuard, decodeTraderKeys, disarmInstruction, disarmInstructions,
-  guardAddress, guardErrorCode, guardErrorName, holdInstruction, settingsProblem, traderAccountAddress, unsignedTransaction, updateInstruction,
-  HAWKEYE_PROGRAM, PHOENIX_GLOBAL_CONFIG, PHOENIX_LOG_AUTHORITY, PHOENIX_PROGRAM, SYSTEM_PROGRAM,
+  guardAddress, guardErrorCode, guardErrorName, holdInstruction, holdSlots, settingsProblem, traderAccountAddress, unsignedTransaction, updateInstruction,
+  HAWKEYE_PROGRAM, MAX_HOLD_SLOTS, PHOENIX_GLOBAL_CONFIG, PHOENIX_LOG_AUTHORITY, PHOENIX_PROGRAM, SYSTEM_PROGRAM,
 } from ".";
+import { MAX_HOLD_MINUTES } from "../types";
 
 /** An address made of one repeated byte, easy to spot in the encoded data. */
 const key = (byte: number): Address => getAddressDecoder().decode(new Uint8Array(32).fill(byte));
@@ -41,6 +42,15 @@ describe("instruction data, byte for byte from SPEC section 1", () => {
 
   it("Hold: tag, slots, expected actions", () => {
     expect(bytes(holdInstruction({ guardProgram, operator, guard, slots: 9000, expectedActions }))).toEqual([3, 0x28, 0x23, 0, 0, ...actionsBytes]);
+  });
+
+  it("a hold asks for the slots its minutes take at the slot time of the day, and never for more than the program allows", () => {
+    expect(holdSlots(20, 400)).toBe(3_000);
+    expect(holdSlots(30, 213)).toBe(8_451);
+    expect(holdSlots(30, 1_800_000 / 8_460)).toBe(8_460);
+    // What the voice promises fits while a slot takes 200 ms or longer.
+    expect(holdSlots(MAX_HOLD_MINUTES, 200)).toBe(MAX_HOLD_SLOTS);
+    expect(holdSlots(60, 213)).toBe(MAX_HOLD_SLOTS);
   });
 
   it("Backstop: tag, asset, expected actions, index counts", () => {

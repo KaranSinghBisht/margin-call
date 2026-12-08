@@ -9,7 +9,10 @@ use margin_call_sim::exchange::{trader_account, wallet};
 use margin_call_sim::guard::{self, ERROR_BASE, Settings, guard_address};
 use phoenix_rise_ix::sync_parent_to_child::{SyncParentToChildParams, create_sync_parent_to_child_ix};
 use phoenix_rise_ix::types::Side;
+use phoenix_rise_ix::withdraw_funds::{WithdrawFundsParams, create_withdraw_funds_ix};
 use phoenix_rise_litesvm_test::{OrderOptions, OrderSize};
+use solana_instruction::Instruction;
+use solana_pubkey::Pubkey;
 
 /// Fails unless Phoenix, not the guard, refused the order.
 #[track_caller]
@@ -80,6 +83,42 @@ fn the_operator_key_cant_trade_on_phoenix_by_itself() {
         phoenix_refused(desk.x.send(vec![order.expect("order builds")], "operator"));
     }
     assert_eq!(desk.lots(SOL), LOTS);
+}
+
+/// Phoenix's own withdraw instruction for the trader's account, with `signer` where the owner's wallet belongs.
+fn withdrawal(desk: &Desk, signer: Pubkey, usdc_atoms: u64) -> Instruction {
+    let key = |text: &str| text.parse::<Pubkey>().expect("an address");
+    let (keys, phoenix) = (&desk.x.ctx.fixture.addresses, desk.phoenix(SOL));
+    let params = WithdrawFundsParams::builder()
+        .trader(signer)
+        .trader_account(desk.account())
+        .perp_asset_map(phoenix.perp_asset_map)
+        .global_vault(key(&keys.global_vault))
+        .trader_token_account(key(&desk.trader.phoenix_token_account))
+        .global_trader_index(phoenix.global_trader_index)
+        .active_trader_buffer(phoenix.active_trader_buffer)
+        .withdraw_queue(key(&keys.withdraw_queue))
+        .amount(usdc_atoms)
+        .build()
+        .expect("withdraw params");
+    create_withdraw_funds_ix(params).expect("withdraw instruction").into()
+}
+
+#[test]
+fn neither_our_key_nor_the_trade_only_key_can_withdraw() {
+    const ONE_DOLLAR: u64 = 1_000_000;
+    let mut desk = Desk::new();
+    desk.arm_and_delegate();
+    phoenix_refused(desk.x.send(vec![withdrawal(&desk, desk.operator, ONE_DOLLAR)], "operator"));
+
+    // The guard has no instruction that withdraws, so it can't even ask. An ordinary key holding the same
+    // trade-only right can ask, and Phoenix says no.
+    let delegate = desk.x.ctx.add_signer("delegate", 1_000_000_000);
+    desk.x.ctx.delegate_position_authority(&desk.trader, delegate).expect("the owner delegates");
+    phoenix_refused(desk.x.send(vec![withdrawal(&desk, delegate, ONE_DOLLAR)], "delegate"));
+
+    // The same instruction from the owner goes through, so what Phoenix refused was the signer.
+    passes(desk.x.send(vec![withdrawal(&desk, desk.owner(), ONE_DOLLAR)], &desk.trader.seed.clone()));
 }
 
 #[test]

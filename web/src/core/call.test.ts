@@ -54,7 +54,7 @@ describe("ring keys", () => {
   it.each([
     ["1", { kind: "cut", symbol: "SOL", bps: 5000 }, "Okay. Cutting your SOL long in half now."],
     ["2", { kind: "cut", symbol: "SOL", bps: 10_000 }, "Okay. Closing your SOL long now."],
-    ["3", { kind: "hold", minutes: 60 }, "Okay."],
+    ["3", { kind: "hold", minutes: 30 }, "Okay."],
   ])("key %s acts at once", (key, action, say) => {
     expect(turn(ring(), { key })).toMatchObject({ action, say, end: false });
   });
@@ -225,15 +225,15 @@ describe("questions", () => {
 });
 
 describe("holding", () => {
-  it("is read back like a trade, and capped at an hour", () => {
+  it("is read back like a trade, and capped at half an hour", () => {
     const asked = turn(ring(), { heard: "hold it for 20 minutes" });
     expect(asked).toMatchObject({ action: null, say: "That leaves it alone for 20 minutes. Press 1 or say yes to confirm." });
     for (const answer of [{ heard: "yes" }, { heard: "yes, hold it" }, { heard: "yes, hold it for 20 minutes" }, { key: "1" }]) {
       expect(turn(asked.state, answer).action).toEqual({ kind: "hold", minutes: 20 });
     }
-    expect(turn(asked.state, { heard: "yes, hold it for 30 minutes" })).toMatchObject({ action: null, state: { pending: { minutes: 30 } } });
+    expect(turn(asked.state, { heard: "yes, hold it for 25 minutes" })).toMatchObject({ action: null, state: { pending: { minutes: 25 } } });
     expect(turn(ring(), { heard: "hold for three hours" })).toMatchObject({
-      state: { pending: { minutes: 60 } }, say: "An hour is the longest I can hold. That leaves it alone for an hour. Press 1 or say yes to confirm.",
+      state: { pending: { minutes: 30 } }, say: "Half an hour is the longest I can hold. That leaves it alone for half an hour. Press 1 or say yes to confirm.",
     });
     expect(turn(ring(), { heard: "hold on" }).state.pending).toBeNull();
   });
@@ -304,8 +304,8 @@ describe("afterAction", () => {
   });
 
   it("explains a hold, and says when the guard couldn't be paused", () => {
-    const hold = { kind: "hold", minutes: 60 } as const;
-    expect(afterAction(oneLong, oneLong, hold, ring()).say).toBe("I'll leave it alone for an hour. If it gets much closer, I'll call again. Anything else?");
+    const hold = { kind: "hold", minutes: 30 } as const;
+    expect(afterAction(oneLong, oneLong, hold, ring()).say).toBe("I'll leave it alone for half an hour. If it gets much closer, I'll call again. Anything else?");
     expect(afterAction(oneLong, null, hold, ring(), "failed").say).toContain("it may still cut the position");
     expect(afterAction(oneLong, half, hold, ring(), "stale").say).toMatch(/^The guard already acted while we were talking, so it isn't on hold\. You have 28 SOL left\./);
     expect(afterAction(oneLong, null, hold, ring(), "unsure").say).toBe("I can't tell yet whether the guard is paused. Check it on the Margin Call site. Anything else?");

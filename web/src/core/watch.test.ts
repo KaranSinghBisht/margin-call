@@ -274,7 +274,7 @@ describe("a chat the person asked for", () => {
     expect(step(chat, change).decision).toMatchObject({ kind: "ring", symbol: "SOL", tries: 1 });
   });
 
-  it("leaves an hour's hold as it was", () => {
+  it("leaves a hold as it was", () => {
     const hold = quiet(4.9, T + 50 * 60_000);
     expect(step(joinCall(hold, other), { ...near(5.5), call: ended() }).state).toEqual(hold);
     const inDanger = joinCall(joinCall(hold, other), { ...other, symbol: "SOL", account: 0, chat: false });

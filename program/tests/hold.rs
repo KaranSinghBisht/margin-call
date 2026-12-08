@@ -1,4 +1,4 @@
-//! Hold: the owner says "not now" on the phone, and the operator pauses the backstop for up to an hour.
+//! Hold: the owner says "not now" on the phone, and the operator pauses the backstop for up to 9,000 slots, about half an hour.
 
 mod common;
 
@@ -20,7 +20,7 @@ fn a_hold_pauses_the_backstop_until_a_slot_and_counts_as_an_action() {
 }
 
 #[test]
-fn a_hold_is_at_most_an_hour() {
+fn a_hold_is_at_most_9000_slots() {
     let mut desk = Desk::new();
     desk.arm_and_delegate();
     for slots in [9_001, u32::MAX] {

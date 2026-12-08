@@ -13,7 +13,7 @@
 //! | 4 | Backstop | anyone | shrinks a position inside the act line, if nobody picked up |
 //! | 5 | Disarm | owner | closes the guard |
 //!
-//! Accounts, data layouts and errors are in `README.md`.
+//! Accounts, data layouts and errors are in `docs/SPEC.md`.
 
 #![no_std]
 

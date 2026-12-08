@@ -10,6 +10,5 @@ keys/
 .vercel/
 .DS_Store
 coverage/
-.omc/
 .wrangler/
 .dev.vars*

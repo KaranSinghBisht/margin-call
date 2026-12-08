@@ -15,7 +15,7 @@ export type Step =
   | { kind: "again"; say: string }
   | { kind: "bye"; say: string };
 
-/** A trial ends the call at the tenth webhook, so the ninth must say goodbye. */
+/** A Twilio trial ends the call at the tenth webhook, so the ninth must say goodbye. Paid accounts keep the limit: a warning doesn't need more. */
 export const LAST_HOP = 9;
 /** A question needs two more webhooks: the answer, and the result if the answer was a trade. */
 const LAST_QUESTION_HOP = LAST_HOP - 2;

@@ -55,7 +55,7 @@ export function onlyInDanger(position: PositionFacts, callLinePct: number): stri
   return `I can only cut it within ${percent(callLinePct)} of liquidation. ${now}, so nothing was changed.`;
 }
 
-export const HOLD_LIMIT = "An hour is the longest I can hold.";
+export const HOLD_LIMIT = "Half an hour is the longest I can hold.";
 export const holding = (minutes: number) => `I'll leave it alone for ${duration(minutes)}. If it gets much closer, I'll call again.`;
 export const HOLD_FAILED = "I couldn't pause the guard, so it may still cut the position if it gets very close.";
 export const HOLD_UNSURE = "I can't tell yet whether the guard is paused. Check it on the Margin Call site.";

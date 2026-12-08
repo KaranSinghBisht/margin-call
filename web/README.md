@@ -5,7 +5,7 @@ pnpm install
 pnpm dev           # http://localhost:3000
 pnpm typecheck && pnpm lint && pnpm test
 pnpm rehearse <wallet>   # simulates the guard on a real Phoenix account; signs and sends nothing
-pnpm watch         # looks at real accounts every 15 seconds and play money every minute; needs WATCH_SECRET
+pnpm watch         # every phone once a minute, and real money close to its line every 15 seconds; needs WATCH_SECRET
 ```
 
 Nothing needs a key except real phone calls, real trades and free-form questions. `.env.example` explains each setting.

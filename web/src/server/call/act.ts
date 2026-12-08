@@ -1,7 +1,6 @@
 /** Carries out what the person decided. The guard on-chain has the last word on every cut. */
 
 import { afterAction, type Action, type ActionProblem, type TurnOutput } from "@/core";
-import { MAX_HOLD_SLOTS } from "@/core/guard";
 import type { SendResult } from "../guard/chain";
 import type { ChainOutcome } from "../guard/outcome";
 import { addAlert } from "../alerts";
@@ -24,7 +23,6 @@ type Started = { signature: string; subaccount: number } | { problem: ActionProb
 /** The cut certainly didn't happen, so there is nothing to look at again. After a "stale", the guard may have done something else. */
 export const CERTAIN = new Set<ActionProblem>(["failed", "moved", "closed", "changed"]);
 
-const SLOTS_PER_MINUTE = 150;
 /** Don't start a transaction that couldn't be reported in time. */
 const LEAST_MS = 700;
 
@@ -86,7 +84,7 @@ function agreedLots({ facts, holdings }: Look, { symbol, agreed }: Extract<Actio
 
 async function send({ guard, phoenix }: Services, live: Look, { status, market }: Guarded, action: Action, expected: bigint, left: () => number): Promise<SendResult> {
   if (!guard) return { sent: false, outcome: { kind: "failed" } };
-  if (action.kind === "hold") return guard.hold(status, Math.min(MAX_HOLD_SLOTS, Math.round(action.minutes * SLOTS_PER_MINUTE)), expected, left());
+  if (action.kind === "hold") return guard.hold(status, action.minutes, expected, left());
   if (action.kind !== "cut") return { sent: false, outcome: { kind: "failed" } };
   const accounts = await phoenix.marketAccounts(market);
   return guard.cut(status, accounts, { bps: action.bps, agreedLots: agreedLots(live, action) }, expected, left());

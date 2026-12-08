@@ -62,13 +62,13 @@ describe("classify", () => {
   ])("cut: %s", (phrase, intent) => expect(hear(phrase)).toEqual(intent));
 
   it.each<[string, Intent]>([
-    ["Hold", { kind: "hold", minutes: 60, capped: false }],
+    ["Hold", { kind: "hold", minutes: 30, capped: false }],
     ["Hold it for twenty five minutes", { kind: "hold", minutes: 25, capped: false }],
     ["Leave it alone for half an hour", { kind: "hold", minutes: 30, capped: false }],
-    ["Hold for an hour", { kind: "hold", minutes: 60, capped: false }],
-    ["Hold for two hours", { kind: "hold", minutes: 60, capped: true }],
-    ["Let it ride", { kind: "hold", minutes: 60, capped: false }],
-    ["Hold it until tomorrow", { kind: "hold", minutes: 60, capped: true }],
+    ["Hold for an hour", { kind: "hold", minutes: 30, capped: true }],
+    ["Hold for two hours", { kind: "hold", minutes: 30, capped: true }],
+    ["Let it ride", { kind: "hold", minutes: 30, capped: false }],
+    ["Hold it until tomorrow", { kind: "hold", minutes: 30, capped: true }],
   ])("hold: %s", (phrase, intent) => expect(hear(phrase)).toEqual(intent));
 
   it.each<[string, Intent]>([

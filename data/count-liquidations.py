@@ -5,7 +5,7 @@ Every lit window on the first screen is one of these wallets. The count comes fr
 1. Phoenix's own trade feed lists every fill, with the instruction that caused it. Keep the liquidations.
 2. Solana says which account each of those transactions liquidated, and who owns that account.
 
-    python3 data/count-liquidations.py            # about five minutes, kept slow for the public servers
+    python3 data/count-liquidations.py            # about a quarter of an hour, kept slow for the public servers
 
 Writes web/src/ui/data/liquidations.json. Standard library only.
 """
@@ -154,7 +154,7 @@ def main() -> None:
         "minutes": sorted(round((when - START) / 60, 1) for when in first_per_wallet.values()),
         "untilNoon": until_noon,
     }
-    OUTPUT.write_text(json.dumps(result, separators=(",", ":")) + "\n")
+    OUTPUT.write_text(json.dumps(result, separators=(",", ":")))
     sys.stdout.write(f"{len(first_per_wallet)} wallets by 6 PM, {until_noon['wallets']} by noon, ${until_noon['closedUsd']:,} closed by noon\n")
 
 

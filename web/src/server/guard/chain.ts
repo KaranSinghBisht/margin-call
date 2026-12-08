@@ -19,7 +19,7 @@ import {
   type SolanaRpcApi,
 } from "@solana/kit";
 import {
-  backstopInstruction, COMPUTE_BUDGET_PROGRAM, cutInstruction, decodeGuard, decodeTraderKeys, guardAddress, holdInstruction, PHOENIX_PROGRAM,
+  backstopInstruction, COMPUTE_BUDGET_PROGRAM, cutInstruction, decodeGuard, decodeTraderKeys, guardAddress, holdInstruction, holdSlots, PHOENIX_PROGRAM,
   SYSTEM_PROGRAM, traderAccountAddress, TRADER_HEADER_LENGTH, type Guard, type MarketAccounts, type RecentBlockhash, type TraderKeys,
 } from "@/core/guard";
 import { outcomeOf, type ChainOutcome } from "./outcome";
@@ -48,11 +48,14 @@ export interface GuardClient {
   read(owner: Address, subaccounts: readonly number[], pdaIndex: number, timeoutMs?: number): Promise<GuardReading>;
   /** Each send returns the signature, or why the guard refused. If it throws, nothing was sent. */
   cut(status: GuardStatus, market: MarketAccounts, cut: AgreedCut, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
-  hold(status: GuardStatus, slots: number, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
+  /** Puts the backstop off for that many minutes. The program counts in slots, so the slot time is measured first. */
+  hold(status: GuardStatus, minutes: number, expectedActions: bigint, timeoutMs?: number): Promise<SendResult>;
   backstop(status: GuardStatus, market: MarketAccounts, expectedActions: bigint): Promise<SendResult>;
   /** Null while the network hasn't confirmed it. */
   outcome(signature: string): Promise<ChainOutcome | null>;
   recentBlockhash(): Promise<RecentBlockhash>;
+  /** How long Solana takes for a slot right now, in milliseconds. Throws if the node can't say. */
+  slotMs(timeoutMs?: number): Promise<number>;
 }
 
 export interface AgreedCut {
@@ -74,11 +77,15 @@ export interface ChainConfig {
 const READ_MS = 2_500;
 const SEND_MS = 5_000;
 /**
- * The most a transaction can have. Simulated on real accounts on mainnet, a cut took 350,000 to 700,000 with a few positions open and
+ * The most a transaction can have. On real accounts on mainnet, a cut took 250,000 to 700,000 with a few positions open and
  * 1,100,000 with 97 of them. `pnpm rehearse` shows it for any wallet. Spare units cost almost nothing.
  */
 const CUT_UNITS = 1_400_000;
 const HOLD_UNITS = 50_000;
+/** Each sample is a minute of slots. Five of them even out a slow leader. */
+const SLOT_SAMPLES = 5;
+/** Solana has made slots in 400 ms and in about 213 ms. Anything far outside that is a node's mistake, not a measurement. */
+const SLOT_MS = { least: 100, most: 1_000 };
 
 /** Node only takes whole milliseconds. */
 const within = (ms: number) => ({ abortSignal: AbortSignal.timeout(Math.max(1, Math.round(ms))) });
@@ -120,19 +127,34 @@ export function guardClient({ program, operator, rpc, priorityFee }: ChainConfig
     return { sent: true, signature };
   }
 
+  async function slotMs(timeoutMs = READ_MS): Promise<number> {
+    const samples = await rpc.getRecentPerformanceSamples(SLOT_SAMPLES).send(within(timeoutMs));
+    const slots = samples.reduce((sum, sample) => sum + Number(sample.numSlots), 0);
+    const ms = (samples.reduce((sum, sample) => sum + sample.samplePeriodSecs, 0) * 1_000) / slots;
+    if (!(ms >= SLOT_MS.least && ms <= SLOT_MS.most)) throw new Error(`The node says a slot takes ${ms} ms`);
+    return ms;
+  }
+
   const keys = (status: GuardStatus) => ({ guardProgram: program, operator: operator.address, guard: status.address, traderAccount: status.traderAccount });
+
+  async function hold(status: GuardStatus, minutes: number, expectedActions: bigint, timeoutMs = SEND_MS): Promise<SendResult> {
+    const started = performance.now();
+    const slots = holdSlots(minutes, await slotMs(timeoutMs / 4));
+    return send(holdInstruction({ ...keys(status), slots, expectedActions }), HOLD_UNITS, timeoutMs - (performance.now() - started));
+  }
 
   return {
     program,
     operator: operator.address,
     recentBlockhash: () => recentBlockhash(),
+    slotMs,
     read: async (owner, subaccounts, pdaIndex, timeoutMs = READ_MS) => {
       const places = await guardPlaces(program, owner, subaccounts, pdaIndex);
       return readGuards(rpc, places, { program, operator: operator.address, owner }, timeoutMs);
     },
     cut: (status, market, { bps, agreedLots }, expectedActions, timeoutMs) =>
       send(cutInstruction({ ...keys(status), market, cutBps: bps, agreedLots, expectedActions }), CUT_UNITS, timeoutMs),
-    hold: (status, slots, expectedActions, timeoutMs) => send(holdInstruction({ ...keys(status), slots, expectedActions }), HOLD_UNITS, timeoutMs),
+    hold,
     backstop: (status, market, expectedActions) => send(backstopInstruction({ ...keys(status), market, expectedActions }), CUT_UNITS),
     async outcome(signature) {
       const { value } = await rpc.getSignatureStatuses([signature as Signature]).send(within(READ_MS));

@@ -91,6 +91,13 @@ describe("a warning call", () => {
     expect(await someone.press("1")).toMatch(/^The position changed just now, .* Nothing was changed\./);
   });
 
+  it("asks the guard for half an hour on the clock when the person presses 3", async () => {
+    const { guard, someone } = await ringing();
+    await someone.pickUp();
+    expect(await someone.press("3")).toContain("I'll leave it alone for half an hour.");
+    expect(guard.hold).toHaveBeenCalledWith(expect.objectContaining({ subaccount: 0 }), 30, 4n, expect.any(Number));
+  });
+
   it("only promises to hold when the guard is really paused", async () => {
     const { world, someone } = await ringing();
     await someone.pickUp();

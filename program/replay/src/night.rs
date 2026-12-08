@@ -7,7 +7,7 @@ use crate::desk::Desk;
 use crate::recording::{Branch, CallAt, Point};
 
 pub const STEP_MINUTES: usize = 5;
-/// Solana makes a slot about every 400 ms, so a minute is 150 slots. Each minute plays its low and then its close.
+/// The replay's clock: 150 slots to a minute, Solana's 400 ms of before. Mainnet makes about 280 now, so a 9,000-slot hold is half an hour there and an hour here. Each minute plays its low and then its close.
 const SLOTS_PER_PRICE: u64 = 75;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

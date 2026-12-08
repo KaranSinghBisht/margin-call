@@ -1,5 +1,8 @@
 # Margin Call — build spec
 
+The contract that the program, the server and the site were built from on December 7, 2026, kept in step with the code since. The
+[README](../README.md) says what the product does. This says how its parts fit together.
+
 **One line:** it watches your perps on Phoenix, and your phone rings before you get liquidated. Press 1 to cut the position. You can also call it and ask
 how you're doing.
 
@@ -8,16 +11,17 @@ MIT-licensed SDK repo, https://github.com/Ellipsis-Labs/rise-public.
 
 ## Parts
 
-| Folder | What | Owner |
-|---|---|---|
-| `program/` | On-chain guard program (Rust, pinocchio) and its tests against Phoenix's real mainnet binaries | program track |
-| `program/replay/` | Runs the Dec 3 night through the real programs and writes `web/src/replay/dec3.json` | program track |
-| `web/src/core/` | Pure TypeScript: account facts, spoken sentences, the call state machine, the watch state machine. No I/O | server track |
-| `web/src/server/` | Adapters: Phoenix API, Twilio, storage, model, guard client | server track |
-| `web/src/app/api/` | Route handlers | server track |
-| `web/src/app/` (pages), `web/src/ui/` | The site | design track |
+| Folder | What |
+|---|---|
+| `program/` | On-chain guard program (Rust, pinocchio) and its tests against Phoenix's real mainnet binaries |
+| `program/replay/` | Runs the Dec 3 night through the real programs and writes `web/src/replay/dec3.json` |
+| `web/src/core/` | Pure TypeScript: account facts, spoken sentences, the call state machine, the watch state machine, bets and cover. No I/O |
+| `web/src/server/` | Adapters: Phoenix API, Twilio, storage, model, guard client, World's and Jupiter's APIs, play accounts |
+| `web/src/app/api/` | Route handlers |
+| `web/src/app/` (pages), `web/src/ui/` | The site |
+| `watcher/` | The schedule that makes the server look at every phone, as a Cloudflare Worker |
 
-Tracks don't edit each other's folders. If the contract below has to change, change this file first.
+If the contract below has to change, change this file first.
 
 ## 1. The guard program
 
@@ -56,7 +60,7 @@ program. Already liquidatable counts as 0. No liquidation price counts as "not i
 | 0 | Arm | operator 32, call u16, act u16, backstop u16, slippage u16, flags u8 | owner (pays rent) | trader account is Phoenix-owned and its authority is the signer; `0 < act < call ≤ 5000`; `backstop ≤ 10000`; `10 ≤ slippage ≤ 500`; unknown flags rejected |
 | 1 | Update | same as Arm | owner | same bounds |
 | 2 | Cut | asset_id u32, cut_bps u16, expected_actions u64, agreed_lots i64, gti_count u8, atb_count u8 | operator | `1 ≤ cut_bps ≤ 10000`; `expected_actions == actions`; distance ≤ call line, or `ANYTIME`; the position is on the same side as `agreed_lots` and no larger |
-| 3 | Hold | slots u32, expected_actions u64 | operator | `slots ≤ 9000`; sets `hold_until_slot` |
+| 3 | Hold | slots u32, expected_actions u64 | operator | `slots ≤ 9000`, which is about half an hour at 213 ms a slot; sets `hold_until_slot` |
 | 4 | Backstop | asset_id u32, expected_actions u64, gti_count u8, atb_count u8 | anyone | `backstop_cut_bps > 0`; distance ≤ act line; `slot > hold_until_slot`; at least 25 slots since the last action |
 | 5 | Disarm | none | owner | closes the PDA, rent back to the owner |
 
@@ -102,8 +106,11 @@ The order may fill only partly. The cut still counts as long as the position got
 20 BadView, 21 WrongMarket, 22 NotReduced, 23 Overflow, 24 PositionChanged. Anything else came from Phoenix, Hawkeye or the runtime.
 
 **What a stolen operator key can do:** shrink a position that is already near liquidation (any position, if the owner set
-`ANYTIME`), within the slippage limit, and keep the backstop on hold, an hour at a time. It can't open, flip, deposit, withdraw or
+`ANYTIME`), within the slippage limit, and keep the backstop on hold, 9,000 slots at a time. It can't open, flip, deposit, withdraw or
 change settings.
+
+**What anyone can do:** run the backstop once a position is inside the act line, and be the one who trades against it in the same
+transaction. The slippage limit caps what that costs the owner.
 
 **Size matters:** mainnet rent is about 0.007 SOL per KB. Target under 60 KB: no `format!`, no borsh, `opt-level = "s"` (measured smaller
 than "z" here), fat LTO, one codegen unit, strip. Checked arithmetic everywhere.
@@ -122,7 +129,8 @@ leverage, maintenance 50% of initial margin, taker fee 3.5 bps). Every number co
   - `none`: no guard. Runs until Phoenix says liquidatable, then performs the real liquidation if the SDK allows it.
   - `half`: Cut 5000 at the first minute inside the call line.
   - `close`: Cut 10000 at the same minute.
-  - `hold`: Hold for 9000 slots at that minute, then the backstop when it's allowed.
+  - `hold`: Hold for 9000 slots at that minute, then the backstop when it's allowed. The replay counts 150 slots to a minute, so that is
+    an hour here and about half an hour on today's mainnet. The backstop comes 164 minutes later either way.
   - `missed`: nobody picks up. The backstop runs at the act line.
 
 ```jsonc
@@ -162,10 +170,15 @@ export interface AccountFacts {
   positions: PositionFacts[];            // nearest to liquidation first
 }
 export type Action =
-  | { kind: "cut"; symbol: string; bps: number }   // 5000 = half, 10000 = close
-  | { kind: "hold"; minutes: number };
+  | { kind: "cut"; symbol: string; bps: number; agreed?: number }   // 5000 = half, 10000 = close
+  | { kind: "hold"; minutes: number }                               // 30 at most: what 9,000 slots last
+  | { kind: "add"; symbol: string; side: Side; size: number; price: number }   // play money only
+  | { kind: "alert"; rule: AlertRule }                              // "call me when SOL hits 70"
+  | { kind: "updates"; everyHours: number | null }                  // "call me every two hours"
+  | { kind: "cover"; cover: Cover; usd: number };                   // a bet that pays if the price keeps falling; play money only
 export interface CallState {
   mode: "ring" | "ask"; focus: string | null; pending: Action | null; turns: number; misses: number;
+  // and what a call has to remember: the position it warns about, what its keys were offered for, whether a machine answered
 }
 export interface TurnInput  { facts: AccountFacts; state: CallState; heard: string | null; digits: string | null; scope: "none" | "danger" | "anytime" }
 export interface TurnOutput { say: string; state: CallState; action: Action | null; needsModel: boolean; end: boolean }
@@ -173,6 +186,8 @@ export function openCall(facts: AccountFacts, mode: CallState["mode"], focus?: s
 export function takeTurn(input: TurnInput): TurnOutput;         // pure, deterministic
 export function afterAction(before: AccountFacts, after: AccountFacts | null, action: Action, state: CallState): TurnOutput;
 ```
+
+This is the shape. The full types, with every field, are in `web/src/core/types.ts`.
 
 **How it speaks**
 
@@ -204,8 +219,11 @@ export function afterAction(before: AccountFacts, after: AccountFacts | null, ac
 - **It rings you:** the watcher finds a position inside the call line and places the call.
 - **You ring it:** the incoming call is rejected before it's answered, so it costs the caller nothing, and the service calls
   the registered number straight back. Caller ID can be faked, so an incoming call never opens an account by itself.
-- Twilio `<Gather input="dtmf speech">` with webhooks. No media streams, so it runs on ordinary serverless functions and on a
-  Twilio trial. Trial limits: webhooks must answer within 5 seconds, 10 minutes a call, 10 hops.
+- **The ordinary voice:** Twilio `<Gather input="dtmf speech">` with webhooks. No media streams, so it runs on ordinary serverless
+  functions and on a Twilio trial. Trial limits: webhooks must answer within 5 seconds, 10 minutes a call, 10 hops.
+- **The live voice** (`LIVE_VOICE`, optional): Twilio's ConversationRelay over a WebSocket, with an ElevenLabs voice, in
+  `web/src/server/live/`. It answers faster. The same call code decides what is said, and if the connection
+  fails the ordinary voice takes over.
 - Every webhook checks `X-Twilio-Signature`. Call state travels in a signed, expiring token, not in the URL as plain text.
 - One action per call leg is enforced on-chain by `expected_actions`, so a retried webhook can't cut twice.
 - If the position has grown or changed sides since the keys were offered or the trade was read back, the line reads it back again.
@@ -218,9 +236,21 @@ minutes unless its distance falls by another third. Each account has its own qui
 **Machines:** only a key or words that no machine says count as a person. Voicemail gets the warning as a message. Call screeners, like
 the one on iPhones, are told what the call is about, and the line waits about a minute to be put through.
 
-## 5. Privacy and safety
+## 5. Bets, cover and play money
+
+- **Bets** are read from World's API and from Jupiter's prediction API: a wallet's positions and wins, and the odds. Nothing is ever
+  signed or bet with anyone's wallet. The watcher rings when a bet wins or its price moves 20 cents. World isn't offered in some
+  countries, and there it's left out: by location on the site, by the number's country on the phone.
+- **Cover** is a $10 bet on one of Jupiter's "what price will SOL hit" markets that pays if the price keeps falling. The voice offers it
+  after a hold. Play money only.
+- **Play money:** every visitor gets $1,000 at live prices to open positions with, and $200 for bets. A slider crashes the market for
+  that visitor alone, so the phone can be heard without waiting for a real crash.
+- **Regular calls and alerts** ("call me every two hours", "call me when SOL hits 70", a daily briefing) use the free minutes each
+  phone has. A warning about real money never does.
+
+## 6. Privacy and safety
 
 - Phone numbers are stored encrypted (AES-256-GCM, key in the environment) and never logged, shown in full or put on-chain.
 - Secrets live only in environment variables. `.env.example` lists the names.
 - Error messages to callers and browsers never include internals.
-- No `console.log` in committed code. Files stay under 400 lines, functions under 50.
+- No `console.log` in committed code. Files aim for 400 lines or fewer and functions for under 50; the longest file is about 420.

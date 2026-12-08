@@ -31,6 +31,10 @@ function client(answers: Record<string, unknown>) {
   return { calls, guard: guardClient({ program: PROGRAM, operator, rpc, priorityFee: 1_000 }) };
 }
 
+/** A minute of slots, as a node reports it. */
+const minuteOf = (numSlots: number) => ({ numSlots, numTransactions: 1_000, numNonVoteTransactions: 400, samplePeriodSecs: 60, slot: 5 });
+/** December 2026: a slot about every 213 ms. */
+const samples = { result: [282, 279, 285, 281, 283].map(minuteOf) };
 const blockhash = { result: { context: { slot: 5 }, value: { blockhash: "EkSnNWid2cvwEVnVx9aBqawnmiCNiDgp3gUdkDPTKN1N", lastValidBlockHeight: 200 } } };
 const custom = (name: GuardErrorName) => ({ InstructionError: [2, { Custom: guardErrorCode(name) }] });
 const preflight = (err: unknown) => ({ error: { code: -32002, message: "Transaction simulation failed", data: { accounts: null, err, logs: [], unitsConsumed: 900 } } });
@@ -38,14 +42,20 @@ const status = { subaccount: 0, traderAccount, address: guardPda, guard: null, d
 
 const HALF = { bps: 5_000, agreedLots: BigInt(5_600) };
 
+/** The message of the transaction that was sent last. */
+function lastSent(calls: Call[]) {
+  const wire = getBase64Encoder().encode(calls.at(-1)!.params[0] as string);
+  const message = getCompiledTransactionMessageDecoder().decode(getTransactionDecoder().decode(wire).messageBytes);
+  if (message.version !== 0) throw new Error("expected a version 0 transaction");
+  return message;
+}
+
 describe("sending", () => {
   it("signs a cut as the operator, with a compute budget in front", async () => {
     const { guard, calls } = client({ getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
     const sent = await guard.cut(status, market, HALF, BigInt(9));
     expect(sent).toMatchObject({ sent: true });
-    const wire = getBase64Encoder().encode(calls.at(-1)!.params[0] as string);
-    const message = getCompiledTransactionMessageDecoder().decode(getTransactionDecoder().decode(wire).messageBytes);
-    if (message.version !== 0) throw new Error("expected a version 0 transaction");
+    const message = lastSent(calls);
     expect(message.staticAccounts[0]).toBe(operator.address);
     const programs = message.instructions.map((instruction) => message.staticAccounts[instruction.programAddressIndex]);
     expect(programs).toEqual([COMPUTE_BUDGET_PROGRAM, COMPUTE_BUDGET_PROGRAM, PROGRAM]);
@@ -62,8 +72,33 @@ describe("sending", () => {
 
   it("reports an error from Phoenix or the runtime as failed", async () => {
     for (const err of [{ InstructionError: [2, { Custom: 6001 }] }, { InstructionError: [2, "ProgramFailedToComplete"] }, "AccountNotFound", { InsufficientFundsForRent: { account_index: 0 } }]) {
-      const { guard } = client({ getLatestBlockhash: blockhash, sendTransaction: preflight(err) });
-      expect(await guard.hold(status, 9_000, BigInt(0))).toEqual({ sent: false, outcome: { kind: "failed" } });
+      const { guard } = client({ getRecentPerformanceSamples: samples, getLatestBlockhash: blockhash, sendTransaction: preflight(err) });
+      expect(await guard.hold(status, 30, BigInt(0))).toEqual({ sent: false, outcome: { kind: "failed" } });
+    }
+  });
+
+  it("holds for minutes on the clock: it measures how fast slots come and asks the program for that many", async () => {
+    const { guard, calls } = client({ getRecentPerformanceSamples: samples, getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
+    expect(await guard.hold(status, 20, BigInt(9))).toMatchObject({ sent: true });
+    expect(calls.map((call) => call.method)).toEqual(["getRecentPerformanceSamples", "getLatestBlockhash", "sendTransaction"]);
+    const message = lastSent(calls);
+    // 1,410 slots in five minutes: 20 minutes are 5,640 slots. At the old 400 ms they would have been 3,000, which is under 11 minutes today.
+    expect([...message.instructions[2].data!]).toEqual([3, 0x08, 0x16, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("never asks for more slots than the program allows", async () => {
+    const fast = { result: [600, 600].map(minuteOf) };
+    const { guard, calls } = client({ getRecentPerformanceSamples: fast, getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
+    await guard.hold(status, 30, BigInt(0));
+    const message = lastSent(calls);
+    expect([...message.instructions[2].data!].slice(0, 5)).toEqual([3, 0x28, 0x23, 0, 0]);
+  });
+
+  it("sends no hold when it can't measure the slot time, or the node's answer can't be right", async () => {
+    for (const answer of [new Error("down"), { result: [] }, { result: [minuteOf(0)] }, { result: [minuteOf(60_000)] }, { result: [minuteOf(30)] }]) {
+      const { guard, calls } = client({ getRecentPerformanceSamples: answer, getLatestBlockhash: blockhash, sendTransaction: { result: "sig" } });
+      await expect(guard.hold(status, 30, BigInt(0))).rejects.toThrow();
+      expect(calls.map((call) => call.method)).toEqual(["getRecentPerformanceSamples"]);
     }
   });
 

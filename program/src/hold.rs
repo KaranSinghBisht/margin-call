@@ -9,7 +9,7 @@ use pinocchio::{
 
 use crate::{args, error::GuardError, state::Guard};
 
-/// About an hour at 400 ms per slot.
+/// About half an hour at the 213 ms a slot took in December 2026, and an hour at the 400 ms before.
 pub const MAX_HOLD_SLOTS: u32 = 9_000;
 
 pub fn hold(program_id: &Pubkey, accounts: &[AccountInfo], data: &[u8]) -> ProgramResult {

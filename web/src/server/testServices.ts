@@ -108,6 +108,7 @@ function fakeGuard(world: World) {
     backstop: vi.fn<GuardClient["backstop"]>(sending),
     outcome: vi.fn<GuardClient["outcome"]>(async () => world.outcome),
     recentBlockhash: vi.fn<GuardClient["recentBlockhash"]>(),
+    slotMs: vi.fn<GuardClient["slotMs"]>(async () => 213),
   };
 }
 

@@ -26,7 +26,7 @@ describe("cover on a call", () => {
   it("is offered after a hold, bought with play money on 1, and then counts as a bet", async () => {
     const { call, services } = await ringing();
     expect(await call.pickUp()).toContain("Press 1 to cut");
-    expect(await call.press("3")).toMatch(/^Okay\. I'll leave it alone for an hour\..* Want cover while it rides\? For \$10 of play money, I can buy a bet on Jupiter that pays \$40 if Solana dips to 55 dollars between December 7 and 13\. That's past your liquidation price, so it softens the fall but doesn't stop it\. Press 1 or say yes\.$/);
+    expect(await call.press("3")).toMatch(/^Okay\. I'll leave it alone for half an hour\..* Want cover while it rides\? For \$10 of play money, I can buy a bet on Jupiter that pays \$40 if Solana dips to 55 dollars between December 7 and 13\. That's past your liquidation price, so it softens the fall but doesn't stop it\. Press 1 or say yes\.$/);
     expect(await call.press("1")).toContain("Done. You get $40 if Solana dips to 55 dollars between December 7 and 13.");
     const { account } = await seePlay(services, WALLET);
     expect(account.bets).toMatchObject([{ marketId: "m55", side: "yes", contracts: 40, costUsd: 10 }]);

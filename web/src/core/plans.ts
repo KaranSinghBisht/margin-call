@@ -27,7 +27,7 @@ export const PLANS: readonly Plan[] = [
     usdAMonth: 9,
     minutes: 60,
     talk: "60 minutes to talk, every month",
-    has: [{ what: "Everything in Free" }, { what: "Updates every few hours and a daily briefing" }, { what: "Rings a second phone too", planned: true }],
+    has: [{ what: "Everything in Free" }, { what: "Enough minutes for updates every few hours and a daily briefing" }, { what: "Rings a second phone too", planned: true }],
   },
   {
     name: "Trading desk",

@@ -92,8 +92,8 @@ describe("bets and cover on a call", () => {
 
   it("offers cover once a hold has gone through, and buys it on 1", () => {
     const ring = openCall(play(), "ring", "SOL", "anytime");
-    const after = afterAction(play(), play(), { kind: "hold", minutes: 60 }, { ...ring.state, warning: "SOL" });
-    expect(after.say).toMatch(/^I'll leave it alone for an hour\..* pays \$40 if Solana dips to 64 dollars this week\. That's before your liquidation price\. Press 1 or say yes\.$/);
+    const after = afterAction(play(), play(), { kind: "hold", minutes: 30 }, { ...ring.state, warning: "SOL" });
+    expect(after.say).toMatch(/^I'll leave it alone for half an hour\..* pays \$40 if Solana dips to 64 dollars this week\. That's before your liquidation price\. Press 1 or say yes\.$/);
     const bought = takeTurn(turn(play(), after.state, null, "1"));
     expect(bought.action).toEqual({ kind: "cover", cover, usd: 10 });
     expect(afterAction(play(), play(), bought.action!, bought.state).say).toBe("Done. You're covered: $40 if Solana dips to 64 dollars this week. Anything else?");

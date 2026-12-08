@@ -106,7 +106,7 @@ describe("silence, voicemail and endings", () => {
 
   it("takes please hold for a request to wait", () => {
     expect(turn(ring(), { heard: "Please hold" })).toMatchObject({ say: "Take your time. Press 3 if you want it to hold.", state: { pending: null, misses: -1 } });
-    expect(turn(ring(), { heard: "please hold it" }).state.pending).toEqual({ kind: "hold", minutes: 60 });
+    expect(turn(ring(), { heard: "please hold it" }).state.pending).toEqual({ kind: "hold", minutes: 30 });
     expect(turn(ring(), { heard: "please hold for 20 minutes" }).state.pending).toEqual({ kind: "hold", minutes: 20 });
   });
 
@@ -123,7 +123,7 @@ describe("silence, voicemail and endings", () => {
     const no = (state: CallState, heard = "don't touch it") => takeTurn({ facts: oneLong, state, heard, digits: null, scope: "danger", actLinePct: 2 });
     const first = no(ring());
     expect(first).toMatchObject({ end: false, say: "Okay. Nothing was changed. The guard will still step in at 2 percent. Press 3 if you want it to hold." });
-    expect(turn(first.state, { key: "3" }).action).toEqual({ kind: "hold", minutes: 60 });
+    expect(turn(first.state, { key: "3" }).action).toEqual({ kind: "hold", minutes: 30 });
     const bye = "Okay. Nothing was changed. The guard will still step in at 2 percent. I'll keep watching. Bye.";
     expect(no(first.state)).toMatchObject({ end: true, say: bye });
     expect(no(ring(), "goodbye")).toMatchObject({ end: true, say: bye });
