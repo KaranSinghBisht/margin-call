@@ -1,0 +1,10 @@
+{
+  "name": "margin-call-watcher",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  // It has no address. Only the clock starts it.
+  "workers_dev": false,
+  "triggers": { "crons": ["* * * * *"] },
+  // The site that gets the secret. Put your own here if you run one.
+  "vars": { "WATCH_URL": "https://margin-call.app" }
+}

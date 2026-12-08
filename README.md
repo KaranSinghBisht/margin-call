@@ -134,7 +134,8 @@ pnpm dev          # http://localhost:3000
 pnpm test
 ```
 
-For real calls, copy `.env.example` to `.env.local` and fill it in, then run `pnpm watch` next to the site.
+For real calls, copy `.env.example` to `.env.local` and fill it in, then run `pnpm watch` next to the site. Or let Cloudflare's free plan do that
+with [`watcher/`](watcher/worker.mjs), after putting your site's address into its `wrangler.jsonc`.
 
 The program needs Rust and the Solana CLI. See [program/README.md](program/README.md).
 
@@ -161,6 +162,7 @@ voice (Apache 2.0) for the recordings on the site.
 | `web/src/core/` | What the voice says and when the phone rings. No network, no clock |
 | `web/src/server/` | Phoenix, Jupiter, Twilio, storage and the guard's client |
 | `web/src/ui/` | The site |
+| `watcher/` | The watcher as a Cloudflare Worker, for when no computer should have to stay on |
 | `data/` | That night's prices, and the script that counts the liquidations |
 | `docs/` | The build spec and the design notes |
 
