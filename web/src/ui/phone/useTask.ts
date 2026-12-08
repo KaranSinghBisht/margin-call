@@ -8,7 +8,7 @@ const WORDS: Record<string, string> = {
   "call-failed": "The call didn’t go through. Check the number and try again.",
   "bet-failed": "That bet didn’t go through. Its market may have just moved or closed, so try again.",
   "too-many": "That was a lot in a short time. Wait a little, then try again.",
-  "too-many-calls": "That’s as many times as we may ring this phone for now. Try again in an hour.",
+  "too-many-calls": "That’s as many times as we may ring this phone for now. Try again in an hour, or tomorrow if it still says so.",
   "bad-price": "Write the price it should call you at.",
   expired: "That code no longer works. Start again.",
   "bad-signature": "The signature didn’t match. Try again, or use another wallet.",

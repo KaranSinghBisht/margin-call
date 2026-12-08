@@ -33,7 +33,7 @@ function useWatcher(): boolean | null {
 
 const WATCHER = {
   running: "Our watcher is running: a connected phone rings with every page closed.",
-  paused: "Our watcher is paused right now: a connected phone rings while its dashboard is open.",
+  stopped: "Our watcher isn’t running right now: a connected phone rings while its dashboard is open.",
 };
 
 /** Back over the three rooms, with one thing left to do. Reaching for the button makes their phones ring. */
@@ -55,7 +55,7 @@ export function Ending() {
           Open the dashboard
         </Link>
         <p className={styles.note}>You start with $1,000 of play money, at live prices.</p>
-        {watcher !== null && <p className={styles.note}>{watcher ? WATCHER.running : WATCHER.paused}</p>}
+        {watcher !== null && <p className={styles.note}>{watcher ? WATCHER.running : WATCHER.stopped}</p>}
       </div>
       <PixelEdge colour="#050a22" />
     </section>

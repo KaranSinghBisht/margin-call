@@ -29,14 +29,14 @@ To hear it on a real phone, connect one in the dashboard's Phone panel. On margi
 all visitors share each day, so the page's own call is the sure way.
 
 With a real account it takes four steps, all in the dashboard: sign in with your wallet, connect your phone, choose "My real Phoenix account"
-under "Which account should it watch?", and switch the guard on. The guard's panel says so when one of them is missing, because a guard that
+under "Which account should it watch?", and switch the guard on. Once you're signed in, the guard's panel says so when the phone or its account is missing, because a guard that
 no phone is watching only cuts if somebody else asks it to.
 
 | We say | Check it here |
 |---|---|
 | The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
 | The guard is on Solana mainnet | [`RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4`](https://solscan.io/account/RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4), since December 7, 2026. It's the file that [our checks](.github/workflows/check.yml) build and test: [compare them](program/README.md#on-mainnet) |
-| It has cut a real position | On December 8, 2026, we pressed 1 on the phone and [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW) took a small SOL long of our own from 0.37 to 0.18. It was a demonstration, not a rescue: the position was 43.66% from liquidation, and we had set its line to 50% and allowed cuts at any time, so that the phone would ring and the cut would go through. The backstop and the hold have only run in tests so far, against Phoenix's own programs. To see what the guard would do with any other account, run `cd web && pnpm install && pnpm rehearse <a Phoenix wallet with an open position>`. The signer of any recent [Phoenix transaction](https://solscan.io/account/EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih) is such a wallet. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
+| It has cut a real position | On December 8, 2026, we pressed 1 on the phone and [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW) took a small SOL long of our own from 0.37 to 0.18. It was a demonstration, not a rescue: the position was 43.66% from liquidation, and we had set its line to 50% and allowed cuts at any time, so that the phone would ring and the cut would go through. The backstop and the hold have only run in tests so far, against Phoenix's own programs. To see what the guard would do with any other account, run `cd web && pnpm install && pnpm rehearse <a Phoenix wallet with an open position>`. The signer of a recent [Phoenix transaction](https://solscan.io/account/EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih) often is one; if it says there are no open positions, try another. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
 | If you sleep through the call, anyone can ask for the cut you chose | The backstop needs no key of ours: a stranger sends it in [`backstop.rs`](program/tests/backstop.rs), and two strangers can't both. So far only there, not on mainnet |
 | A thief with our key can't withdraw, open or grow anything | The most they can take is your price limit, 1%, on a position that's in danger: [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. Phoenix refuses a withdrawal signed by our key or by a trade-only key: `neither_our_key_nor_the_trade_only_key_can_withdraw`. The site's break-in names the test behind each refusal |
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
@@ -75,7 +75,7 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
 
 1. **A watcher** reads your Phoenix positions from public data: every 15 seconds once one is within three times your line, and every minute until then. It never needs your private
    key. It's a small job that has to keep running. Ours is a Cloudflare Worker, and [margin-call.app/api/watch](https://margin-call.app/api/watch) says
-   whether it's running now. While it isn't, a phone only rings while its dashboard is open, and somebody else has to ask for the backstop.
+   whether it's running now. While it isn't, a phone rings and we ask for the backstop only while its dashboard is open. The rest of the time somebody else has to ask.
    It looks at the one account each connected phone is set to, and it sees danger through Phoenix's public API: if that is down, nobody
    is rung and we send no backstop.
 2. **The phone** rings when a position comes within 5% of liquidation, or the line you set. Up to three times, a minute apart.

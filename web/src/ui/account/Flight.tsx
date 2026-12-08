@@ -21,10 +21,10 @@ export function Flight({ positions, callLinePct, actLinePct }: Props) {
   return (
     <div className={styles.flight} aria-hidden>
       <p className={styles.line} style={at(callLinePct)}>
-        Your phone rings at {percent(callLinePct, 0)}
+        A connected phone rings at {percent(callLinePct, 0)}
       </p>
       <p className={styles.line} style={at(actLinePct)}>
-        The guard cuts at {percent(actLinePct, 0)}
+        A guard cuts at {percent(actLinePct, 0)}
       </p>
       <ul>
         {flying.map((position, index) => (

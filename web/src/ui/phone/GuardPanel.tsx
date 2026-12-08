@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiProblem, type GuardedAccount, readGuards } from "./api";
 import { GuardForm } from "./GuardForm";
 import styles from "./phone.module.css";
+import { Problem } from "./Problem";
+import { useTask } from "./useTask";
 import { UNWATCHED, type Watched } from "./watched";
 
 type Reading = { state: "loading" } | { state: "ready"; accounts: GuardedAccount[] } | { state: "missing"; code: string };
@@ -11,17 +13,18 @@ const MISSING: Record<string, string> = {
   "no-account": "This wallet has no Phoenix account yet, so there’s nothing to guard.",
 };
 
-/** The on-chain part: lets the program shrink positions when the owner says so, or close to liquidation. */
 interface Props {
   wallet: string;
   callLinePct: number;
   /** Who of ours is looking at this account. */
   watched: Watched;
   /** Sets the connected phone to this account. */
-  watchThis: () => void;
+  watchThis: () => Promise<void>;
 }
 
+/** The on-chain part: lets the program shrink positions when the owner says so, or close to liquidation. */
 export function GuardPanel({ wallet, callLinePct, watched, watchThis }: Props) {
+  const switching = useTask();
   const [reading, setReading] = useState<Reading>({ state: "loading" });
   const refresh = useCallback(async () => {
     const { accounts } = await readGuards(wallet);
@@ -58,12 +61,13 @@ export function GuardPanel({ wallet, callLinePct, watched, watchThis }: Props) {
             <p className={styles.prose} role="note">
               <b>{UNWATCHED[watched]}</b>{" "}
               {watched === "another account" && (
-                <button type="button" className={styles.quiet} onClick={watchThis}>
+                <button type="button" className={styles.quiet} disabled={switching.busy} onClick={() => switching.run(watchThis)}>
                   Watch my real account
                 </button>
               )}
             </p>
           )}
+          <Problem text={switching.problem} />
           {reading.accounts.map((account) => (
             <GuardForm key={`${account.subaccount} ${account.armed} ${account.delegate}`} wallet={wallet} account={account} callLinePct={callLinePct} refresh={refresh} />
           ))}

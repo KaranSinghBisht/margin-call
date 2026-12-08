@@ -21,10 +21,9 @@ function newWallet() {
 const post = (body: object, headers: Record<string, string> = {}) =>
   new Request(`${SITE}/api/line`, { method: "POST", body: JSON.stringify(body), headers: { host: HOST, origin: SITE, "content-type": "application/json", ...headers } });
 
-function proof(now: number, host = HOST) {
-  const { wallet, signText } = newWallet();
+function proof(now: number, host = HOST, { wallet, signText } = newWallet(), phone = PHONE) {
   const signedAt = new Date(now).toISOString();
-  return { wallet, phone: PHONE, signedAt, signature: signText(connectMessage({ host, wallet, phone: PHONE, signedAt })) };
+  return { wallet, phone, signedAt, signature: signText(connectMessage({ host, wallet, phone, signedAt })) };
 }
 
 const refusal = (attempt: Promise<Response>) => attempt.then(() => "accepted", (error: unknown) => (error instanceof HttpError ? error.code : error));
@@ -125,8 +124,24 @@ describe("connecting a phone", () => {
     const later = [];
     for (let time = 0; time < 4; time++) later.push(await ask());
     expect(later).toEqual(["accepted", "accepted", "too-many-calls", "too-many-calls"]);
-    advance(24 * 60 * 60_000);
+    advance(22 * 60 * 60_000);
+    expect(await ask()).toBe("too-many-calls");
+    advance(2 * 60 * 60_000);
     expect(await ask()).toBe("accepted");
+  });
+
+  it("lets one wallet ask six times a day, whatever numbers it tries", async () => {
+    const { services, advance } = testServices();
+    services.config.callMinutesADay = 1_000;
+    const one = newWallet();
+    const ask = (last: number) => refusal(startSetup(post(proof(services.now(), HOST, one, `+1202555010${last}`)), services));
+    const asks = [];
+    for (let last = 0; last < 8; last++) asks.push(await ask(last));
+    expect(asks).toEqual([...Array(6).fill("accepted"), "too-many-calls", "too-many-calls"]);
+    advance(23 * 60 * 60_000);
+    expect(await ask(8)).toBe("too-many-calls");
+    advance(61 * 60_000);
+    expect(await ask(9)).toBe("accepted");
   });
 
   it("only takes the code from Twilio", async () => {

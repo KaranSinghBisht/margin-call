@@ -117,7 +117,10 @@ function PhoneView({ desk: { view }, session, refresh }: PartProps) {
             wallet={view.wallet}
             callLinePct={view.line?.settings.callLinePct ?? CALL_LINE_PCT}
             watched={watchedBy(view)}
-            watchThis={() => void saveSettings({ account: "phoenix" }).then(refresh, refresh)}
+            watchThis={async () => {
+              await saveSettings({ account: "phoenix" });
+              await refresh();
+            }}
           />
         </section>
       )}
