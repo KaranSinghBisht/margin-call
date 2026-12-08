@@ -73,11 +73,7 @@ async function start(services: Services, call: OpenCall, live: Look, { action, s
     // The program counts a hold in slots, so the slot time comes first: measured, or remembered from the last ten minutes.
     const held = action.kind === "hold" ? holdFor(action.minutes, await slotTime(services, left() / 4)) : null;
     const result = await send(services, live, guarded, action, held?.slots ?? 0, BigInt(expected), left);
-    if (result.sent) {
-      // The watcher was told the minutes that were asked for. If the program gave fewer, it keeps quiet only that long.
-      if (held && action.kind === "hold" && held.minutes !== action.minutes) await reportOutcome(store, call.callId, account, { holdMinutes: held.minutes });
-      return { signature: result.signature, subaccount: guarded.status.subaccount, heldMinutes: held?.minutes };
-    }
+    if (result.sent) return { signature: result.signature, subaccount: guarded.status.subaccount, heldMinutes: held?.minutes };
     const problem = problemOf(result.outcome);
     if (action.kind === "cut" && problem && CERTAIN.has(problem)) await reportOutcome(store, call.callId, account, { cut: null });
     return { problem };

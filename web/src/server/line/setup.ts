@@ -30,10 +30,11 @@ import { viewOf } from "./view";
 const HOUR = 3600;
 const DAY = 24 * HOUR;
 const BY_CALLER = { name: "connect-from", max: 30, seconds: HOUR };
-const BY_USER = { name: "connect-by", max: 20, seconds: DAY };
+/** A wallet costs nothing to make, so this only slows down someone careless. The limits by phone are the ones that hold. */
+const BY_USER = { name: "connect-by", max: 6, seconds: DAY };
 /** Enough for someone whose phone is silenced or who mistypes the code, and few enough that nobody can pester a stranger. */
-const BY_PHONE = { name: "connect-to", max: 8, seconds: HOUR };
-const BY_PHONE_DAILY = { name: "connect-to-day", max: 16, seconds: DAY };
+const BY_PHONE = { name: "connect-to", max: 3, seconds: HOUR };
+const BY_PHONE_DAILY = { name: "connect-to-day", max: 5, seconds: DAY };
 /** Every code costs a phone call, so there's a limit for everyone together too. */
 const BY_EVERYONE = { name: "connect:all", max: 100, seconds: DAY };
 

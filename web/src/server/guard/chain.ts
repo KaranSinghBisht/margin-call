@@ -77,8 +77,8 @@ export interface ChainConfig {
 const READ_MS = 2_500;
 const SEND_MS = 5_000;
 /**
- * The most a transaction can have. On real accounts on mainnet, a cut took 250,000 to 700,000 with a few positions open and
- * 1,100,000 with 97 of them. `pnpm rehearse` shows it for any wallet. Spare units cost almost nothing.
+ * The most a transaction can have. The one real cut took 268,210. Simulated on real accounts on mainnet, a cut took 250,000 to 700,000
+ * with a few positions open and 1,100,000 with 97 of them. `pnpm rehearse` shows it for any wallet. Spare units cost almost nothing.
  */
 const CUT_UNITS = 1_400_000;
 const HOLD_UNITS = 50_000;

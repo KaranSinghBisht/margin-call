@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiProblem, type GuardedAccount, readGuards } from "./api";
 import { GuardForm } from "./GuardForm";
 import styles from "./phone.module.css";
+import { UNWATCHED, type Watched } from "./watched";
 
 type Reading = { state: "loading" } | { state: "ready"; accounts: GuardedAccount[] } | { state: "missing"; code: string };
 
@@ -11,7 +12,16 @@ const MISSING: Record<string, string> = {
 };
 
 /** The on-chain part: lets the program shrink positions when the owner says so, or close to liquidation. */
-export function GuardPanel({ wallet, callLinePct }: { wallet: string; callLinePct: number }) {
+interface Props {
+  wallet: string;
+  callLinePct: number;
+  /** Who of ours is looking at this account. */
+  watched: Watched;
+  /** Sets the connected phone to this account. */
+  watchThis: () => void;
+}
+
+export function GuardPanel({ wallet, callLinePct, watched, watchThis }: Props) {
   const [reading, setReading] = useState<Reading>({ state: "loading" });
   const refresh = useCallback(async () => {
     const { accounts } = await readGuards(wallet);
@@ -44,6 +54,16 @@ export function GuardPanel({ wallet, callLinePct }: { wallet: string; callLinePc
             You hand your account’s trade-only key to a program on Solana. It can make a position smaller and nothing else, and you can take the key back here
             at any time.
           </p>
+          {watched !== "day and night" && (
+            <p className={styles.prose} role="note">
+              <b>{UNWATCHED[watched]}</b>{" "}
+              {watched === "another account" && (
+                <button type="button" className={styles.quiet} onClick={watchThis}>
+                  Watch my real account
+                </button>
+              )}
+            </p>
+          )}
           {reading.accounts.map((account) => (
             <GuardForm key={`${account.subaccount} ${account.armed} ${account.delegate}`} wallet={wallet} account={account} callLinePct={callLinePct} refresh={refresh} />
           ))}

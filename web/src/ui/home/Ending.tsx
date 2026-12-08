@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PixelEdge } from "../dots/PixelEdge";
+import { ask } from "../phone/api";
 import { lastScene } from "../flyover/scenes";
 import { World } from "../flyover/World";
 import styles from "./ending.module.css";
@@ -15,9 +16,30 @@ function makeBell() {
   return { scene: lastScene(ringing), ring: () => void (wanted = 1), hush: () => void (wanted = 0) };
 }
 
+/** Whether our watcher is running right now, or null while that isn't known. */
+function useWatcher(): boolean | null {
+  const [running, setRunning] = useState<boolean | null>(null);
+  useEffect(() => {
+    let gone = false;
+    // Without an answer the sentence stays away. A guess would promise something.
+    ask<{ running: boolean }>("/api/watch").then(
+      (status) => void (gone || setRunning(status.running)),
+      () => undefined,
+    );
+    return () => void (gone = true);
+  }, []);
+  return running;
+}
+
+const WATCHER = {
+  running: "Our watcher is running: a connected phone rings with every page closed.",
+  paused: "Our watcher is paused right now: a connected phone rings while its dashboard is open.",
+};
+
 /** Back over the three rooms, with one thing left to do. Reaching for the button makes their phones ring. */
 export function Ending() {
   const [bell] = useState(makeBell);
+  const watcher = useWatcher();
   useEffect(() => {
     // A finger can't hover, so there they just ring.
     if (window.matchMedia("(hover: none)").matches) bell.ring();
@@ -33,6 +55,7 @@ export function Ending() {
           Open the dashboard
         </Link>
         <p className={styles.note}>You start with $1,000 of play money, at live prices.</p>
+        {watcher !== null && <p className={styles.note}>{watcher ? WATCHER.running : WATCHER.paused}</p>}
       </div>
       <PixelEdge colour="#050a22" />
     </section>

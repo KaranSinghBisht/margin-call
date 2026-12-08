@@ -113,18 +113,20 @@ describe("connecting a phone", () => {
     expect(await refusal(startSetup(post(proof(now)), services))).toBe("expired");
   });
 
-  it("rings one number at most eight times an hour, and asking too often doesn't make the wait longer", async () => {
+  it("rings one number at most three times an hour and five times a day, whoever asks, and asking too often doesn't make the wait longer", async () => {
     const { services, placeCall, advance } = testServices();
     services.config.callMinutesADay = 1_000;
     const ask = () => refusal(startSetup(post(proof(services.now())), services));
     const asks = [];
     for (let time = 0; time < 12; time++) asks.push(await ask());
-    expect(asks).toEqual([...Array(8).fill("accepted"), ...Array(4).fill("too-many-calls")]);
-    expect(placeCall).toHaveBeenCalledTimes(8);
+    expect(asks).toEqual([...Array(3).fill("accepted"), ...Array(9).fill("too-many-calls")]);
+    expect(placeCall).toHaveBeenCalledTimes(3);
     advance(61 * 60_000);
     const later = [];
-    for (let time = 0; time < 9; time++) later.push(await ask());
-    expect(later).toEqual([...Array(8).fill("accepted"), "too-many-calls"]);
+    for (let time = 0; time < 4; time++) later.push(await ask());
+    expect(later).toEqual(["accepted", "accepted", "too-many-calls", "too-many-calls"]);
+    advance(24 * 60 * 60_000);
+    expect(await ask()).toBe("accepted");
   });
 
   it("only takes the code from Twilio", async () => {

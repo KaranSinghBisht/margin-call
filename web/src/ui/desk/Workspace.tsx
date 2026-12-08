@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import type { DeskView } from "@/server/app/desk";
 import { phone } from "../call/phone-audio";
+import { saveSettings } from "../phone/api";
 import { GuardPanel } from "../phone/GuardPanel";
+import { watchedBy } from "../phone/watched";
 import { Plans } from "../plans/Plans";
 import { REPOSITORY } from "../shell/Header";
 import { Alerts } from "./Alerts";
@@ -111,7 +113,12 @@ function PhoneView({ desk: { view }, session, refresh }: PartProps) {
           <p className={deskStyles.prose}>
             <Link href={`/account?wallet=${view.wallet}`}>See how far its positions are from liquidation</Link>
           </p>
-          <GuardPanel wallet={view.wallet} callLinePct={view.line?.settings.callLinePct ?? CALL_LINE_PCT} />
+          <GuardPanel
+            wallet={view.wallet}
+            callLinePct={view.line?.settings.callLinePct ?? CALL_LINE_PCT}
+            watched={watchedBy(view)}
+            watchThis={() => void saveSettings({ account: "phoenix" }).then(refresh, refresh)}
+          />
         </section>
       )}
     </>

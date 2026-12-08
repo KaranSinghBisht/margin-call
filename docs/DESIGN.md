@@ -47,7 +47,7 @@ The page starts at night and ends in daylight.
 ## Type
 
 One family, Commissioner, in two voices. Flared (`FLAR 100`) is the voice on the phone: headlines and captions. Plain (`FLAR 0`)
-is the interface: labels, buttons, prices. Text is 14, 17 or 21 pixels; titles and headlines grow with the window, up to 92.
+is the interface: labels, buttons, prices. Text is mostly 14, 17 or 21 pixels; titles and headlines grow with the window, up to 92.
 
 ## Rules
 

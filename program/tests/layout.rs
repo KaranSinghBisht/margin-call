@@ -120,7 +120,7 @@ fn error_codes_match_the_spec() {
         BadInstruction, WrongAccounts, MissingSignature, WrongProgram, NotPhoenix, NotTraderOwner,
         BadGuard, AlreadyArmed, NotOwner, NotOperator, BadSettings, StaleActions, BadCut,
         NotInDanger, BackstopOff, OnHold, TooSoon, HoldTooLong, NoPosition, BadView, WrongMarket,
-        NotReduced, Overflow,
+        NotReduced, Overflow, PositionChanged,
     ];
     for (n, error) in (1..).zip(in_spec_order) {
         assert_eq!(error as u32, ERROR_BASE + n, "{error:?}");
