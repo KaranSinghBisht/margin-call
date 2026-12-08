@@ -3,7 +3,7 @@
 Margin Call watches your perps on Phoenix, and your phone rings before you get liquidated. Press 1 to cut the position in half, 2 to close it, 3 to
 hold. If you sleep through it, our watcher asks a program on Solana to make the cut you chose in advance. Anyone else can ask it too.
 
-That program, the guard, is on mainnet. It holds your account's trade-only key and can only make a position smaller.
+That program, the guard, is on mainnet, where it has [cut its first real position](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW). It holds your account's trade-only key and can only make a position smaller.
 
 You can also call it: "How am I doing?", "What if SOL drops to 50?", "What are the odds SOL goes up in the next hour?", "Close it."
 
@@ -28,7 +28,7 @@ Then ask it something: "Why could I get liquidated?"
 |---|---|
 | The guard can only make a position smaller | It reads the position, sends a reduce-only order, and reads it again: [`cut.rs`](program/src/cut.rs). Up to 480 random and 1,000 corrupted cuts never grow or flip one: [`never_grows.rs`](program/tests/never_grows.rs) |
 | The guard is on Solana mainnet | [`RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4`](https://solscan.io/account/RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4), since December 7, 2026. It's the file that [our checks](.github/workflows/check.yml) build and test: [compare them](program/README.md#on-mainnet) |
-| It works on real positions | `cd web && pnpm install && pnpm rehearse <any Phoenix wallet>` asks mainnet what would happen if its owner switched the guard on and it cut the position. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
+| It cuts real positions | On December 8, 2026, we pressed 1 on the phone and [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW) took a small SOL long of our own from 0.37 to 0.18. To see what it would do with any other account, run `cd web && pnpm install && pnpm rehearse <any Phoenix wallet>`. Nothing is signed or sent: [`rehearse.ts`](web/scripts/rehearse.ts) |
 | A thief with our key can't withdraw, open or grow anything | The most they can take is your price limit, 1%, on a position that's in danger: [`attacks.rs`](program/tests/attacks.rs) and [`delegation.rs`](program/tests/delegation.rs), run against Phoenix's own mainnet programs. The site's break-in names the test behind each refusal |
 | It rings real phones and understands speech | [`twilio.ts`](web/src/server/phone/twilio.ts) and the live voice in [`session.ts`](web/src/server/live/session.ts) |
 | The AI can't invent a number or agree to a trade | Every number must be in your account: [`numberCheck.ts`](web/src/core/maths/numberCheck.ts). Its words go back through the same rules as yours, and it can't answer for you: [`reword.ts`](web/src/core/reword.ts) |
@@ -36,7 +36,7 @@ Then ask it something: "Why could I get liquidated?"
 | Bets and odds are live | Read from World's API, [`reader.ts`](web/src/server/bets/world/reader.ts), and Jupiter's, [`jupiter.ts`](web/src/server/bets/jupiter.ts). World's country rules are in [`countries.ts`](web/src/server/bets/world/countries.ts). Cover is picked by [`cover.ts`](web/src/core/bets/cover.ts) |
 | That night really happened | Phoenix's recorded prices and 332 liquidated wallets: [`count-liquidations.py`](data/count-liquidations.py) |
 
-What isn't there yet: the guard hasn't been audited, and it hasn't cut a real position so far.
+What isn't there yet: an audit, and a locked program. Until we give up the upgrade key, we can still change the guard's code.
 
 ## Why not just a stop-loss?
 
@@ -65,7 +65,7 @@ The front page replays that night for an account with $500, long 56 SOL at 8x:
 ## How it works
 
 1. **A watcher** reads your Phoenix positions from public data: every 15 seconds once one is within three times your line, and every minute until then. It never needs your private
-   key. It's a script that has to keep running: if it stops, no phone rings, and somebody else has to ask for the backstop.
+   key. It's a small job that has to keep running, ours on Cloudflare: if it stops, no phone rings, and somebody else has to ask for the backstop.
 2. **The phone** rings when a position comes within 5% of liquidation, or the line you set. Up to three times, a minute apart.
    One phone gets at most 30 warning calls a day, plus 10 kept for when things get much worse.
 3. **The guard**, a Solana program, holds the trade-only key of your Phoenix account. It reads the position and Phoenix's price

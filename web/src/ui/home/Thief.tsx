@@ -7,6 +7,9 @@ import { ACCOUNT } from "../night/replay";
 import { ATTEMPTS } from "./attempts";
 import styles from "./thief.module.css";
 
+/** A small SOL long of our own, after key 1 on the phone: from 0.37 to 0.18. */
+const FIRST_CUT = "https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW";
+
 interface Tried extends Attack {
   index: number;
 }
@@ -45,8 +48,8 @@ export function Thief() {
       </div>
       <div className={styles.small}>
         <p>
-          <b>How it works.</b> A Phoenix account has an owner and one trade-only key. You give that key to the program, not to us, and you can take it back at any
-          time. It can’t withdraw, and it can’t open anything.
+          <b>How it works.</b> A Phoenix account has an owner and one trade-only key. You give that key to the program, not to our server, and you can take it
+          back at any time. It can’t withdraw, and it can’t open anything. On December 8, it <a href={FIRST_CUT}>cut its first real position</a>.
         </p>
         <p>
           <b>What a thief could still do.</b> Shrink a position that’s inside your line, at a price within your limit, and keep putting off the automatic cut. If

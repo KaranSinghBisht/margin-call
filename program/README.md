@@ -49,6 +49,9 @@ solana program dump RingmNH5yPc1wuVhbthjhW7X5bVenEiiuY821wCovR4 onchain.so --url
 shasum -a 256 onchain.so      # 40bc56f321157724c146c9c71be45ecbaf8b05f14bac45d3c3e3c83da05239ea
 ```
 
+It cut its first real position on December 8, 2026, at 05:45:55 UTC, after a phone call: [this transaction](https://explorer.solana.com/tx/9EkAo4yXZVm1pGnLSpNpppAfV2V3D3gfuEFeqrrHUDEt6Axz8qxLZwZnBMV4SYJD2R5mrWcfsAuFJhCgNQz9WqW). A SOL long of our own went from 37 lots to 18, and
+from 43.66% to 91.89% away from liquidation, in 268,210 compute units.
+
 It's 31,352 bytes, and its rent of 0.16 SOL comes back if the program is closed. Closing is final: the same program ID can't be used again.
 
 If the operator key is ever replaced, owners should disarm and arm again. Update changes the key but keeps a running hold, which can last up to
